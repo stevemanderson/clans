@@ -20,6 +20,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [12b Bestiary unseen types](academy-poc-12b-bestiary-unseen.md) — enemy types show as "???" in the Bestiary until the whelp has defeated one · draft
 - [13 Aim with mouse or right stick](academy-poc-13-aim-mouse-and-stick.md) — attacks go where the mouse or right stick points, hitting the nearest creature in the aim cone · draft
 - [14 Melee and ranged weapons](academy-poc-14-melee-and-ranged-weapons.md) — claw (melee swing) and spit (aimed projectile), chosen on the Stats tab · draft
+- [15 Speed stat](academy-poc-15-speed-stat.md) — the whelp gets a Speed stat, spent on the Stats tab, that sets its movement speed · draft
 
 ## Same-screen multiplayer
 

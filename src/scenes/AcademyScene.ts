@@ -42,7 +42,7 @@ import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf, whelpColor
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
-import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateStatTable } from "../state/whelpStats";
+import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
@@ -145,6 +145,7 @@ export class AcademyScene extends Phaser.Scene {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
     validateStatTable();
+    validateMoveSpeed();
     validateEnemyTypes();
     validateWeapons();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };

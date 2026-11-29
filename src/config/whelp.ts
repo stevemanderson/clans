@@ -15,5 +15,6 @@ export const WHELP_START_XP = 0;
 // Sprite size in pixels, square. The movement bounds use it so the whole sprite stays inside the map.
 export const WHELP_SIZE = 12;
 
-// Movement speed in pixels per second. Placeholder, to be tuned in playtesting (PRD 03, open questions).
-export const WHELP_MOVE_SPEED = 60;
+// Movement in pixels per second for each point of the Speed stat (PRD 15, REQ-50). Speed 10 at 6 is 60 pixels per second, the speed of PRD 03.
+// Placeholder, to be tuned in playtesting (PRD 03 and PRD 15, open questions).
+export const WHELP_PX_PER_SPEED_POINT = 6;

@@ -2,11 +2,12 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 // The checks read the starting values and per-point increases from config, so tuning them in playtesting does not break them.
 import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL } from "../src/config/xp";
-import { WHELP_START_STATS, WHELP_STAT_PER_POINT } from "../src/config/stats";
+import { WHELP_START_STATS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT } from "../src/config/stats";
+import { WHELP_PX_PER_SPEED_POINT } from "../src/config/whelp";
 import { createAttackState, stepAttack } from "../src/state/combat";
 import { findWeapon, weaponDamage } from "../src/state/weapons";
 import { grantXp } from "../src/state/xp";
-import { contactDamageTaken, createWhelpStats, spendPoint, takeDamage, validateStatTable } from "../src/state/whelpStats";
+import { contactDamageTaken, createWhelpStats, moveSpeedPx, spendPoint, takeDamage, validateMoveSpeed, validateStatTable } from "../src/state/whelpStats";
 import { findEnemyType } from "../src/state/enemy-types";
 
 const BLOB = findEnemyType("blob");
@@ -115,6 +116,37 @@ const FRAME_SEC = 1 / 60;
   const damage = weaponDamage(stats.attack, claw);
   check("after one Attack point a claw hit deals the new damage", damage === WHELP_START_STATS.attack + WHELP_STAT_PER_POINT.attack, `damage ${damage}`);
   check("after one Attack point a swing still starts the cooldown", stepAttack(createAttackState(), FRAME_SEC, true, claw.cooldownSec).swung);
+}
+
+// Speed (PRD 15): a fourth stat after Defence, which sets movement only (REQ-49 to REQ-52).
+{
+  const start = createWhelpStats();
+  check("a new whelp starts with the configured Speed", start.speed === WHELP_START_STATS.speed, `Speed ${start.speed}`);
+  check("the starting Speed moves the whelp at today's 60 pixels per second", moveSpeedPx(start) === 60, `${moveSpeedPx(start)} px/s`);
+  check("Speed comes after Defence on the Stats tab, and last", WHELP_STAT_ORDER[WHELP_STAT_ORDER.length - 1] === "speed" && WHELP_STAT_ORDER.indexOf("defence") === WHELP_STAT_ORDER.length - 2);
+
+  const stats = createWhelpStats();
+  grantXp(stats, LEVEL_XP_THRESHOLDS[2]);
+  const hpBefore = stats.hp;
+  const maxBefore = stats.maxHp;
+  const pxBefore = moveSpeedPx(stats);
+  check("spending on Speed succeeds", spendPoint(stats, "speed") === true);
+  check("Speed rises by its per-point increase", stats.speed === WHELP_START_STATS.speed + WHELP_STAT_PER_POINT.speed, `Speed ${stats.speed}`);
+  check("one Speed point adds the conversion per point to movement", moveSpeedPx(stats) === pxBefore + WHELP_STAT_PER_POINT.speed * WHELP_PX_PER_SPEED_POINT, `${moveSpeedPx(stats)} px/s`);
+  check("a Speed point leaves HP and Max HP alone", stats.hp === hpBefore && stats.maxHp === maxBefore);
+  check("a Speed spend uses up the one point from level 2", stats.unspentPoints === 0, `points ${stats.unspentPoints}`);
+
+  const zeroSpeed = errorOf(() => validateStatTable({ maxHp: 10, attack: 2, defence: 0, speed: 0 }));
+  check("a starting Speed of zero fails at startup", zeroSpeed.includes("zero") && zeroSpeed.includes("Speed"), zeroSpeed);
+  const missingSpeed = errorOf(() => validateStatTable({ maxHp: 10, attack: 2, defence: 0 }));
+  check("a missing starting Speed fails at startup", missingSpeed.includes("missing") && missingSpeed.includes("Speed"), missingSpeed);
+  const negativeSpeed = errorOf(() => validateStatTable({ maxHp: 10, attack: 2, defence: 0, speed: -1 }));
+  check("a negative starting Speed fails at startup", negativeSpeed.includes("negative"), negativeSpeed);
+
+  check("the shipped movement conversion passes validation", errorOf(() => validateMoveSpeed()) === "");
+  check("a zero movement conversion fails at startup", errorOf(() => validateMoveSpeed(0)).includes("not above zero"));
+  check("a negative movement conversion fails at startup", errorOf(() => validateMoveSpeed(-6)).includes("not above zero"));
+  check("a missing movement conversion fails at startup", errorOf(() => validateMoveSpeed(Number.NaN)).includes("missing"));
 }
 
 console.log(failures === 0 ? "All stats checks passed" : `${failures} check(s) failed`);

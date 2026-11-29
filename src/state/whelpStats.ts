@@ -1,4 +1,4 @@
-import { WHELP_START_LEVEL, WHELP_START_XP } from "../config/whelp";
+import { WHELP_PX_PER_SPEED_POINT, WHELP_START_LEVEL, WHELP_START_XP } from "../config/whelp";
 import { WHELP_START_STATS, WHELP_STAT_LABELS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT, WhelpStatKey } from "../config/stats";
 import { WEAPON_START_ID } from "../config/weapons";
 
@@ -10,6 +10,8 @@ export interface WhelpStats {
   attack: number;
   // Reduces the contact damage the whelp takes (PRD 11, REQ-35).
   defence: number;
+  // Sets how fast the whelp moves, in pixels per second per point (PRD 15, REQ-50). Read by moveSpeedPx.
+  speed: number;
   level: number;
   xp: number;
   // Stat points earned by reaching levels and not yet spent (PRD 11, REQ-33). Kept until spent.
@@ -24,6 +26,7 @@ export function createWhelpStats(): WhelpStats {
     hp: WHELP_START_STATS.maxHp,
     attack: WHELP_START_STATS.attack,
     defence: WHELP_START_STATS.defence,
+    speed: WHELP_START_STATS.speed,
     level: WHELP_START_LEVEL,
     xp: WHELP_START_XP,
     unspentPoints: 0,
@@ -52,8 +55,26 @@ export function validateStatTable(
       if (key === "maxHp" && name === "starting value" && value === 0) {
         throw new Error("The starting value for Max HP is zero. A whelp that starts with no HP respawns every frame. Set it in config/stats.ts.");
       }
+      if (key === "speed" && name === "starting value" && value === 0) {
+        throw new Error("The starting value for Speed is zero. A whelp that cannot move cannot be played. Set it in config/stats.ts.");
+      }
     }
   }
+}
+
+// Checks the Speed conversion at startup: a missing, zero or negative pixels-per-point value fails at startup (PRD 15, REQ-50).
+export function validateMoveSpeed(pxPerPoint: number = WHELP_PX_PER_SPEED_POINT): void {
+  if (typeof pxPerPoint !== "number" || !Number.isFinite(pxPerPoint)) {
+    throw new Error("The movement speed per Speed point is missing. Set WHELP_PX_PER_SPEED_POINT in config/whelp.ts.");
+  }
+  if (pxPerPoint <= 0) {
+    throw new Error(`The movement speed per Speed point is not above zero (${pxPerPoint}). Fix WHELP_PX_PER_SPEED_POINT in config/whelp.ts.`);
+  }
+}
+
+// The whelp's movement in pixels per second, from its Speed stat (PRD 15, REQ-50).
+export function moveSpeedPx(stats: WhelpStats): number {
+  return stats.speed * WHELP_PX_PER_SPEED_POINT;
 }
 
 // Spends one unspent point on a stat (PRD 11, REQ-34). Returns false and changes nothing when the whelp has no points.

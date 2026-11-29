@@ -2,9 +2,10 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../src/config/map";
-import { WHELP_MOVE_SPEED, WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
+import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
 import { boxHitsBlockedTile, createBlockedTiles, validateObstacles } from "../src/state/obstacles";
 import { nextPosition, Vec2 } from "../src/state/movement";
+import { createWhelpStats, moveSpeedPx } from "../src/state/whelpStats";
 
 let failures = 0;
 
@@ -40,7 +41,7 @@ const FRAME_SEC = 1 / 60;
 function walk(start: Vec2, dir: Vec2, frames: number): Vec2 {
   let p = start;
   for (let i = 0; i < frames; i++) {
-    p = nextPosition(p, dir, WHELP_MOVE_SPEED, FRAME_SEC, bounds, blocks);
+    p = nextPosition(p, dir, moveSpeedPx(createWhelpStats()), FRAME_SEC, bounds, blocks);
   }
   return p;
 }

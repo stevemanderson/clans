@@ -1,8 +1,8 @@
 import Phaser from "phaser";
 import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
-import { WHELP_LABEL, WHELP_MOVE_SPEED, WHELP_SIZE } from "../config/whelp";
+import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
 import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
-import { createWhelpStats, WhelpStats } from "../state/whelpStats";
+import { createWhelpStats, moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { createInventory, Inventory } from "../state/inventory";
 import type { TileCoord } from "../state/obstacles";
 
@@ -55,7 +55,8 @@ export class Whelp {
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
   // and at any position isBlocked reports (obstacles, PRD 05).
   move(dir: Vec2, dtSec: number, isBlocked: Blocked): void {
-    this.position = nextPosition(this.position, dir, WHELP_MOVE_SPEED, dtSec, mapBounds(WHELP_SIZE / 2), isBlocked);
+    // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
+    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats), dtSec, mapBounds(WHELP_SIZE / 2), isBlocked);
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
   }
 }
