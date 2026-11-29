@@ -6,6 +6,9 @@ const game = new Phaser.Game({
   parent: "game",
   backgroundColor: "#0b0d12",
   pixelArt: true,
+  input: {
+    gamepad: true, // PRD 03: Phaser reads connected gamepads; InputActions turns them into named actions.
+  },
   scale: {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,

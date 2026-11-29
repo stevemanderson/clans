@@ -6,3 +6,6 @@ export const MAP_ROWS = 30;
 
 export const MAP_WIDTH_PX = MAP_COLS * TILE_SIZE;
 export const MAP_HEIGHT_PX = MAP_ROWS * TILE_SIZE;
+
+// Thickness of the visible boundary drawn around the map. Movement stops inside it (PRD 03).
+export const MAP_BORDER_PX = 2;

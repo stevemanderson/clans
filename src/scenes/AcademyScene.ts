@@ -1,16 +1,17 @@
 import Phaser from "phaser";
-import { MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { Whelp } from "../entities/Whelp";
+import { InputActions } from "../input/InputActions";
 
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
-const BOUNDARY_THICKNESS = 2;
 
-// Academy map: a flat ground grid inside a visible boundary, with the player's whelp at its spawn point.
-// No HUD, movement or obstacles yet.
+// Academy map: a flat ground grid inside a visible boundary. The whelp moves from its spawn point,
+// driven by named input actions (PRD 03). No HUD or obstacles yet.
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
+  actions!: InputActions;
 
   constructor() {
     super("AcademyScene");
@@ -19,6 +20,7 @@ export class AcademyScene extends Phaser.Scene {
   create(): void {
     this.drawMap();
     this.whelp = new Whelp(this);
+    this.actions = new InputActions(this);
     this.fitCamera(this.scale.width, this.scale.height);
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
@@ -28,6 +30,11 @@ export class AcademyScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
     });
+  }
+
+  update(_time: number, delta: number): void {
+    this.actions.update();
+    this.whelp.move(this.actions.move, delta / 1000);
   }
 
   private drawMap(): void {
@@ -46,10 +53,10 @@ export class AcademyScene extends Phaser.Scene {
     }
 
     g.fillStyle(BOUNDARY_COLOR, 1);
-    g.fillRect(0, 0, MAP_WIDTH_PX, BOUNDARY_THICKNESS);
-    g.fillRect(0, MAP_HEIGHT_PX - BOUNDARY_THICKNESS, MAP_WIDTH_PX, BOUNDARY_THICKNESS);
-    g.fillRect(0, 0, BOUNDARY_THICKNESS, MAP_HEIGHT_PX);
-    g.fillRect(MAP_WIDTH_PX - BOUNDARY_THICKNESS, 0, BOUNDARY_THICKNESS, MAP_HEIGHT_PX);
+    g.fillRect(0, 0, MAP_WIDTH_PX, MAP_BORDER_PX);
+    g.fillRect(0, MAP_HEIGHT_PX - MAP_BORDER_PX, MAP_WIDTH_PX, MAP_BORDER_PX);
+    g.fillRect(0, 0, MAP_BORDER_PX, MAP_HEIGHT_PX);
+    g.fillRect(MAP_WIDTH_PX - MAP_BORDER_PX, 0, MAP_BORDER_PX, MAP_HEIGHT_PX);
   }
 
   // Whole-number zoom when the map fits at 1x or more keeps pixels crisp.

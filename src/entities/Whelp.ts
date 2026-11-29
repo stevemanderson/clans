@@ -1,12 +1,13 @@
 import Phaser from "phaser";
-import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
-import { WHELP_LABEL, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
+import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { WHELP_LABEL, WHELP_MOVE_SPEED, WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
+import { Bounds, nextPosition, Vec2 } from "../state/movement";
 import { createWhelpStats, WhelpStats } from "../state/whelpStats";
 
 // Placeholder sprite: a small orange body with a dark outline and two eyes.
 // Swap this drawing (or the colours) to change the art; nothing else depends on it.
 const SPRITE_KEY = "whelp-placeholder";
-const SPRITE_SIZE = 12;
+const SPRITE_SIZE = WHELP_SIZE;
 const OUTLINE_COLOR = 0x1a1020;
 const BODY_COLOR = 0xf2a541;
 const EYE_COLOR = 0xffffff;
@@ -18,6 +19,8 @@ export class Whelp {
   readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats = createWhelpStats();
   readonly sprite: Phaser.GameObjects.Image;
+  // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
+  position: Vec2;
 
   constructor(scene: Phaser.Scene) {
     if (WHELP_SPAWN_COL < 0 || WHELP_SPAWN_COL >= MAP_COLS || WHELP_SPAWN_ROW < 0 || WHELP_SPAWN_ROW >= MAP_ROWS) {
@@ -29,10 +32,30 @@ export class Whelp {
     ensureSpriteTexture(scene);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
-    const x = WHELP_SPAWN_COL * TILE_SIZE + TILE_SIZE / 2;
-    const y = WHELP_SPAWN_ROW * TILE_SIZE + TILE_SIZE / 2;
-    this.sprite = scene.add.image(x, y, SPRITE_KEY).setDepth(WHELP_DEPTH);
+    this.position = {
+      x: WHELP_SPAWN_COL * TILE_SIZE + TILE_SIZE / 2,
+      y: WHELP_SPAWN_ROW * TILE_SIZE + TILE_SIZE / 2,
+    };
+    this.sprite = scene.add.image(this.position.x, this.position.y, SPRITE_KEY).setDepth(WHELP_DEPTH);
   }
+
+  // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary.
+  move(dir: Vec2, dtSec: number): void {
+    this.position = nextPosition(this.position, dir, WHELP_MOVE_SPEED, dtSec, movementBounds());
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+  }
+}
+
+// The sprite's centre can reach this far from each edge: the map border plus half the sprite,
+// so the whole sprite stays inside the visible boundary.
+function movementBounds(): Bounds {
+  const half = WHELP_SIZE / 2;
+  return {
+    minX: MAP_BORDER_PX + half,
+    minY: MAP_BORDER_PX + half,
+    maxX: MAP_WIDTH_PX - MAP_BORDER_PX - half,
+    maxY: MAP_HEIGHT_PX - MAP_BORDER_PX - half,
+  };
 }
 
 function ensureSpriteTexture(scene: Phaser.Scene): void {

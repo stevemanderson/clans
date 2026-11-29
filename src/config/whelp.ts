@@ -12,3 +12,9 @@ export const WHELP_SPAWN_ROW = 15;
 export const WHELP_START_MAX_HP = 10;
 export const WHELP_START_LEVEL = 1;
 export const WHELP_START_XP = 0;
+
+// Sprite size in pixels, square. The movement bounds use it so the whole sprite stays inside the map.
+export const WHELP_SIZE = 12;
+
+// Movement speed in pixels per second. Placeholder, to be tuned in playtesting (PRD 03, open questions).
+export const WHELP_MOVE_SPEED = 60;
