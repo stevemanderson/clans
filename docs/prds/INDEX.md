@@ -7,6 +7,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [Academy POC](academy-poc.md) — overview: goal, scope and the nine-step build order for the first playable slice · draft
 - [12b Bestiary unseen types](academy-poc-12b-bestiary-unseen.md) — enemy types show as "???" in the Bestiary until the whelp has defeated one · draft
 - [16 Inventory and equipment](academy-poc-16-inventory-equipment.md) — bag grid and equipment slots on the status screen; equip from the bag, start with a bow · draft
+- [17 Weapon stats and range](academy-poc-17-weapon-stats.md) — weapons add Attack and Range to the whelp: sword, bow and pike with their own values · draft
 
 ## Same-screen multiplayer
 
