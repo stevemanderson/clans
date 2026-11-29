@@ -71,17 +71,18 @@ export function inAimCone(aim: Vec2, whelp: Vec2, creature: Vec2): boolean {
   return cos >= CONE_COS - EPSILON;
 }
 
-// Index of the nearest living creature that is both in attack reach and inside the aim cone, or -1 when none is (REQ-42).
+// Index of the nearest living creature that is both within `reachPx` and inside the aim cone, or -1 when none is (REQ-42, REQ-45).
 // A creature outside the cone is never hit, however close it is.
 export function nearestInAim(
   whelp: Vec2,
   aim: Vec2,
   creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>,
+  reachPx: number,
 ): number {
   let best = -1;
   let bestDist = Infinity;
   creatures.forEach((c, i) => {
-    if (c.defeated || !isInAttackRange(whelp, c.position) || !inAimCone(aim, whelp, c.position)) {
+    if (c.defeated || !isInAttackRange(whelp, c.position, reachPx) || !inAimCone(aim, whelp, c.position)) {
       return;
     }
     const dist = length({ x: c.position.x - whelp.x, y: c.position.y - whelp.y });

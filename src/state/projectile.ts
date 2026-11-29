@@ -1,0 +1,105 @@
+// Projectile rules for ranged weapons (PRD 14, spit). Pure functions with no Phaser import, so they can be checked without a renderer.
+import { CREATURE_SIZE } from "../config/creature";
+import { MAP_HEIGHT_PX, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { PROJECTILE_RADIUS_PX, WeaponDef } from "../config/weapons";
+import { boxHitsBlockedTile } from "./obstacles";
+import { length, Vec2 } from "./movement";
+
+// Path sampling step, in pixels. Finer than a tile and than a creature, so a projectile cannot skip past what it touches.
+const SAMPLE_PX = 1;
+// A creature is touched when the projectile's centre comes within the creature's half-size plus the projectile radius.
+const CREATURE_TOUCH_PX = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
+
+export interface ProjectileState {
+  position: Vec2;
+  // Unit vector the projectile flies along: the aim when it was fired.
+  dir: Vec2;
+  speedPx: number;
+  // Distance left before the projectile is removed at the end of its reach (REQ-46).
+  reachLeftPx: number;
+  // Damage to the first creature it hits: the Attack stat plus the weapon's modifier (REQ-48).
+  damage: number;
+}
+
+export interface ProjectileStep {
+  // The projectile after this frame, or null when it was removed this frame.
+  state: ProjectileState | null;
+  // Index of the creature it hit this frame, or -1 when it hit none.
+  hitIndex: number;
+}
+
+export interface ProjectileTarget {
+  position: Vec2;
+  defeated: boolean;
+}
+
+// A projectile fired from `origin` along `dir` (a unit vector), with the weapon's speed and reach (REQ-46).
+export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, damage: number): ProjectileState {
+  if (weapon.kind !== "ranged" || !weapon.projectileSpeedPx) {
+    throw new Error(`Weapon ${weapon.name} is not a ranged weapon with a projectile speed. Fix config/weapons.ts.`);
+  }
+  return {
+    position: { ...origin },
+    dir: { ...dir },
+    speedPx: weapon.projectileSpeedPx,
+    reachLeftPx: weapon.reachPx,
+    damage,
+  };
+}
+
+// Advances one projectile one frame. It is removed when it touches an obstacle, when it touches a living creature (that creature is
+// the hit), when it leaves the map (the map edge), or when its reach runs out (REQ-46). A defeated creature is passed through.
+export function stepProjectile(
+  p: ProjectileState,
+  dtSec: number,
+  blocked: ReadonlySet<string>,
+  targets: ReadonlyArray<ProjectileTarget>,
+): ProjectileStep {
+  const move = Math.min(p.speedPx * dtSec, p.reachLeftPx);
+  const end: Vec2 = { x: p.position.x + p.dir.x * move, y: p.position.y + p.dir.y * move };
+
+  const touch = firstTouch(p.position, end, blocked, targets);
+  if (touch.kind === "obstacle") {
+    return { state: null, hitIndex: -1 };
+  }
+  if (touch.kind === "creature") {
+    return { state: null, hitIndex: touch.index };
+  }
+  const leftMap = end.x < 0 || end.y < 0 || end.x > MAP_WIDTH_PX || end.y > MAP_HEIGHT_PX;
+  const reachLeftPx = p.reachLeftPx - move;
+  if (leftMap || reachLeftPx <= 0) {
+    return { state: null, hitIndex: -1 };
+  }
+  return { state: { ...p, position: end, reachLeftPx }, hitIndex: -1 };
+}
+
+type Touch = { kind: "none" } | { kind: "obstacle" } | { kind: "creature"; index: number };
+
+// The first thing the path from a to b touches, walking it in small steps: an obstacle tile, or else a living creature.
+// Where both are at the same step, the obstacle wins, since the projectile stops at the wall first.
+function firstTouch(a: Vec2, b: Vec2, blocked: ReadonlySet<string>, targets: ReadonlyArray<ProjectileTarget>): Touch {
+  const steps = Math.max(1, Math.ceil(length({ x: b.x - a.x, y: b.y - a.y }) / SAMPLE_PX));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const point: Vec2 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    if (boxHitsBlockedTile(point, 0, TILE_SIZE, blocked)) {
+      return { kind: "obstacle" };
+    }
+    let best = -1;
+    let bestDist = Infinity;
+    targets.forEach((c, index) => {
+      if (c.defeated) {
+        return;
+      }
+      const dist = length({ x: c.position.x - point.x, y: c.position.y - point.y });
+      if (dist <= CREATURE_TOUCH_PX && dist < bestDist) {
+        best = index;
+        bestDist = dist;
+      }
+    });
+    if (best >= 0) {
+      return { kind: "creature", index: best };
+    }
+  }
+  return { kind: "none" };
+}
