@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { ATTACK_RANGE_PX } from "../config/combat";
 import { CREATURE_SIZE, CREATURE_SPAWNS } from "../config/creature";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
@@ -21,15 +22,8 @@ import {
   stepCreature,
   validateCreatureSpawns,
 } from "../state/creature";
-import {
-  AttackState,
-  createAttackState,
-  frameOutcome,
-  isInAttackRange,
-  nearestLiving,
-  nearestOpenTile,
-  stepAttack,
-} from "../state/combat";
+import { AimState, createAimState, nearestInAim, stepAim } from "../state/aim";
+import { AttackState, createAttackState, frameOutcome, nearestOpenTile, stepAttack } from "../state/combat";
 import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { stripHeight } from "../state/hud";
@@ -46,7 +40,8 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
 // The whelp moves from its spawn point, driven by named input actions (PRD 03). The bottom status strip shows the whelp's HP, level and XP (PRD 04).
 // One wild creature roams the map, engages the whelp in range and hits it on contact (PRD 06).
-// The attack button swings at the creature in range; a defeated whelp respawns at the gate (PRD 07).
+// The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
+// A defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 // Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
@@ -58,6 +53,7 @@ export class AcademyScene extends Phaser.Scene {
   private creatureStates!: CreatureState[];
   private creatureEnv!: CreatureEnv;
   private attackState: AttackState = createAttackState();
+  private aim: AimState = createAimState();
   private gridSize!: { cols: number; rows: number };
   private blockedTiles!: ReadonlySet<string>;
   private pickTarget!: () => Vec2;
@@ -126,6 +122,7 @@ export class AcademyScene extends Phaser.Scene {
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+      this.actions.destroy();
     });
   }
 
@@ -160,14 +157,16 @@ export class AcademyScene extends Phaser.Scene {
     const dtSec = delta / 1000;
     this.whelp.move(this.actions.move, dtSec, this.whelpBlocked);
 
-    // The whelp swings first, so the creature's HP is down before the outcome is decided. The swing goes to the nearest
-    // living creature, and it lands only if that one is in reach. Defeated creatures are not targeted.
-    const target = nearestLiving(this.whelp.position, this.creatureStates);
-    const inReach = target >= 0 && isInAttackRange(this.whelp.position, this.creatureStates[target].position);
-    const swing = stepAttack(this.attackState, dtSec, this.actions.isDown("attack"), inReach, this.whelp.stats.attack);
+    // The aim follows the stick or the mouse, or holds (PRD 13). The whelp swings first, so the creature's HP is down before
+    // the outcome is decided. The swing goes to the nearest living creature that is in reach and inside the aim cone (REQ-42).
+    // A swing with no such creature is a miss.
+    this.aim = stepAim(this.aim, this.actions.aimFromStick(), this.actions.aimFromMouse(this.whelp.position), this.actions.move);
+    const target = nearestInAim(this.whelp.position, this.aim.dir, this.creatureStates);
+    const swing = stepAttack(this.attackState, dtSec, this.actions.isDown("attack"), target >= 0, this.whelp.stats.attack);
     this.attackState = swing.attack;
-    if (swing.swung && target >= 0) {
-      playSwingArc(this, this.whelp.position, this.creatureStates[target].position, this.hudCamera);
+    if (swing.swung) {
+      const reachEnd = { x: this.whelp.position.x + this.aim.dir.x * ATTACK_RANGE_PX, y: this.whelp.position.y + this.aim.dir.y * ATTACK_RANGE_PX };
+      playSwingArc(this, this.whelp.position, reachEnd, this.hudCamera);
     }
     if (swing.damage > 0) {
       damageCreature(this.creatureStates[target], swing.damage);

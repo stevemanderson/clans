@@ -1,0 +1,83 @@
+// Aim for the attack (PRD 13). Pure functions with no Phaser import, so they can be checked without a renderer.
+// The input layer turns the mouse and the right stick into directions; this module decides which one the aim follows.
+import { AIM_CONE_HALF_ANGLE_DEG } from "../config/combat";
+import { isInAttackRange } from "./combat";
+import { length, Vec2 } from "./movement";
+
+export interface AimState {
+  // Unit vector the attack goes along.
+  dir: Vec2;
+  // False until a mouse or stick aim has set it. Until then the aim follows the whelp's last movement (REQ-43).
+  aimed: boolean;
+}
+
+// The whelp starts facing down (REQ-43). Y grows downward on the screen.
+const START_DIR: Vec2 = { x: 0, y: 1 };
+const CONE_COS = Math.cos((AIM_CONE_HALF_ANGLE_DEG * Math.PI) / 180);
+// Tolerance for float error, so a creature exactly on the aim line always counts as inside (REQ-42 edge case).
+const EPSILON = 1e-9;
+
+export function createAimState(): AimState {
+  return { dir: { ...START_DIR }, aimed: false };
+}
+
+// The unit vector along v, or null when v has no length.
+export function unitOrNull(v: Vec2): Vec2 | null {
+  const len = length(v);
+  if (len < EPSILON) {
+    return null;
+  }
+  return { x: v.x / len, y: v.y / len };
+}
+
+// Advances the aim one frame. A stick aim, or a mouse aim this frame, sets the aim, and the stick wins if both do.
+// When neither does, the aim holds. Before anything has aimed, it follows the direction the whelp is moving (REQ-43).
+// stickDir and mouseDir are unit vectors or null (null: no aim input this frame); moveDir is the movement input.
+export function stepAim(a: AimState, stickDir: Vec2 | null, mouseDir: Vec2 | null, moveDir: Vec2): AimState {
+  if (stickDir) {
+    return { dir: stickDir, aimed: true };
+  }
+  if (mouseDir) {
+    return { dir: mouseDir, aimed: true };
+  }
+  if (!a.aimed) {
+    const moving = unitOrNull(moveDir);
+    if (moving) {
+      return { dir: moving, aimed: false };
+    }
+  }
+  return a;
+}
+
+// True when the creature's centre lies inside the cone centred on `aim` (REQ-42). The cone's half-angle is one config value.
+// A creature exactly on the whelp's centre has no direction, so it counts as inside.
+export function inAimCone(aim: Vec2, whelp: Vec2, creature: Vec2): boolean {
+  const toCreature = unitOrNull({ x: creature.x - whelp.x, y: creature.y - whelp.y });
+  if (!toCreature) {
+    return true;
+  }
+  const cos = aim.x * toCreature.x + aim.y * toCreature.y;
+  return cos >= CONE_COS - EPSILON;
+}
+
+// Index of the nearest living creature that is both in attack reach and inside the aim cone, or -1 when none is (REQ-42).
+// A creature outside the cone is never hit, however close it is.
+export function nearestInAim(
+  whelp: Vec2,
+  aim: Vec2,
+  creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>,
+): number {
+  let best = -1;
+  let bestDist = Infinity;
+  creatures.forEach((c, i) => {
+    if (c.defeated || !isInAttackRange(whelp, c.position) || !inAimCone(aim, whelp, c.position)) {
+      return;
+    }
+    const dist = length({ x: c.position.x - whelp.x, y: c.position.y - whelp.y });
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  });
+  return best;
+}

@@ -57,7 +57,7 @@ function check(name: string, ok: boolean, detail = ""): void {
   const other = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
   check("the SN30 Pro reports LB as 6", gamepadButtonIndex(sn30, "tabPrev") === 6);
   check("the SN30 Pro reports RB as 7", gamepadButtonIndex(sn30, "tabNext") === 7);
-  check("the SN30 Pro keeps its existing attack override", gamepadButtonIndex(sn30, "attack") === 3);
+  check("the SN30 Pro attacks on its right trigger (index 9)", gamepadButtonIndex(sn30, "attack") === 9);
   check("a standard pad keeps LB as 4", gamepadButtonIndex(other, "tabPrev") === 4);
   check("a standard pad keeps RB as 5", gamepadButtonIndex(other, "tabNext") === 5);
 }

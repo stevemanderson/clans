@@ -33,7 +33,7 @@ export const GAMEPAD_DPAD: Readonly<Record<DirectionAction, number>> = {
 export const GAMEPAD_BUTTONS: Readonly<Record<ButtonAction, number>> = {
   confirm: 0, // A / bottom face button
   cancel: 1, // B / right face button
-  attack: 2, // X / left face button
+  attack: 7, // RT / right trigger (PRD 13; was X, index 2)
   menu: 9, // Start / +
   tabPrev: 4, // LB / left shoulder (PRD 10)
   tabNext: 5, // RB / right shoulder (PRD 10)
@@ -44,8 +44,9 @@ export const GAMEPAD_BUTTONS: Readonly<Record<ButtonAction, number>> = {
 // The SN30 Pro in its current mode reports the X button as index 3 (checked in the browser console, PRD 07 follow-up).
 // Its Start button reports as index 11 (reported by Steve, PRD 09), so the pause menu opens on it.
 // Its shoulder buttons report as 6 (LB) and 7 (RB) (reported by Steve, PRD 10), not the standard 4 and 5.
+// Its right trigger reports as 9 (reported by Steve, PRD 13), so the attack is the trigger on it.
 export const GAMEPAD_OVERRIDES: readonly { idContains: string; buttons: Partial<Record<ButtonAction, number>> }[] = [
-  { idContains: "SN30 Pro", buttons: { attack: 3, menu: 11, tabPrev: 6, tabNext: 7 } },
+  { idContains: "SN30 Pro", buttons: { attack: 9, menu: 11, tabPrev: 6, tabNext: 7 } },
 ];
 
 // Button index for an action on the pad with this id: its override if one matches, else the standard default.
