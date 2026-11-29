@@ -1,4 +1,35 @@
 // Pause menu rules (PRD 09, PRD 10). Pure functions with no Phaser import.
+import { ActionName } from "../config/input";
+
+// The keys the menu acts on this frame. Each is true only on the frame it was pressed. click is a mouse click's
+// screen point, or null: it reaches the menu only from the keyboard device's frame (controls-standard REQ-7).
+export interface MenuPresses {
+  tabPrev: boolean;
+  tabNext: boolean;
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  confirm: boolean;
+  cancel: boolean;
+  click: Point | null;
+}
+
+// The menu's presses for one device's frame. A null frame (a device that has gone) presses nothing.
+export function menuPresses(frame: { pressed: ReadonlySet<ActionName>; pointerPressed: Point | null } | null): MenuPresses {
+  const has = (action: ActionName): boolean => frame?.pressed.has(action) ?? false;
+  return {
+    tabPrev: has("tabPrev"),
+    tabNext: has("tabNext"),
+    up: has("up"),
+    down: has("down"),
+    left: has("left"),
+    right: has("right"),
+    confirm: has("confirm"),
+    cancel: has("cancel"),
+    click: frame?.pointerPressed ?? null,
+  };
+}
 
 // The menu action toggles the menu on the frame it is pressed, not on every frame it is held (REQ-27).
 // `down` is the action this frame; `wasDown` is the action last frame.

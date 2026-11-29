@@ -14,6 +14,7 @@ import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { MENU_TEXT_DEPTH, MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
+import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
 import { playSwingArc } from "../entities/SwingArc";
 import { Whelp } from "../entities/Whelp";
@@ -267,20 +268,9 @@ export class AcademyScene extends Phaser.Scene {
       return false;
     }
 
-    // Only the keyboard's mouse can click the tabs, since the mouse belongs to the keyboard device.
-    const frame = this.actions.frame(this.menuOwner.device);
-    this.menu.setPointerEnabled(this.menuOwner.device === KEYBOARD_DEVICE);
+    // The owner's frame carries its presses. Only the keyboard device's frame has a mouse click, so only the keyboard can click the tabs (REQ-36).
     // Cancel closes the whole menu when the page does not use it (PRD 16, REQ-60).
-    const close = this.menu.frame({
-      tabPrev: frame?.pressed.has("tabPrev") ?? false,
-      tabNext: frame?.pressed.has("tabNext") ?? false,
-      up: frame?.pressed.has("up") ?? false,
-      down: frame?.pressed.has("down") ?? false,
-      left: frame?.pressed.has("left") ?? false,
-      right: frame?.pressed.has("right") ?? false,
-      confirm: frame?.pressed.has("confirm") ?? false,
-      cancel: frame?.pressed.has("cancel") ?? false,
-    });
+    const close = this.menu.frame(menuPresses(this.actions.frame(this.menuOwner.device)));
     if (close) {
       this.closeMenu();
     }

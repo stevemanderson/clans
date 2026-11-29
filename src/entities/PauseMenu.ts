@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { MENU_TABS } from "../config/menu-tabs";
-import { Rect, stepTab, tabAt } from "../state/menu";
+import { MenuPresses, Rect, stepTab, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
 
 const BACKDROP_COLOR = 0x0b0d12;
@@ -19,18 +19,6 @@ const GUTTER_PX = 16;
 // Tab labels shrink to fit the row, but never below this size, in game pixels (PRD 10 edge cases).
 const TAB_MIN_FONT_PX = 9;
 
-// The keys the menu acts on this frame. Each is true only on the frame it was pressed.
-export interface MenuPresses {
-  tabPrev: boolean;
-  tabNext: boolean;
-  up: boolean;
-  down: boolean;
-  left: boolean;
-  right: boolean;
-  confirm: boolean;
-  cancel: boolean;
-}
-
 interface TabRow {
   size: number;
   widths: number[];
@@ -48,10 +36,7 @@ export class PauseMenu {
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly tabTexts: Phaser.GameObjects.Text[];
   private readonly pages: MenuPage[];
-  private readonly onPointerDown: (pointer: Phaser.Input.Pointer) => void;
   private isOpen = false;
-  // Mouse clicks switch tabs only when the scene allows it: the mouse belongs to the keyboard device (same-screen-multiplayer-01, REQ-36).
-  private pointerEnabled = true;
   private tabIndex = 0;
   private tabRects: Rect[] = [];
   private width = 0;
@@ -66,26 +51,6 @@ export class PauseMenu {
     this.pages = MENU_TABS.map((tab) => tab.create(scene, context));
     this.objects = [this.graphics, ...this.tabTexts, ...this.pages.flatMap((page) => page.objects)];
     this.setVisible(false);
-
-    // A click on a tab counts only while the menu is open (PRD 10 edge cases).
-    this.onPointerDown = (pointer: Phaser.Input.Pointer): void => {
-      if (!this.isOpen || !this.pointerEnabled) {
-        return;
-      }
-      const index = tabAt(pointer.x, pointer.y, this.tabRects);
-      if (index >= 0) {
-        this.selectTab(index);
-        return;
-      }
-      // Anywhere else on the page goes to the page, so a click on a bag cell works (PRD 16, REQ-58).
-      if (this.pages[this.tabIndex].click?.(pointer.x, pointer.y)) {
-        this.dirty = true;
-      }
-    };
-    scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
-    });
   }
 
   // Opens the menu on the first tab (PRD 10, REQ-30).
@@ -99,11 +64,6 @@ export class PauseMenu {
   closeMenu(): void {
     this.isOpen = false;
     this.setVisible(false);
-  }
-
-  // Turns mouse clicks on the tabs on or off. The scene turns them off unless the device that opened the menu is the mouse's (REQ-36).
-  setPointerEnabled(enabled: boolean): void {
-    this.pointerEnabled = enabled;
   }
 
   // Sizes the overlay for the viewport. Called on create and on every resize.
@@ -126,6 +86,16 @@ export class PauseMenu {
     }
     if (presses.tabNext) {
       this.selectTab(stepTab(this.tabIndex, count, 1));
+    }
+    // A click on a tab selects it. Anywhere else on the page goes to the page, so a click on a bag cell works (PRD 16, REQ-58).
+    // The keyboard device's frame is the only one with a click, so a gamepad owner never clicks a tab (controls-standard REQ-7).
+    if (presses.click) {
+      const index = tabAt(presses.click.x, presses.click.y, this.tabRects);
+      if (index >= 0) {
+        this.selectTab(index);
+      } else if (this.pages[this.tabIndex].click?.(presses.click.x, presses.click.y)) {
+        this.dirty = true;
+      }
     }
 
     const page = this.pages[this.tabIndex];

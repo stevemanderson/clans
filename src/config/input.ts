@@ -1,59 +1,125 @@
-// Input bindings (PRD 03). No Phaser import, so remapping is a change to this file only.
-// Game logic reads named actions (see src/input/InputActions.ts), never a key name or button index.
+// Input bindings (PRD 03, controls-standard). No Phaser import, so this file runs under the test setup.
+// This file is the only place that names a key or a button index. Game logic reads named actions (see src/input/InputActions.ts).
+// references/documents/controls.md is generated from this file by `npm run controls:doc`.
 
 // Button actions. attack (PRD 07) and menu (PRD 09, the pause menu) are both in use.
 // tabPrev and tabNext (PRD 10) switch the pause menu's tabs; they do nothing during play.
 export type ButtonAction = "attack" | "menu" | "confirm" | "cancel" | "tabPrev" | "tabNext";
 export type DirectionAction = "up" | "down" | "left" | "right";
 export type ActionName = ButtonAction | DirectionAction;
+// Aim is not read by name in game logic: it is the right stick on a pad and the mouse pointer on the keyboard device.
+// It has a row in the table so the reference doc shows it.
+export type ControlId = ActionName | "aim";
 
-// Keyboard: Phaser key names (see Phaser.Input.Keyboard.KeyCodes). Arrow keys and WASD both move.
-export const KEYBOARD_BINDINGS: Readonly<Record<ActionName, readonly string[]>> = {
-  up: ["UP", "W"],
-  down: ["DOWN", "S"],
-  left: ["LEFT", "A"],
-  right: ["RIGHT", "D"],
-  attack: ["SPACE", "J"],
-  menu: ["ESC", "I"],
-  confirm: ["ENTER", "E"],
-  cancel: ["X", "BACKSPACE"],
-  tabPrev: ["Q"], // placeholder keys for the menu's tab switch (PRD 10 open question)
-  tabNext: ["R"],
+// A control as a player names it. index is the browser's button index, or null for a stick, which has no button.
+export interface PadBinding {
+  index: number | null;
+  name: string;
+}
+
+// One row of the table: every device's binding for one action.
+export interface ControlRow {
+  id: ControlId;
+  label: string; // the action's name in the reference doc
+  keyboard: readonly string[]; // Phaser key names (see Phaser.Input.Keyboard.KeyCodes). Empty when the keyboard has no key for it.
+  mouse: string | null; // what the mouse does for it, or null when it does nothing
+  pad: PadBinding; // the standard gamepad: the browser's "standard" mapping (Xbox layout; Switch-style pads map the same way)
+}
+
+// Key names as a player reads them. Letters and digits are shown as they are.
+export const KEY_LABELS: Readonly<Record<string, string>> = {
+  UP: "Up arrow",
+  DOWN: "Down arrow",
+  LEFT: "Left arrow",
+  RIGHT: "Right arrow",
+  SPACE: "Space",
+  ENTER: "Enter",
+  ESC: "Esc",
+  BACKSPACE: "Backspace",
 };
 
-// Gamepad: button indices in the browser's "standard" mapping (Xbox layout; Switch-style pads map the same way).
-// Indices 12 to 15 are the D-pad. Any connected pad drives the actions; the left stick drives movement.
-export const GAMEPAD_DPAD: Readonly<Record<DirectionAction, number>> = {
-  up: 12,
-  down: 13,
-  left: 14,
-  right: 15,
-};
-
-export const GAMEPAD_BUTTONS: Readonly<Record<ButtonAction, number>> = {
-  confirm: 0, // A / bottom face button
-  cancel: 1, // B / right face button
-  attack: 7, // RT / right trigger (PRD 13; was X, index 2)
-  menu: 9, // Start / +
-  tabPrev: 4, // LB / left shoulder (PRD 10)
-  tabNext: 5, // RB / right shoulder (PRD 10)
-};
-
-// Per-pad overrides for pads whose browser mapping is not "standard", where the button indices above do not match.
-// Matched by a substring of the pad's id. Only the buttons listed are overridden; the rest keep the defaults above.
-// The SN30 Pro in its current mode reports the X button as index 3 (checked in the browser console, PRD 07 follow-up).
-// Its Start button reports as index 11 (reported by Steve, PRD 09), so the pause menu opens on it.
-// Its shoulder buttons report as 6 (LB) and 7 (RB) (reported by Steve, PRD 10), not the standard 4 and 5.
-// Its right trigger reports as 9 (reported by Steve, PRD 13), so the attack is the trigger on it.
-export const GAMEPAD_OVERRIDES: readonly { idContains: string; buttons: Partial<Record<ButtonAction, number>> }[] = [
-  { idContains: "SN30 Pro", buttons: { attack: 9, menu: 11, tabPrev: 6, tabNext: 7 } },
+// The control table. Keyboard values keep their current bindings. Indices 12 to 15 are the D-pad.
+// The left stick drives movement on any pad. A model whose buttons differ is a row in PAD_PROFILES, not a change here.
+export const CONTROLS: readonly ControlRow[] = [
+  { id: "up", label: "Move up", keyboard: ["UP", "W"], mouse: null, pad: { index: 12, name: "D-pad up" } },
+  { id: "down", label: "Move down", keyboard: ["DOWN", "S"], mouse: null, pad: { index: 13, name: "D-pad down" } },
+  { id: "left", label: "Move left", keyboard: ["LEFT", "A"], mouse: null, pad: { index: 14, name: "D-pad left" } },
+  { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, pad: { index: 15, name: "D-pad right" } },
+  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", pad: { index: null, name: "Right stick" } },
+  { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
+  { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, pad: { index: 9, name: "Start" } }, // Start / +
+  { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, pad: { index: 0, name: "A" } },
+  { id: "cancel", label: "Cancel", keyboard: ["X", "BACKSPACE"], mouse: null, pad: { index: 1, name: "B" } },
+  { id: "tabPrev", label: "Previous tab", keyboard: ["Q"], mouse: "Click a tab", pad: { index: 4, name: "LB" } }, // PRD 10
+  { id: "tabNext", label: "Next tab", keyboard: ["R"], mouse: "Click a tab", pad: { index: 5, name: "RB" } }, // PRD 10
 ];
 
-// Button index for an action on the pad with this id: its override if one matches, else the standard default.
-export function gamepadButtonIndex(padId: string, action: ButtonAction): number {
-  const override = GAMEPAD_OVERRIDES.find((o) => padId.includes(o.idContains))?.buttons[action];
-  return override ?? GAMEPAD_BUTTONS[action];
+// Controller models, matched by a substring of the pad's id. The first match in the table wins.
+// A profile lists only the buttons it differs on. Every other control keeps its standard binding from CONTROLS.
+// The SN30 Pro in its current mode reports X as index 3 (PRD 07 follow-up), Start as 11 (PRD 09), LB and RB as 6 and 7 (PRD 10),
+// and its right trigger as 9, so the attack is the trigger on it (PRD 13).
+export interface PadProfile {
+  name: string; // the column heading in the reference doc
+  idContains: string;
+  buttons: Partial<Record<ControlId, PadBinding>>;
 }
+
+export const PAD_PROFILES: readonly PadProfile[] = [
+  {
+    name: "8BitDo SN30 Pro",
+    idContains: "SN30 Pro",
+    buttons: {
+      attack: { index: 9, name: "RT" },
+      menu: { index: 11, name: "Start" },
+      tabPrev: { index: 6, name: "LB" },
+      tabNext: { index: 7, name: "RB" },
+    },
+  },
+];
+
+// Throws when a profile can never match. An empty id matches every pad. A row whose id contains an earlier row's id
+// matches only pads that earlier row already takes. The doc generator and the tests both run this.
+export function validateProfiles(profiles: readonly PadProfile[]): void {
+  profiles.forEach((profile, i) => {
+    if (profile.idContains === "") {
+      throw new Error(`Pad profile "${profile.name}" has an empty id and would match every pad`);
+    }
+    const shadow = profiles.slice(0, i).find((earlier) => profile.idContains.includes(earlier.idContains));
+    if (shadow) {
+      throw new Error(`Pad profile "${profile.name}" can never match: "${shadow.name}" matches first`);
+    }
+  });
+}
+
+const ROWS: ReadonlyMap<ControlId, ControlRow> = new Map(CONTROLS.map((row) => [row.id, row]));
+
+// The binding for one control on the pad with this id: its profile's if a profile matches, else the standard one.
+export function resolvePad(profiles: readonly PadProfile[], padId: string, id: ControlId): PadBinding {
+  const profile = profiles.find((p) => padId.includes(p.idContains));
+  return profile?.buttons[id] ?? ROWS.get(id)!.pad;
+}
+
+// Button index for an action on the pad with this id, or null for a stick. Read once per pad per frame.
+export function gamepadButtonIndex(padId: string, action: ActionName): number | null {
+  return resolvePad(PAD_PROFILES, padId, action).index;
+}
+
+// Views of the table for the game's per-action lookups. Aim is left out, since game logic has no aim action name.
+function byAction<T>(pick: (row: ControlRow) => T): Record<ActionName, T> {
+  const out = {} as Record<ActionName, T>;
+  for (const row of CONTROLS) {
+    if (row.id !== "aim") {
+      out[row.id] = pick(row);
+    }
+  }
+  return out;
+}
+
+// Keyboard: Phaser key names. Arrow keys and WASD both move.
+export const KEYBOARD_BINDINGS: Readonly<Record<ActionName, readonly string[]>> = byAction((row) => row.keyboard);
+
+// Standard gamepad button indices. Only the actions with a button have one.
+export const GAMEPAD_BUTTONS: Readonly<Record<ActionName, number | null>> = byAction((row) => row.pad.index);
 
 // Stick deflection below this length (0 to 1) counts as zero, so stick drift does not move the whelp.
 export const STICK_DEAD_ZONE = 0.2;

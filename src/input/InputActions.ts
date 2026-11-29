@@ -3,7 +3,6 @@ import {
   ActionName,
   ButtonAction,
   DirectionAction,
-  GAMEPAD_DPAD,
   KEYBOARD_BINDINGS,
   STICK_DEAD_ZONE,
   gamepadButtonIndex,
@@ -28,6 +27,8 @@ export interface DeviceFrame {
   down: ReadonlySet<ActionName>;
   // Actions that went down this frame, so a menu step fires once per press (PRD 10).
   pressed: ReadonlySet<ActionName>;
+  // The screen point of a mouse click this frame, on the keyboard device only (controls-standard REQ-6). Pads never carry one.
+  pointerPressed: Vec2 | null;
 }
 
 // The only code that reads raw keys and pads. Once per frame it builds one DeviceFrame for the keyboard and for each connected joystick.
@@ -42,6 +43,8 @@ export class InputActions {
   // so a pointer resting on the canvas does not override a stick aim, and the aim holds when the pointer leaves.
   private pointerOnCanvas = false;
   private lastPointer: Vec2 | null = null;
+  // The last mouse click since the previous update, in screen pixels, so a click between two frames is still seen once.
+  private click: Vec2 | null = null;
   private readonly canvas: HTMLCanvasElement;
 
   constructor(scene: Phaser.Scene) {
@@ -57,13 +60,19 @@ export class InputActions {
     this.pointerOnCanvas = this.canvas.matches(":hover");
     this.canvas.addEventListener("pointerenter", this.onPointerEnter);
     this.canvas.addEventListener("pointerleave", this.onPointerLeave);
+    scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
   }
 
-  // Removes the canvas listeners. Call when the scene shuts down, so a restarted scene does not stack them.
+  // Removes the listeners. Call when the scene shuts down, so a restarted scene does not stack them.
   destroy(): void {
     this.canvas.removeEventListener("pointerenter", this.onPointerEnter);
     this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
+    this.scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
   }
+
+  private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
+    this.click = { x: pointer.x, y: pointer.y };
+  };
 
   private readonly onPointerEnter = (e: PointerEvent): void => {
     if (e.pointerType === "mouse") {
@@ -105,14 +114,16 @@ export class InputActions {
       move: this.keyboardDirection(),
       stickAim: null,
       pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
+      pointerPressed: this.click,
       down: keyboardDown,
     });
+    this.click = null;
 
     for (const pad of this.connectedPads()) {
       const move = this.padDirection(pad);
       const down = new Set<ActionName>();
       for (const action of BUTTON_ACTIONS) {
-        if (pad.buttons[gamepadButtonIndex(pad.id, action)]?.pressed) {
+        if (this.padButtonDown(pad, action)) {
           down.add(action);
         }
       }
@@ -121,7 +132,7 @@ export class InputActions {
           down.add(dir);
         }
       }
-      this.record(padDevice(pad.index), { move, stickAim: this.stickAim(pad), pointer: null, down });
+      this.record(padDevice(pad.index), { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down });
     }
 
     // A joystick that has gone may come back as the same index, so its last-held set is kept only while it is connected.
@@ -185,12 +196,18 @@ export class InputActions {
       stick = { x: stick.x * scale, y: stick.y * scale };
     }
 
-    const pressed = (action: DirectionAction): boolean => Boolean(pad.buttons[GAMEPAD_DPAD[action]]?.pressed);
+    const pressed = (action: DirectionAction): boolean => this.padButtonDown(pad, action);
     const dpad: Vec2 = {
       x: (pressed("right") ? 1 : 0) - (pressed("left") ? 1 : 0),
       y: (pressed("down") ? 1 : 0) - (pressed("up") ? 1 : 0),
     };
     return length(dpad) > length(stick) ? dpad : stick;
+  }
+
+  // True while this pad's button for the action is held. A stick has no button, so it is never held here.
+  private padButtonDown(pad: Phaser.Input.Gamepad.Gamepad, action: ActionName): boolean {
+    const index = gamepadButtonIndex(pad.id, action);
+    return index !== null && Boolean(pad.buttons[index]?.pressed);
   }
 
   // Every connected joystick. A pad that is unplugged drops out here, and its whelp is left in place (REQ-37).
