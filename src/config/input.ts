@@ -1,7 +1,7 @@
 // Input bindings (PRD 03). No Phaser import, so remapping is a change to this file only.
 // Game logic reads named actions (see src/input/InputActions.ts), never a key name or button index.
 
-// Button actions. attack and menu do nothing yet; they are mapped here for PRDs 07 and 09.
+// Button actions. attack (PRD 07) and menu (PRD 09, the pause menu) are both in use.
 export type ButtonAction = "attack" | "menu" | "confirm" | "cancel";
 export type DirectionAction = "up" | "down" | "left" | "right";
 export type ActionName = ButtonAction | DirectionAction;

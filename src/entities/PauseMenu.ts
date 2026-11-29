@@ -76,10 +76,10 @@ export class PauseMenu {
     // Text size scales with the shorter side, with a floor so it stays readable on a small phone.
     const fontPx = Math.max(12, Math.round(Math.min(w, h) * 0.04));
     this.titleText.setFontSize(fontPx + 4);
-    this.rowsText.setFontSize(fontPx).setText(this.body);
-
     const pad = Math.round(fontPx * 1.2);
     const gap = Math.round(fontPx * 0.8);
+    // Rows wrap inside the panel's text width, so a long item name never runs past the panel edge.
+    this.rowsText.setFontSize(fontPx).setWordWrapWidth(w - GUTTER_PX * 2 - pad * 2).setText(this.body);
     const contentW = Math.max(this.titleText.width, this.rowsText.width);
     const panelW = Math.min(w - GUTTER_PX * 2, contentW + pad * 2);
     const panelH = pad * 2 + this.titleText.height + gap + this.rowsText.height;
