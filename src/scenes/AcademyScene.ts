@@ -7,6 +7,8 @@ import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
+import { WHELP_RESPAWN_SEC } from "../config/respawn";
+import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/creature";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
@@ -21,6 +23,7 @@ import {
   CreatureState,
   creatureHitsObstacle,
   damageCreature,
+  isInContact,
   stepCreature,
   validateCreatureSpawns,
 } from "../state/creature";
@@ -31,8 +34,10 @@ import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
-import { addItem, createInventory, Inventory } from "../state/inventory";
+import { addItem, createInventory } from "../state/inventory";
 import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { firstHitPerCreature, FrameHit } from "../state/credit";
+import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
 import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
@@ -42,12 +47,14 @@ const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
 const JOIN_TEXT_DEPTH = MENU_TEXT_DEPTH + 1;
 
-// One joined player: the device that drives a whelp, and that whelp's own attack and aim (same-screen-multiplayer-01, REQ-30).
+// One joined player: the device that drives a whelp, that whelp's own attack and aim (same-screen-multiplayer-01, REQ-30),
+// and its respawn timer, which is set while the whelp is down (same-screen-multiplayer-03, REQ-35).
 interface Player {
   device: DeviceId;
   whelp: Whelp;
   attack: AttackState;
   aim: AimState;
+  respawn: RespawnTimer;
 }
 
 // Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
@@ -56,7 +63,7 @@ interface Player {
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
 // A defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
-// Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
+// Each defeat also drops the loot item into the killing whelp's inventory (REQ-32). The menu action opens a pause menu that lists it and freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
 // Each level reached grants a stat point, spent on the Stats tab. Attack sets the damage of each swing, and Defence reduces contact damage (PRD 11).
 // Each creature takes its stats from its enemy type in config/enemy-types.ts, and the Bestiary tab lists those types (PRD 12).
@@ -66,6 +73,9 @@ interface Player {
 // and the device that opened it drives the tabs (REQ-36).
 // The shared camera zooms in close on a lone whelp, and zooms out just far enough to keep every living whelp in view as several spread (same-screen-multiplayer-02, REQ-31).
 // Each joined whelp has its own status strip (REQ-34).
+// Per-whelp progression (same-screen-multiplayer-03): each whelp has its own XP, level, stat points, inventory and loot. Creatures are shared,
+// and any whelp can attack any creature in reach. A creature goes for the nearest whelp that is up. The whelp credited with a defeat
+// gets the XP and the loot (REQ-32): the first hitter in the last frame that landed a hit on that creature. A defeated whelp respawns at the gate on its own timer, and the others keep playing (REQ-35).
 export class AcademyScene extends Phaser.Scene {
   // Every whelp on the map, in the order they came in. The first is the starting whelp.
   whelps: Whelp[] = [];
@@ -74,9 +84,13 @@ export class AcademyScene extends Phaser.Scene {
   private startDevices: DeviceId[] = [KEYBOARD_DEVICE];
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
+  // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
+  private creatureRespawn: RespawnTimer[] = [];
   private creatureEnv!: CreatureEnv;
-  // Which whelp last hit each creature. The whelp that lands the final hit gets its XP (kill credit, PRD 13 interim).
+  // The whelp credited with each creature's defeat, set from the hits of each frame (kill credit, PRD 13 interim; REQ-32).
   private hitBy: (Whelp | undefined)[] = [];
+  // The hits landed this frame, in frame order. The first hit on each creature is the one credited (REQ-32 edge case).
+  private frameHits: FrameHit<Whelp>[] = [];
   private gridSize!: GridSize;
   private blockedTiles!: ReadonlySet<string>;
   private pickTarget!: () => Vec2;
@@ -88,7 +102,6 @@ export class AcademyScene extends Phaser.Scene {
   // The zoom the camera is at now. It eases toward the zoom the whelps need, so changes are smooth (REQ-31).
   private zoom = 1;
   private whelpBlocked!: Blocked;
-  private inventory: Inventory = createInventory();
   private menuContext!: MenuContext;
   private menu!: PauseMenu;
   // The player whose device opened the menu, or null while the menu is closed.
@@ -112,6 +125,7 @@ export class AcademyScene extends Phaser.Scene {
     this.players = [];
     this.menuOwner = null;
     this.hitBy = [];
+    this.frameHits = [];
     this.joinMessageSec = 0;
 
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
@@ -135,7 +149,8 @@ export class AcademyScene extends Phaser.Scene {
     const map = this.drawMap();
     this.obstacles = new Obstacles(this, TRAINING_GROUND_OBSTACLES);
     this.creatureStates = this.freshCreatureStates();
-    this.creatures = this.creatureStates.map((state) => new Creature(this, state));
+    this.creatureRespawn = this.creatureStates.map(() => null);
+    this.creatures =this.creatureStates.map((state) => new Creature(this, state));
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
     this.creatureEnv = {
       bounds: mapBounds(CREATURE_SIZE / 2),
@@ -147,7 +162,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: this.inventory, stats: createWhelpStats() }; // Swapped for the opener's stats when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats() }; // Swapped for the opener's stats and inventory when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.joinText = this.add
       .text(0, 0, JOIN_REFUSED_TEXT, { fontFamily: "monospace", color: "#e8edf5", backgroundColor: "#141826", padding: { x: 6, y: 4 } })
@@ -190,7 +205,8 @@ export class AcademyScene extends Phaser.Scene {
     this.handleJoins();
     this.movePlayers(dtSec);
     this.stepCreatures(dtSec);
-    this.settleDefeats();
+    this.settleDefeats(dtSec);
+    this.respawnCreatures(dtSec);
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
 
     this.updateHud();
@@ -203,7 +219,8 @@ export class AcademyScene extends Phaser.Scene {
   // True while the menu is open.
   private updateMenu(): boolean {
     if (!this.menuOwner) {
-      const opener = this.players.find((p) => this.actions.frame(p.device)?.pressed.has("menu"));
+      // A whelp that is down cannot open the menu (REQ-35).
+      const opener = this.players.find((p) => p.respawn === null && this.actions.frame(p.device)?.pressed.has("menu"));
       if (opener) {
         this.openMenu(opener);
       }
@@ -231,6 +248,7 @@ export class AcademyScene extends Phaser.Scene {
   private openMenu(owner: Player): void {
     this.menuOwner = owner;
     this.menuContext.stats = owner.whelp.stats;
+    this.menuContext.inventory = owner.whelp.inventory;
     this.menu.openMenu();
   }
 
@@ -263,16 +281,21 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Each joined whelp moves, aims and swings from its own device (REQ-30). A device that is not connected leaves its whelp where it is (REQ-37).
+  // A whelp that is down does nothing until it respawns (REQ-35). The hits of the frame are credited once all whelps have acted (REQ-32).
   private movePlayers(dtSec: number): void {
+    this.frameHits = [];
     for (const p of this.players) {
       const frame = this.actions.frame(p.device);
-      if (!frame) {
+      if (!frame || p.respawn !== null) {
         continue;
       }
       p.whelp.move(frame.move, dtSec, this.whelpBlocked);
       const mouseDir = frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null;
       p.aim = stepAim(p.aim, frame.stickAim, mouseDir, frame.move);
       this.swing(p, frame, dtSec);
+    }
+    for (const [creature, whelp] of firstHitPerCreature(this.frameHits)) {
+      this.hitBy[creature] = whelp;
     }
   }
 
@@ -292,14 +315,15 @@ export class AcademyScene extends Phaser.Scene {
     if (swing.damage > 0) {
       damageCreature(this.creatureStates[target], swing.damage);
       this.creatures[target].flash();
-      this.hitBy[target] = p.whelp;
+      this.frameHits.push({ creature: target, by: p.whelp });
     }
   }
 
   // Each creature still alive at the start of the frame gets its turn, even if the swing just took it to 0 HP.
-  // It goes for the nearest whelp that is joined (PRD 06, PRD 07 edge cases). With no joined whelp, creatures hold still.
+  // It goes for the nearest whelp that is up (PRD 06, PRD 07 edge cases; REQ-35: a downed whelp is not targeted).
+  // With no whelp up, creatures hold still.
   private stepCreatures(dtSec: number): void {
-    const targets = this.players.map((p) => p.whelp);
+    const targets = this.players.filter((p) => p.respawn === null).map((p) => p.whelp);
     if (targets.length === 0) {
       return;
     }
@@ -317,43 +341,85 @@ export class AcademyScene extends Phaser.Scene {
     });
   }
 
-  // A whelp at 0 HP respawns at the gate and every creature resets (PRD 07). Until slice 03 this is the single-player rule, applied to the fallen whelp.
-  // Otherwise each creature defeated this frame pays its reward once (REQ-23, REQ-26).
-  private settleDefeats(): void {
-    const downed = this.players.filter((p) => p.whelp.stats.hp <= 0);
-    if (downed.length > 0) {
-      for (const p of downed) {
-        this.respawnWhelp(p.whelp);
+  // A whelp at 0 HP falls and is off the map until its timer runs out (REQ-35). The shared creatures keep their HP, so one whelp
+  // falling does not undo the others' fights. Each creature defeated this frame pays its reward once, to the whelp that landed
+  // the killing blow (REQ-23, REQ-26, REQ-32).
+  private settleDefeats(dtSec: number): void {
+    for (const p of this.players) {
+      if (p.respawn === null && p.whelp.stats.hp <= 0) {
+        p.respawn = WHELP_RESPAWN_SEC;
         p.attack = createAttackState();
+        p.whelp.setDown(true);
       }
-      this.creatureStates = this.freshCreatureStates();
-      this.hitBy = [];
-      return;
     }
 
     this.creatureStates.forEach((c, i) => {
       // Granted once, on the frame the creature is defeated. The defeated check keeps the reward from being paid again (REQ-23).
       if (!c.defeated && c.hp <= 0) {
         c.defeated = true;
+        this.creatureRespawn[i] = randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
         const killer = this.hitBy[i];
         if (killer) {
           grantXp(killer.stats, XP_PER_DEFEAT);
+          addItem(killer.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
         }
-        addItem(this.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
       }
+    });
+
+    for (const p of this.players) {
+      if (p.respawn === null) {
+        continue;
+      }
+      const tick = tickRespawn(p.respawn, dtSec);
+      p.respawn = tick.timer;
+      if (tick.due) {
+        this.respawnWhelp(p);
+      }
+    }
+  }
+
+  // A defeated creature returns at full HP on a random open tile once its random delay runs out (same-screen-multiplayer-03).
+  // It waits while an up whelp is touching that tile, so it does not hit a whelp the moment it appears.
+  private respawnCreatures(dtSec: number): void {
+    this.creatureRespawn.forEach((timer, i) => {
+      if (timer === null) {
+        return;
+      }
+      const tick = tickRespawn(timer, dtSec);
+      this.creatureRespawn[i] = tick.timer;
+      if (!tick.due) {
+        return;
+      }
+      const spot = this.pickTarget();
+      if (this.players.some((p) => p.respawn === null && isInContact(spot, p.whelp.position))) {
+        return;
+      }
+      this.creatureStates[i] = createCreatureState(spot, this.creatureStates[i].type, this.pickTarget);
+      this.creatureRespawn[i] = null;
+      this.hitBy[i] = undefined;
     });
   }
 
-  // Puts a whelp at the gate, or the nearest free tile to it, at full HP (PRD 07).
-  private respawnWhelp(whelp: Whelp): void {
-    const tile = this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }, whelp);
-    whelp.respawnAt(centreOf(tile));
-    restoreFullHp(whelp.stats);
+  // Puts a downed whelp back at the gate, or the nearest free tile to it, at full HP, and lets it play again (REQ-35, PRD 07).
+  // If a living creature is touching that spot, the whelp waits (its timer stays at zero) until the spot is clear, so it is not hit the moment it appears.
+  // The wait only applies while another whelp is up: with every whelp down, creatures hold still, so a creature on the spot would never move away.
+  private respawnWhelp(p: Player): void {
+    const tile = this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }, p.whelp);
+    const spot = centreOf(tile);
+    const someoneUp = this.players.some((q) => q.respawn === null);
+    if (someoneUp && this.creatureStates.some((c) => !c.defeated && isInContact(spot, c.position))) {
+      return;
+    }
+    p.whelp.respawnAt(spot);
+    restoreFullHp(p.whelp.stats);
+    p.respawn = null;
+    p.whelp.setDown(false);
   }
 
   // The open tile nearest `from` that no other whelp holds (REQ-28, edge cases). Pass `exclude` to ignore that whelp.
+  // A downed whelp is off the map, so it holds no tile.
   private freeTileNear(from: TileCoord, exclude?: Whelp): TileCoord {
-    const others = this.whelps.filter((w) => w !== exclude).map((w) => tileOf(w.position));
+    const others = this.whelps.filter((w) => w !== exclude && w.stats.hp > 0).map((w) => tileOf(w.position));
     return gateSpawnTile(from, this.gridSize, this.blockedTiles, others);
   }
 
@@ -450,7 +516,7 @@ export class AcademyScene extends Phaser.Scene {
 }
 
 function newPlayer(device: DeviceId, whelp: Whelp): Player {
-  return { device, whelp, attack: createAttackState(), aim: createAimState() };
+  return { device, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
 }
 
 // The world point at the centre of a tile.

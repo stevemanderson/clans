@@ -28,4 +28,8 @@ export const CREATURE_STUCK_SEC = 1;
 // The minimum time between two contact hits. Placeholder, to be tuned in playtesting. The damage of each hit is the type's (config/enemy-types.ts).
 export const CREATURE_CONTACT_COOLDOWN_SEC = 1;
 
-// Hit points are the type's (config/enemy-types.ts). A creature is defeated at 0 and removed from the map; it returns at full HP when the whelp respawns (PRD 07).
+// Hit points are the type's (config/enemy-types.ts). A creature is defeated at 0 and removed from the map (PRD 07).
+// A defeated creature returns at full HP after a random delay in this range, at a random open tile (same-screen-multiplayer-03).
+// Placeholders, to be tuned in playtesting.
+export const CREATURE_RESPAWN_MIN_SEC = 4;
+export const CREATURE_RESPAWN_MAX_SEC = 12;
