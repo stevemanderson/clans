@@ -1,6 +1,6 @@
 # PRD: Academy POC 17 — Weapon stats and range
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Equipment (PRD 16) puts weapons on the whelp, but a weapon does nothing beyond its kind. The sword, bow and pike all hit for the same damage and reach, so choosing one has no effect on how the whelp fights. The whelp's Attack stat (PRD 11) also ignores what it holds.

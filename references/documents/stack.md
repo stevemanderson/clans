@@ -18,7 +18,7 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `npm run typecheck`: `tsc --noEmit`.
 - `npm run build`: typecheck, then production build into `dist/`.
 - `npm run preview`: serve the production build.
-- `npm test`: bundles and runs `tests/obstacles.test.ts` under Node (pure state only, no Phaser). esbuild comes from Vite; there is no separate test runner yet.
+- `npm test`: bundles every suite listed in the `test` script of `package.json` and runs each under Node (pure state only, no Phaser). esbuild comes from Vite; there is no separate test runner yet. A new suite goes into that script.
 
 ## Layout
 

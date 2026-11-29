@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy POC 17: weapon stats and range](2026-11-29-academy-poc-17-weapon-stats.md) — the whelp's Attack and Range are totals derived from base stats plus the equipped weapon, not stored; Range is in tiles and has no points; the Stats tab freezes the gear part while the pause menu is open · phaser, combat, config, state, menu, totals, test
 - [Academy POC 16: inventory and equipment](2026-11-29-academy-poc-16-inventory-equipment.md) — items and slots are config (an item names a type, a type names its slots and options); the bag is a cell grid; the weapon is whatever sits in the weapon slot; cancel closes the menu only when the page has nothing to close · phaser, config, state, menu, inventory, input, validation
 - [Academy POC 14: melee and ranged weapons](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md) — the claw swings at close range and spit fires a projectile along the aim, both from one weapon table; the projectile stops at the first creature or wall; chosen on the Stats tab · phaser, combat, projectile, config, state, menu
 - [Academy POC 13: aim with mouse or right stick](2026-11-29-academy-poc-13-aim-mouse-and-stick.md) — the attack swings along a mouse or stick aim and hits the nearest creature in reach and inside a 45-degree cone; aim rules are pure state, the input layer returns directions only; the attack is RT · phaser, input, state, aim, combat, test
