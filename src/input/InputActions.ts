@@ -3,25 +3,18 @@ import {
   ActionName,
   ButtonAction,
   DirectionAction,
-  GAMEPAD_BUTTONS,
   GAMEPAD_DPAD,
-  GAMEPAD_OVERRIDES,
   KEYBOARD_BINDINGS,
   STICK_DEAD_ZONE,
+  gamepadButtonIndex,
 } from "../config/input";
 import { length, Vec2 } from "../state/movement";
 
-const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel"];
+const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
 const ZERO: Vec2 = { x: 0, y: 0 };
 
 function isButtonAction(action: ActionName): action is ButtonAction {
   return (BUTTON_ACTIONS as readonly ActionName[]).includes(action);
-}
-
-// Button index for an action on this pad: a per-pad override if one matches the pad's id, else the standard default.
-function buttonIndex(pad: Phaser.Input.Gamepad.Gamepad, action: ButtonAction): number {
-  const override = GAMEPAD_OVERRIDES.find((o) => pad.id.includes(o.idContains))?.buttons[action];
-  return override ?? GAMEPAD_BUTTONS[action];
 }
 
 // The only code that reads raw keys and pads. It turns them into named actions once per frame.
@@ -30,6 +23,9 @@ export class InputActions {
   private readonly scene: Phaser.Scene;
   private readonly keys: Record<ActionName, Phaser.Input.Keyboard.Key[]>;
   private readonly held = new Set<ButtonAction>();
+  // Which actions were down last frame, and which went down this frame (PRD 10: menu steps fire once per press).
+  private downLast = new Set<ActionName>();
+  private pressedNow = new Set<ActionName>();
   private moveVec: Vec2 = ZERO;
 
   constructor(scene: Phaser.Scene) {
@@ -56,7 +52,12 @@ export class InputActions {
     return this.dirDown(action) || this.padPushes(action);
   }
 
-  // Call once per frame, before anything reads move or isDown.
+  // True only on the frame the action goes down, so a menu step fires once per press, not once per held frame (PRD 10).
+  justPressed(action: ActionName): boolean {
+    return this.pressedNow.has(action);
+  }
+
+  // Call once per frame, before anything reads move, isDown or justPressed.
   update(): void {
     const pad = this.connectedPad();
     const keyboardMove = this.keyboardDirection();
@@ -65,11 +66,16 @@ export class InputActions {
 
     this.held.clear();
     for (const action of BUTTON_ACTIONS) {
-      const padDown = pad ? Boolean(pad.buttons[buttonIndex(pad, action)]?.pressed) : false;
+      const padDown = pad ? Boolean(pad.buttons[gamepadButtonIndex(pad.id, action)]?.pressed) : false;
       if (padDown || this.keys[action].some((key) => key.isDown)) {
         this.held.add(action);
       }
     }
+
+    const names = Object.keys(this.keys) as ActionName[];
+    const downNow = new Set(names.filter((name) => this.isDown(name)));
+    this.pressedNow = new Set([...downNow].filter((name) => !this.downLast.has(name)));
+    this.downLast = downNow;
   }
 
   private keyboardDirection(): Vec2 {

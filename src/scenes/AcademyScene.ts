@@ -32,7 +32,7 @@ import {
 } from "../state/combat";
 import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
 import { stripHeight } from "../state/hud";
-import { addItem, createInventory, Inventory, inventoryLines } from "../state/inventory";
+import { addItem, createInventory, Inventory } from "../state/inventory";
 import { nextMenuOpen } from "../state/menu";
 import { grantXp, validateXpTable } from "../state/xp";
 import { restoreFullHp, takeDamage } from "../state/whelpStats";
@@ -48,6 +48,7 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // The attack button swings at the creature in range; a defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 // Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
+// The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
   creatures!: Creature[];
@@ -105,7 +106,7 @@ export class AcademyScene extends Phaser.Scene {
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelp (REQ-14).
     // The HUD camera draws the strip at zoom 1, so it stays fixed to the screen. Each camera ignores the other's objects.
     this.hud = new Hud(this);
-    this.menu = new PauseMenu(this);
+    this.menu = new PauseMenu(this, { inventory: this.inventory });
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore([...this.hud.objects, ...this.menu.objects]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
@@ -128,12 +129,27 @@ export class AcademyScene extends Phaser.Scene {
 
     // The menu action toggles the pause menu on its press. While the menu is open, nothing below runs: the whelp does not move,
     // the attack is ignored, and every creature holds still, until the menu closes (PRD 09, REQ-27).
+    // While it is open, the menu gets this frame's presses instead, so the tabs and the current page take them (PRD 10).
     const menuDown = this.actions.isDown("menu");
+    const wasOpen = this.menuOpen;
     this.menuOpen = nextMenuOpen(this.menuOpen, menuDown, this.menuWasDown);
     this.menuWasDown = menuDown;
-    this.menu.show(this.menuOpen, inventoryLines(this.inventory));
     if (this.menuOpen) {
+      if (!wasOpen) {
+        this.menu.openMenu();
+      }
+      this.menu.frame({
+        tabPrev: this.actions.justPressed("tabPrev"),
+        tabNext: this.actions.justPressed("tabNext"),
+        up: this.actions.justPressed("up"),
+        down: this.actions.justPressed("down"),
+        confirm: this.actions.justPressed("confirm"),
+        cancel: this.actions.justPressed("cancel"),
+      });
       return;
+    }
+    if (wasOpen) {
+      this.menu.closeMenu();
     }
 
     const dtSec = delta / 1000;

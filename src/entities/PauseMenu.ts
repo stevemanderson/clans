@@ -1,36 +1,94 @@
 import Phaser from "phaser";
+import { MENU_TABS } from "../config/menu-tabs";
+import { Rect, stepTab, tabAt } from "../state/menu";
+import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
 
 const BACKDROP_COLOR = 0x0b0d12;
 const BACKDROP_ALPHA = 0.7;
 const PANEL_COLOR = 0x141826;
 const PANEL_EDGE_COLOR = 0x2c3450;
+const TAB_COLOR = 0x0b0d12;
+const TAB_ACTIVE_COLOR = 0x2c3450;
+// Underlines the current tab, so the marked tab is clear without relying on fill colour alone (PRD 10, REQ-28).
+const TAB_MARK_COLOR = 0x7fd1ff;
+const TAB_MARK_PX = 2;
 const TEXT_COLOR = "#e8edf5";
 const FONT_FAMILY = "monospace";
-const TITLE_TEXT = "Inventory";
 // Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen.
 const GUTTER_PX = 16;
+// Tab labels shrink to fit the row, but never below this size, in game pixels (PRD 10 edge cases).
+const TAB_MIN_FONT_PX = 9;
 
-// Above the map and the strip.
-const MENU_DEPTH = 100;
+// The keys the menu acts on this frame. Each is true only on the frame it was pressed.
+export interface MenuPresses {
+  tabPrev: boolean;
+  tabNext: boolean;
+  up: boolean;
+  down: boolean;
+  confirm: boolean;
+  cancel: boolean;
+}
 
-// The pause menu (PRD 09, REQ-27): a dimmed screen with a panel listing the inventory lines.
+interface TabRow {
+  size: number;
+  widths: number[];
+  gap: number;
+  total: number;
+  height: number;
+}
+
+// The pause menu (PRD 09, extended by PRD 10): a dimmed screen with a panel. The panel has a row of tabs across its top,
+// and the current tab's page below. The menu owns the tabs and the switching, and passes every other input to the current page.
 // It is drawn in screen space by the HUD camera, so the map camera ignores its objects (see AcademyScene).
-// Rows come from state/inventory.ts; this only shows them.
 export class PauseMenu {
   // Screen-space objects, for the main camera's ignore list.
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly graphics: Phaser.GameObjects.Graphics;
-  private readonly titleText: Phaser.GameObjects.Text;
-  private readonly rowsText: Phaser.GameObjects.Text;
+  private readonly tabTexts: Phaser.GameObjects.Text[];
+  private readonly pages: MenuPage[];
+  private readonly onPointerDown: (pointer: Phaser.Input.Pointer) => void;
+  private isOpen = false;
+  private tabIndex = 0;
+  private tabRects: Rect[] = [];
   private width = 0;
   private height = 0;
-  private body = "";
+  private dirty = false;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, context: MenuContext) {
     this.graphics = scene.add.graphics().setDepth(MENU_DEPTH);
-    this.titleText = scene.add.text(0, 0, TITLE_TEXT, { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_DEPTH + 1);
-    this.rowsText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_DEPTH + 1);
-    this.objects = [this.graphics, this.titleText, this.rowsText];
+    this.tabTexts = MENU_TABS.map((tab) =>
+      scene.add.text(0, 0, tab.label, { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_TEXT_DEPTH),
+    );
+    this.pages = MENU_TABS.map((tab) => tab.create(scene, context));
+    this.objects = [this.graphics, ...this.tabTexts, ...this.pages.flatMap((page) => page.objects)];
+    this.setVisible(false);
+
+    // A click on a tab counts only while the menu is open (PRD 10 edge cases).
+    this.onPointerDown = (pointer: Phaser.Input.Pointer): void => {
+      if (!this.isOpen) {
+        return;
+      }
+      const index = tabAt(pointer.x, pointer.y, this.tabRects);
+      if (index >= 0) {
+        this.selectTab(index);
+      }
+    };
+    scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
+    });
+  }
+
+  // Opens the menu on the first tab (PRD 10, REQ-30).
+  openMenu(): void {
+    this.isOpen = true;
+    this.tabIndex = 0;
+    this.dirty = true;
+    this.setVisible(true);
+  }
+
+  closeMenu(): void {
+    this.isOpen = false;
     this.setVisible(false);
   }
 
@@ -38,35 +96,63 @@ export class PauseMenu {
   layout(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    this.redraw();
+    this.dirty = true;
   }
 
-  // Shows the menu with these lines when open, and hides it when closed. Redraws only when the lines change.
-  show(open: boolean, lines: readonly string[]): void {
-    this.setVisible(open);
-    if (!open) {
+  // Applies this frame's keys: tab switches stay with the menu, and everything else goes to the current page (PRD 10, REQ-30).
+  // Redraws only when something changed. Does nothing while the menu is closed.
+  frame(presses: MenuPresses): void {
+    if (!this.isOpen) {
       return;
     }
-    const body = lines.join("\n");
-    if (body === this.body) {
-      return;
+    const count = this.pages.length;
+    if (presses.tabPrev) {
+      this.selectTab(stepTab(this.tabIndex, count, -1));
     }
-    this.body = body;
-    this.redraw();
+    if (presses.tabNext) {
+      this.selectTab(stepTab(this.tabIndex, count, 1));
+    }
+
+    const page = this.pages[this.tabIndex];
+    if (presses.up) {
+      page.up();
+    }
+    if (presses.down) {
+      page.down();
+    }
+    if (presses.confirm) {
+      page.confirm();
+    }
+    if (presses.cancel) {
+      page.cancel();
+    }
+    if (presses.up || presses.down || presses.confirm || presses.cancel) {
+      this.dirty = true;
+    }
+
+    if (this.dirty) {
+      this.redraw();
+    }
+  }
+
+  private selectTab(index: number): void {
+    this.tabIndex = index;
+    this.dirty = true;
   }
 
   private setVisible(visible: boolean): void {
     this.graphics.setVisible(visible);
-    this.titleText.setVisible(visible);
-    this.rowsText.setVisible(visible);
+    this.tabTexts.forEach((text) => text.setVisible(visible));
+    this.pages.forEach((page, i) => page.setVisible(visible && i === this.tabIndex));
   }
 
   private redraw(): void {
-    if (this.width <= 0 || this.height <= 0) {
-      return;
-    }
+    this.dirty = false;
     const w = this.width;
     const h = this.height;
+    if (w <= 0 || h <= 0) {
+      return;
+    }
     const g = this.graphics;
     g.clear();
 
@@ -75,14 +161,18 @@ export class PauseMenu {
 
     // Text size scales with the shorter side, with a floor so it stays readable on a small phone.
     const fontPx = Math.max(12, Math.round(Math.min(w, h) * 0.04));
-    this.titleText.setFontSize(fontPx + 4);
     const pad = Math.round(fontPx * 1.2);
     const gap = Math.round(fontPx * 0.8);
-    // Rows wrap inside the panel's text width, so a long item name never runs past the panel edge.
-    this.rowsText.setFontSize(fontPx).setWordWrapWidth(w - GUTTER_PX * 2 - pad * 2).setText(this.body);
-    const contentW = Math.max(this.titleText.width, this.rowsText.width);
-    const panelW = Math.min(w - GUTTER_PX * 2, contentW + pad * 2);
-    const panelH = pad * 2 + this.titleText.height + gap + this.rowsText.height;
+    const maxPanelW = w - GUTTER_PX * 2;
+    const innerMaxW = maxPanelW - pad * 2;
+
+    // The page is measured first, since its size sets the panel's, and the tab row must fit beside it.
+    const page = this.pages[this.tabIndex];
+    const pageSize = page.measure(innerMaxW, fontPx);
+    const row = this.fitTabRow(innerMaxW, fontPx);
+
+    const panelW = Math.min(maxPanelW, Math.max(pageSize.width, row.total) + pad * 2);
+    const panelH = pad + row.height + gap + pageSize.height + pad;
     const panelX = Math.round((w - panelW) / 2);
     const panelY = Math.round((h - panelH) / 2);
 
@@ -91,7 +181,46 @@ export class PauseMenu {
     g.fillStyle(PANEL_COLOR, 1);
     g.fillRect(panelX, panelY, panelW, panelH);
 
-    this.titleText.setPosition(panelX + pad, panelY + pad);
-    this.rowsText.setPosition(panelX + pad, panelY + pad + this.titleText.height + gap);
+    // The tab row spans the panel's inner width. Spare width is shared out evenly among the tabs.
+    const innerW = panelW - pad * 2;
+    const spare = Math.max(0, innerW - row.total) / this.tabTexts.length;
+    const tabY = panelY + pad;
+    let x = panelX + pad;
+    this.tabRects = this.tabTexts.map((text, i) => {
+      const rect: Rect = { x, y: tabY, width: row.widths[i] + spare, height: row.height };
+      const active = i === this.tabIndex;
+      g.fillStyle(active ? TAB_ACTIVE_COLOR : TAB_COLOR, 1);
+      g.fillRect(rect.x, rect.y, rect.width, rect.height);
+      if (active) {
+        g.fillStyle(TAB_MARK_COLOR, 1);
+        g.fillRect(rect.x, rect.y + rect.height - TAB_MARK_PX, rect.width, TAB_MARK_PX);
+      }
+      text.setPosition(Math.round(rect.x + (rect.width - text.width) / 2), Math.round(tabY + (row.height - text.height) / 2));
+      x += rect.width + row.gap;
+      return rect;
+    });
+
+    page.place(panelX + pad, tabY + row.height + gap);
+    this.setVisible(true);
+  }
+
+  // Sets the tab labels to the largest size, at or below the menu text size, whose row fits in maxWidth.
+  // Labels shrink one pixel at a time, down to TAB_MIN_FONT_PX, so the row never runs off a small screen (PRD 10, edge cases).
+  private fitTabRow(maxWidth: number, fontPx: number): TabRow {
+    const count = this.tabTexts.length;
+    let size = fontPx;
+    for (;;) {
+      const padX = Math.round(size * 0.6);
+      const padY = Math.round(size * 0.4);
+      const gap = Math.round(size * 0.3);
+      this.tabTexts.forEach((text) => text.setFontSize(size));
+      const widths = this.tabTexts.map((text) => text.width + padX * 2);
+      const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, count - 1);
+      const textH = Math.max(0, ...this.tabTexts.map((text) => text.height));
+      if (total <= maxWidth || size <= TAB_MIN_FONT_PX) {
+        return { size, widths, gap, total, height: textH + padY * 2 };
+      }
+      size -= 1;
+    }
   }
 }
