@@ -1,19 +1,24 @@
 import Phaser from "phaser";
 import { MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { Whelp } from "../entities/Whelp";
 
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
 const BOUNDARY_THICKNESS = 2;
 
-// Blank Academy map: a flat ground grid inside a visible boundary. No characters, obstacles or HUD yet.
+// Academy map: a flat ground grid inside a visible boundary, with the player's whelp at its spawn point.
+// No HUD, movement or obstacles yet.
 export class AcademyScene extends Phaser.Scene {
+  whelp!: Whelp;
+
   constructor() {
     super("AcademyScene");
   }
 
   create(): void {
     this.drawMap();
+    this.whelp = new Whelp(this);
     this.fitCamera(this.scale.width, this.scale.height);
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {

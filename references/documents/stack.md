@@ -24,7 +24,9 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `index.html`: host page with a `#game` container.
 - `src/main.ts`: Phaser game config (pixel art on, resize-to-parent scaling) and scene list.
 - `src/scenes/`: one file per Phaser scene.
-- `src/config/`: shared constants with no Phaser import, such as the Academy map size (`map.ts`).
+- `src/config/`: shared constants with no Phaser import, such as the Academy map size (`map.ts`) and the whelp's spawn and stats (`whelp.ts`).
+- `src/state/`: game state with no Phaser import, such as the whelp's stats (`whelpStats.ts`).
+- `src/entities/`: Phaser objects that show game state, such as the whelp (`Whelp.ts`).
 
 ## Decisions to keep
 
