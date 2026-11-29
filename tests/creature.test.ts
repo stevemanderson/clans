@@ -16,6 +16,9 @@ import {
 import { createBlockedTiles, openTileCentres } from "../src/state/obstacles";
 import { mapBounds, Vec2 } from "../src/state/movement";
 import { createWhelpStats, takeDamage } from "../src/state/whelpStats";
+import { findEnemyType } from "../src/state/enemy-types";
+
+const BLOB = findEnemyType("blob");
 
 let failures = 0;
 
@@ -90,7 +93,7 @@ check(
 // 2. Roaming for a minute: stays in bounds, never inside an obstacle, and actually moves (REQ-17).
 {
   const env = makeEnv(seeded(7));
-  let state: CreatureState = createCreatureState(spawnPx, env.pickTarget);
+  let state: CreatureState = createCreatureState(spawnPx, BLOB, env.pickTarget);
   const farWhelp: Vec2 = { x: 2 * TILE_SIZE, y: 2 * TILE_SIZE }; // Out of engagement range for the whole run.
   let inBounds = true;
   let clear = true;
@@ -112,7 +115,7 @@ check(
 // 3. Engagement range (REQ-18): turns to engage when in range, and not before.
 {
   const env = makeEnv(seeded(3));
-  const base = createCreatureState(spawnPx, env.pickTarget);
+  const base = createCreatureState(spawnPx, BLOB, env.pickTarget);
   const at = (d: number): Vec2 => ({ x: spawnPx.x + d, y: spawnPx.y });
   const inside = stepCreature({ ...base, position: spawnPx }, at(CREATURE_ENGAGE_RANGE_PX - 1), FRAME_SEC, env).state;
   const edge = stepCreature({ ...base, position: spawnPx }, at(CREATURE_ENGAGE_RANGE_PX), FRAME_SEC, env).state;
@@ -126,7 +129,7 @@ check(
 {
   const env = makeEnv(seeded(4));
   const tileCentre = (col: number, row: number): Vec2 => ({ x: col * TILE_SIZE + TILE_SIZE / 2, y: row * TILE_SIZE + TILE_SIZE / 2 });
-  const creature = createCreatureState(tileCentre(19, 9), env.pickTarget);
+  const creature = createCreatureState(tileCentre(19, 9), BLOB, env.pickTarget);
   const behindWall = stepCreature({ ...creature, position: tileCentre(19, 9) }, tileCentre(19, 11), FRAME_SEC, env).state;
   const clearLine = stepCreature({ ...creature, position: tileCentre(19, 9) }, tileCentre(19, 7), FRAME_SEC, env).state;
   check("the creature does not engage a whelp on the far side of a wall", behindWall.mode === "roam");
@@ -137,7 +140,7 @@ check(
 {
   const env = makeEnv(seeded(11));
   const whelp: Vec2 = { x: spawnPx.x - 40, y: spawnPx.y };
-  let state = createCreatureState(spawnPx, env.pickTarget);
+  let state = createCreatureState(spawnPx, BLOB, env.pickTarget);
   const before = Math.hypot(whelp.x - state.position.x, whelp.y - state.position.y);
   for (let i = 0; i < 30; i++) state = stepCreature(state, whelp, FRAME_SEC, env).state;
   const after = Math.hypot(whelp.x - state.position.x, whelp.y - state.position.y);
@@ -159,7 +162,7 @@ check(
     pickTarget: () => ({ x: 30, y: 50 }), // Roam target to the west, away from the wall.
   };
   const whelp: Vec2 = { x: 112, y: 50 };
-  let state: CreatureState = { ...createCreatureState({ x: 90, y: 50 }, env.pickTarget), mode: "roam" };
+  let state: CreatureState = { ...createCreatureState({ x: 90, y: 50 }, BLOB, env.pickTarget), mode: "roam" };
   // Half a second in: still engaged, not yet given up.
   for (let i = 0; i < 30; i++) state = stepCreature(state, whelp, FRAME_SEC, env).state;
   check("a wedged creature stays engaged for the first moments", state.mode === "engage" && !state.gaveUp, `stuck ${state.stuckSec.toFixed(2)} s`);
@@ -186,7 +189,7 @@ check(
 {
   const env = makeEnv(seeded(5));
   // The whelp stands on the creature, so the boxes overlap for the whole run.
-  let state: CreatureState = { ...createCreatureState(spawnPx, env.pickTarget) };
+  let state: CreatureState = { ...createCreatureState(spawnPx, BLOB, env.pickTarget) };
   const hitFrames: number[] = [];
   const frames = Math.round(3 / FRAME_SEC);
   for (let i = 0; i < frames; i++) {
@@ -207,7 +210,7 @@ check(
 {
   const env = makeEnv(seeded(9));
   const apart = { x: spawnPx.x + 2 * CREATURE_SIZE, y: spawnPx.y }; // Boxes just clear of each other.
-  const step = stepCreature({ ...createCreatureState(spawnPx, env.pickTarget), position: spawnPx, cooldownSec: 0 }, apart, FRAME_SEC, env);
+  const step = stepCreature({ ...createCreatureState(spawnPx, BLOB, env.pickTarget), position: spawnPx, cooldownSec: 0 }, apart, FRAME_SEC, env);
   check("a whelp not touching the creature takes no contact damage", step.hit === false);
 }
 

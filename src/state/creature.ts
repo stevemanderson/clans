@@ -2,15 +2,14 @@
 import {
   CREATURE_CONTACT_COOLDOWN_SEC,
   CREATURE_ENGAGE_RANGE_PX,
-  CREATURE_ENGAGE_SPEED,
-  CREATURE_MAX_HP,
   CREATURE_RETARGET_SEC,
-  CREATURE_ROAM_SPEED,
   CREATURE_SIZE,
   CREATURE_STUCK_SEC,
 } from "../config/creature";
+import type { EnemyType } from "../config/enemy-types";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE } from "../config/whelp";
+import { findEnemyType } from "./enemy-types";
 import { boxHitsBlockedTile, GridSize, segmentHitsBlockedTile, TileCoord } from "./obstacles";
 import { Blocked, Bounds, nextPosition, Vec2, length } from "./movement";
 
@@ -22,6 +21,8 @@ const PROGRESS_PX = 0.01;
 export type CreatureMode = "roam" | "engage";
 
 export interface CreatureState {
+  // The enemy type this creature was spawned as. Its stats (HP, contact damage, speeds) come from here (PRD 12, REQ-38).
+  type: EnemyType;
   position: Vec2;
   mode: CreatureMode;
   // Where the creature is walking to while roaming. Unused while engaged, where it walks to the whelp.
@@ -73,9 +74,10 @@ export function validateCreatureSpawn(
   }
 }
 
-// Checks every creature spawn at startup: each one passes validateCreatureSpawn, and no two share a tile.
+// Checks every creature spawn at startup: each one passes validateCreatureSpawn, names a known enemy type (PRD 12, REQ-38),
+// and no two share a tile.
 export function validateCreatureSpawns(
-  spawns: ReadonlyArray<TileCoord>,
+  spawns: ReadonlyArray<TileCoord & { type: string }>,
   grid: GridSize,
   whelpSpawn: TileCoord,
   blocked: ReadonlySet<string>,
@@ -83,6 +85,7 @@ export function validateCreatureSpawns(
   const seen = new Set<string>();
   for (const spawn of spawns) {
     validateCreatureSpawn(spawn, grid, whelpSpawn, blocked);
+    findEnemyType(spawn.type);
     const key = `${spawn.col},${spawn.row}`;
     if (seen.has(key)) {
       throw new Error(`Creature spawn (${key}) is listed twice. Remove the duplicate in config/creature.ts.`);
@@ -91,8 +94,9 @@ export function validateCreatureSpawns(
   }
 }
 
-export function createCreatureState(spawn: Vec2, pickTarget: () => Vec2): CreatureState {
+export function createCreatureState(spawn: Vec2, type: EnemyType, pickTarget: () => Vec2): CreatureState {
   return {
+    type,
     position: { ...spawn },
     mode: "roam",
     target: pickTarget(),
@@ -100,7 +104,7 @@ export function createCreatureState(spawn: Vec2, pickTarget: () => Vec2): Creatu
     cooldownSec: 0,
     stuckSec: 0,
     gaveUp: false,
-    hp: CREATURE_MAX_HP,
+    hp: type.maxHp,
     defeated: false,
   };
 }
@@ -153,7 +157,7 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
   const toAim = sub(aim, c.position);
   const dist = length(toAim);
   const dir = dist > 0 ? { x: toAim.x / dist, y: toAim.y / dist } : { x: 0, y: 0 };
-  const speed = mode === "engage" ? CREATURE_ENGAGE_SPEED : CREATURE_ROAM_SPEED;
+  const speed = mode === "engage" ? c.type.chaseSpeed : c.type.roamSpeed;
   const position = nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
 
   // Check contact after moving, so the hit uses where the creature now is.
@@ -170,6 +174,7 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
   return {
     state: giveUp
       ? {
+          type: c.type,
           position,
           mode: "roam",
           target: env.pickTarget(),
@@ -181,6 +186,7 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
           defeated: c.defeated,
         }
       : {
+          type: c.type,
           position,
           mode,
           target,

@@ -1,12 +1,14 @@
 // Checks for the whelp's stats (PRD 11): the starting values, the points from levels, spending, Attack and Defence.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 // The checks read the starting values and per-point increases from config, so tuning them in playtesting does not break them.
-import { CREATURE_CONTACT_DAMAGE } from "../src/config/creature";
 import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL } from "../src/config/xp";
 import { WHELP_START_STATS, WHELP_STAT_PER_POINT } from "../src/config/stats";
 import { createAttackState, stepAttack } from "../src/state/combat";
 import { grantXp } from "../src/state/xp";
 import { contactDamageTaken, createWhelpStats, spendPoint, takeDamage, validateStatTable } from "../src/state/whelpStats";
+import { findEnemyType } from "../src/state/enemy-types";
+
+const BLOB = findEnemyType("blob");
 
 let failures = 0;
 
@@ -98,9 +100,9 @@ const FRAME_SEC = 1 / 60;
 // Defence (REQ-35): a plain reduction of contact damage, never below zero.
 {
   check("Defence reduces contact damage", contactDamageTaken(3, 1) === 2, `${contactDamageTaken(3, 1)}`);
-  check("Defence of 1 cancels the blob's contact damage of 1", contactDamageTaken(CREATURE_CONTACT_DAMAGE, 1) === 0, `${contactDamageTaken(CREATURE_CONTACT_DAMAGE, 1)}`);
+  check("Defence of 1 cancels the blob's contact damage of 1", contactDamageTaken(BLOB.contactDamage, 1) === 0, `${contactDamageTaken(BLOB.contactDamage, 1)}`);
   check("Defence above the damage never takes it below zero", contactDamageTaken(1, 5) === 0, `${contactDamageTaken(1, 5)}`);
-  check("no Defence leaves contact damage as it was", contactDamageTaken(CREATURE_CONTACT_DAMAGE, 0) === CREATURE_CONTACT_DAMAGE);
+  check("no Defence leaves contact damage as it was", contactDamageTaken(BLOB.contactDamage, 0) === BLOB.contactDamage);
 }
 
 // Attack (REQ-35): after one Attack point, a swing deals the new damage.

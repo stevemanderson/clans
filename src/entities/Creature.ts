@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { CREATURE_MAX_HP, CREATURE_SIZE } from "../config/creature";
+import { CREATURE_SIZE } from "../config/creature";
 import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
@@ -53,7 +53,7 @@ export class Creature {
     if (!state.defeated) {
       // The bar is positioned with the creature, so it follows every move; only a change in HP redraws it.
       this.bar.setPosition(x - BAR_WIDTH / 2, y - CREATURE_SIZE / 2 - BAR_GAP - BAR_HEIGHT);
-      this.drawBar(state.hp, CREATURE_MAX_HP);
+      this.drawBar(state.hp, state.type.maxHp);
     }
   }
 

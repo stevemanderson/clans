@@ -2,13 +2,15 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { ATTACK_COOLDOWN_SEC, ATTACK_RANGE_PX } from "../src/config/combat";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
-import { CREATURE_MAX_HP } from "../src/config/creature";
+import { findEnemyType } from "../src/state/enemy-types";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { WHELP_START_STATS } from "../src/config/stats";
 import { createCreatureState, damageCreature, stepCreature } from "../src/state/creature";
 import { createAttackState, frameOutcome, isInAttackRange, nearestLiving, nearestOpenTile, stepAttack } from "../src/state/combat";
 import { createBlockedTiles } from "../src/state/obstacles";
 import { createWhelpStats, restoreFullHp, takeDamage } from "../src/state/whelpStats";
+
+const BLOB = findEnemyType("blob");
 
 let failures = 0;
 
@@ -92,9 +94,9 @@ check("no press means no swing", swingFor(2, false, true) === 0);
 
 // Creature HP: it is defeated after the expected number of hits, and HP never goes below zero.
 {
-  const creature = createCreatureState({ x: 0, y: 0 }, () => ({ x: 0, y: 0 }));
-  check("the creature starts at full HP", creature.hp === CREATURE_MAX_HP && creature.defeated === false, `HP ${creature.hp}`);
-  const hitsToDefeat = Math.ceil(CREATURE_MAX_HP / ATTACK_DAMAGE);
+  const creature = createCreatureState({ x: 0, y: 0 }, BLOB, () => ({ x: 0, y: 0 }));
+  check("the creature starts at full HP", creature.hp === BLOB.maxHp && creature.defeated === false, `HP ${creature.hp}`);
+  const hitsToDefeat = Math.ceil(BLOB.maxHp / ATTACK_DAMAGE);
   for (let i = 0; i < hitsToDefeat; i++) {
     damageCreature(creature, ATTACK_DAMAGE);
   }
@@ -112,7 +114,7 @@ check("both above 0 is no outcome", frameOutcome(4, 3) === "none");
 // Defeated creature: it stays put and never hits, even with the whelp in contact (REQ-21).
 {
   const env = { bounds: { minX: 0, minY: 0, maxX: MAP_COLS * TILE_SIZE, maxY: MAP_ROWS * TILE_SIZE }, isBlocked: () => false, blockedTiles, pickTarget: () => ({ x: 0, y: 0 }) };
-  const creature = { ...createCreatureState({ x: 100, y: 100 }, env.pickTarget), hp: 0, defeated: true };
+  const creature = { ...createCreatureState({ x: 100, y: 100 }, BLOB, env.pickTarget), hp: 0, defeated: true };
   let state = creature;
   let hits = 0;
   for (let i = 0; i < 300; i++) {
