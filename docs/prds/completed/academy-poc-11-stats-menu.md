@@ -1,6 +1,6 @@
 # PRD: Academy POC 11 — Stats page
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The whelp's numbers (HP, attack damage) are fixed constants. Level-ups raise the level and nothing else, so the player has no say in how the whelp grows.

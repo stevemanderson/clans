@@ -1,6 +1,6 @@
 # PRD: Academy POC 10 — Menu tabs
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The pause menu shows one page, the inventory. There is no way to hold a second page, and no way to move between pages. The stats (PRD 11) and bestiary (PRD 12) each need a page of their own.

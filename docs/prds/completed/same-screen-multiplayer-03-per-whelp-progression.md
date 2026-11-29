@@ -1,6 +1,6 @@
 # PRD: Same-screen multiplayer 03 — Per-whelp progression and respawn
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 With several whelps fighting the same creatures, XP, loot and defeat still act as if there were one whelp. Each player needs their own growth, and one whelp falling must not stop the others.

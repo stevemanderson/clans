@@ -1,6 +1,6 @@
 # PRD: Academy POC 08 — XP and levels
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Winning a fight has no reward, so the whelp never grows. The growth loop is the core of the game, and it needs to exist before loot and inventory.

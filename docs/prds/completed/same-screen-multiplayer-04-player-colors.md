@@ -1,6 +1,6 @@
 # PRD: Same-screen multiplayer 04 — Player colors
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Every whelp is the same orange. With two to four players on one shared screen, nobody can tell whose whelp is whose, and the HUD strips look identical apart from their slot number.

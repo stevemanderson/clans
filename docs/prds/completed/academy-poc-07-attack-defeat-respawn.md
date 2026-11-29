@@ -1,6 +1,6 @@
 # PRD: Academy POC 07 — Attack, defeat and respawn
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The creature can hurt the whelp, but the whelp can't fight back. There is no way to win an encounter or to lose one.

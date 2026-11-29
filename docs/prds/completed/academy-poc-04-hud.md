@@ -1,6 +1,6 @@
 # PRD: Academy POC 04 — HUD
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The player can't see the whelp's HP, level or XP. Without a HUD, every later mechanic (combat, growth, loot) is invisible to the player.
@@ -13,7 +13,7 @@ A HUD shows the whelp's HP, level and XP, placed in the style of the reference g
 - **Developer:** has one place to add future readouts.
 
 ### Product Fit
-The HUD style comes from the two reference screenshots (see [Visual and HUD references](../../references/documents/visual-references.md)): a bottom strip with the whelp's portrait and bars, and a compact top status area.
+The HUD style comes from the two reference screenshots (see [Visual and HUD references](../../../references/documents/visual-references.md)): a bottom strip with the whelp's portrait and bars, and a compact top status area.
 
 ### User Journeys Affected
 Extends "Open game, arrive in the Academy": the player now sees their status on arrival.

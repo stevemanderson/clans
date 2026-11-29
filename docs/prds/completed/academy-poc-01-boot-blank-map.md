@@ -1,6 +1,6 @@
 # PRD: Academy POC 01 — Boot and blank map
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The project boots a placeholder scene, but there is no game world yet. The next steps need a stable base to build on.

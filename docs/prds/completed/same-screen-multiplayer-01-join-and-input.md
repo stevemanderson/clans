@@ -1,6 +1,6 @@
 # PRD: Same-screen multiplayer 01 — Lobby, join and per-device input
 
-Status: built, awaiting merge. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The Academy has one whelp driven by one input source. A second person cannot join with a second controller or the keyboard, so the rest of the series has nothing to build on.

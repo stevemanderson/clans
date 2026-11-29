@@ -1,6 +1,6 @@
 # PRD: Same-screen multiplayer 02 — Shared camera and HUD strips
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 With several whelps on one screen, a single camera that follows one whelp leaves the others off-screen, and the single HUD strip shows only one whelp's status.

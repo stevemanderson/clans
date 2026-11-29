@@ -1,6 +1,6 @@
 # PRD: Academy POC 02 — Player and placeholder whelp
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The Academy is empty, so there's nothing to control or judge the feel of. The player needs a whelp on the map.
