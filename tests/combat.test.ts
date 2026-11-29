@@ -6,7 +6,7 @@ import { CREATURE_MAX_HP } from "../src/config/creature";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { WHELP_START_MAX_HP } from "../src/config/whelp";
 import { createCreatureState, damageCreature, stepCreature } from "../src/state/creature";
-import { createAttackState, frameOutcome, isInAttackRange, nearestOpenTile, stepAttack } from "../src/state/combat";
+import { createAttackState, frameOutcome, isInAttackRange, nearestLiving, nearestOpenTile, stepAttack } from "../src/state/combat";
 import { createBlockedTiles } from "../src/state/obstacles";
 import { createWhelpStats, restoreFullHp, takeDamage } from "../src/state/whelpStats";
 
@@ -161,6 +161,17 @@ check("both above 0 is no outcome", frameOutcome(4, 3) === "none");
     message = (e as Error).message;
   }
   check("a gate outside the map throws", message.includes("outside"), message);
+}
+
+// Several creatures: a swing goes to the nearest living one, and a defeated one is skipped (PRD 08 multiple creatures).
+{
+  const whelp = { x: 100, y: 100 };
+  const near = { position: { x: 110, y: 100 }, defeated: false };
+  const far = { position: { x: 160, y: 100 }, defeated: false };
+  check("the nearest living creature is the target", nearestLiving(whelp, [far, near]) === 1, `index ${nearestLiving(whelp, [far, near])}`);
+  const nearDown = { ...near, defeated: true };
+  check("a defeated creature is not targeted", nearestLiving(whelp, [nearDown, far]) === 1, `index ${nearestLiving(whelp, [nearDown, far])}`);
+  check("no living creature gives -1", nearestLiving(whelp, [nearDown]) === -1, `index ${nearestLiving(whelp, [nearDown])}`);
 }
 
 console.log(failures === 0 ? "All combat checks passed" : `${failures} check(s) failed`);

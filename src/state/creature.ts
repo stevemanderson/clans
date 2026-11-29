@@ -73,6 +73,24 @@ export function validateCreatureSpawn(
   }
 }
 
+// Checks every creature spawn at startup: each one passes validateCreatureSpawn, and no two share a tile.
+export function validateCreatureSpawns(
+  spawns: ReadonlyArray<TileCoord>,
+  grid: GridSize,
+  whelpSpawn: TileCoord,
+  blocked: ReadonlySet<string>,
+): void {
+  const seen = new Set<string>();
+  for (const spawn of spawns) {
+    validateCreatureSpawn(spawn, grid, whelpSpawn, blocked);
+    const key = `${spawn.col},${spawn.row}`;
+    if (seen.has(key)) {
+      throw new Error(`Creature spawn (${key}) is listed twice. Remove the duplicate in config/creature.ts.`);
+    }
+    seen.add(key);
+  }
+}
+
 export function createCreatureState(spawn: Vec2, pickTarget: () => Vec2): CreatureState {
   return {
     position: { ...spawn },

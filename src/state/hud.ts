@@ -1,4 +1,5 @@
 import { HUD_MAX_STRIP_PX, HUD_MIN_STRIP_PX, HUD_STRIP_RATIO } from "../config/hud";
+import { xpToNextLevel } from "./xp";
 import { WhelpStats } from "./whelpStats";
 
 // Pure HUD rules (PRD 04). No Phaser import, so the values can be checked without a renderer.
@@ -13,17 +14,28 @@ export function stripHeight(viewportHeight: number): number {
 export interface HudModel {
   hpText: string;
   hpFraction: number;
-  levelText: string;
+  // The level and XP together, e.g. "Lv 2  XP 30 / 60", or "Lv 3  XP MAX" at the cap (PRD 08, REQ-25).
+  levelXpText: string;
   xpFraction: number;
 }
 
 // Derives the HUD's values from the whelp's state. Read every frame, so a change shows the same frame.
-export function hudModel(stats: WhelpStats, xpToNextLevel: number): HudModel {
+// At the cap the XP bar is full and the text reads MAX in place of the next threshold (PRD 08).
+export function hudModel(stats: WhelpStats): HudModel {
+  const next = xpToNextLevel(stats.level);
+  if (next === null) {
+    return {
+      hpText: `HP ${stats.hp} / ${stats.maxHp}`,
+      hpFraction: fraction(stats.hp, stats.maxHp),
+      levelXpText: `Lv ${stats.level}  XP MAX`,
+      xpFraction: 1,
+    };
+  }
   return {
     hpText: `HP ${stats.hp} / ${stats.maxHp}`,
     hpFraction: fraction(stats.hp, stats.maxHp),
-    levelText: `Lv ${stats.level}`,
-    xpFraction: fraction(stats.xp, xpToNextLevel),
+    levelXpText: `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
+    xpFraction: fraction(stats.xp, next),
   };
 }
 

@@ -1,6 +1,6 @@
 // Checks for the wild creature (PRD 06): spawn checks, roaming, engagement range and contact damage.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { CREATURE_CONTACT_COOLDOWN_SEC, CREATURE_ENGAGE_RANGE_PX, CREATURE_SIZE, CREATURE_SPAWN_COL, CREATURE_SPAWN_ROW } from "../src/config/creature";
+import { CREATURE_CONTACT_COOLDOWN_SEC, CREATURE_ENGAGE_RANGE_PX, CREATURE_SIZE, CREATURE_SPAWNS } from "../src/config/creature";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
 import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
@@ -11,6 +11,7 @@ import {
   CreatureState,
   stepCreature,
   validateCreatureSpawn,
+  validateCreatureSpawns,
 } from "../src/state/creature";
 import { createBlockedTiles, openTileCentres } from "../src/state/obstacles";
 import { mapBounds, Vec2 } from "../src/state/movement";
@@ -48,8 +49,9 @@ const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
 const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
 const FRAME_SEC = 1 / 60;
 
-// The creature's spawn point in world pixels, as the scene places it.
-const spawnPx: Vec2 = { x: CREATURE_SPAWN_COL * TILE_SIZE + TILE_SIZE / 2, y: CREATURE_SPAWN_ROW * TILE_SIZE + TILE_SIZE / 2 };
+// The first creature's spawn point in world pixels, as the scene places it.
+const firstSpawn = CREATURE_SPAWNS[0];
+const spawnPx: Vec2 = { x: firstSpawn.col * TILE_SIZE + TILE_SIZE / 2, y: firstSpawn.row * TILE_SIZE + TILE_SIZE / 2 };
 
 function makeEnv(rand: () => number): CreatureEnv {
   return {
@@ -62,9 +64,15 @@ function makeEnv(rand: () => number): CreatureEnv {
 
 // 1. Spawn checks (PRD 06 edge cases).
 check(
-  "the configured creature spawn passes the startup check",
-  errorOf(() => validateCreatureSpawn({ col: CREATURE_SPAWN_COL, row: CREATURE_SPAWN_ROW }, grid, whelpSpawn, blockedTiles)) === null,
+  "every configured creature spawn passes the startup check",
+  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles)) === null,
+  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles)) ?? "",
 );
+check(
+  "two creatures on the same spawn tile are refused",
+  (errorOf(() => validateCreatureSpawns([firstSpawn, firstSpawn], grid, whelpSpawn, blockedTiles)) ?? "").includes("listed twice"),
+);
+check("there is at least one creature spawn", CREATURE_SPAWNS.length > 0, `count ${CREATURE_SPAWNS.length}`);
 check(
   "a creature spawn on the whelp's tile is refused",
   (errorOf(() => validateCreatureSpawn(whelpSpawn, grid, whelpSpawn, blockedTiles)) ?? "").includes("whelp's spawn tile"),

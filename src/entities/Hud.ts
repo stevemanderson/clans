@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import { WHELP_XP_TO_NEXT_LEVEL } from "../config/whelp";
 import { hudModel, HudModel, stripHeight } from "../state/hud";
 import { WhelpStats } from "../state/whelpStats";
 
@@ -21,7 +20,7 @@ export class Hud {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly hpText: Phaser.GameObjects.Text;
-  private readonly levelText: Phaser.GameObjects.Text;
+  private readonly levelXpText: Phaser.GameObjects.Text;
   private width = 0;
   private height = 0;
   private model: HudModel | null = null;
@@ -29,8 +28,8 @@ export class Hud {
   constructor(scene: Phaser.Scene) {
     this.graphics = scene.add.graphics().setDepth(0);
     this.hpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
-    this.levelText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
-    this.objects = [this.graphics, this.hpText, this.levelText];
+    this.levelXpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
+    this.objects = [this.graphics, this.hpText, this.levelXpText];
   }
 
   // Sizes the strip for the viewport. Called on create and on every resize.
@@ -42,7 +41,7 @@ export class Hud {
 
   // Shows the whelp's values for this frame. Redraws only when a value changed.
   update(stats: WhelpStats): void {
-    const next = hudModel(stats, WHELP_XP_TO_NEXT_LEVEL);
+    const next = hudModel(stats);
     if (this.model && sameModel(this.model, next)) {
       return;
     }
@@ -81,7 +80,7 @@ export class Hud {
     const rowGap = Math.max(2, Math.round(strip * 0.05));
 
     this.hpText.setFontSize(fontPx).setText(m.hpText);
-    this.levelText.setFontSize(fontPx).setText(m.levelText);
+    this.levelXpText.setFontSize(fontPx).setText(m.levelXpText);
     const textH = Math.ceil(this.hpText.height);
     const rowH = textH + gap + barH;
     const contentH = rowH * 2 + rowGap;
@@ -93,7 +92,7 @@ export class Hud {
     const row1Y = y0;
     const row2Y = y0 + rowH + rowGap;
     this.hpText.setPosition(left, row1Y);
-    this.levelText.setPosition(left, row2Y);
+    this.levelXpText.setPosition(left, row2Y);
 
     drawBar(g, left, row1Y + textH + gap, barW, barH, m.hpFraction, HP_COLOR);
     drawBar(g, left, row2Y + textH + gap, barW, barH, m.xpFraction, XP_COLOR);
@@ -126,7 +125,7 @@ function sameModel(a: HudModel, b: HudModel): boolean {
   return (
     a.hpText === b.hpText &&
     a.hpFraction === b.hpFraction &&
-    a.levelText === b.levelText &&
+    a.levelXpText === b.levelXpText &&
     a.xpFraction === b.xpFraction
   );
 }

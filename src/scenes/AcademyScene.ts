@@ -1,8 +1,9 @@
 import Phaser from "phaser";
-import { CREATURE_SIZE, CREATURE_SPAWN_COL, CREATURE_SPAWN_ROW, CREATURE_CONTACT_DAMAGE } from "../config/creature";
+import { CREATURE_SIZE, CREATURE_SPAWNS, CREATURE_CONTACT_DAMAGE } from "../config/creature";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
+import { XP_PER_DEFEAT } from "../config/xp";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { Hud } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
@@ -16,18 +17,20 @@ import {
   creatureHitsObstacle,
   damageCreature,
   stepCreature,
-  validateCreatureSpawn,
+  validateCreatureSpawns,
 } from "../state/creature";
 import {
   AttackState,
   createAttackState,
   frameOutcome,
   isInAttackRange,
+  nearestLiving,
   nearestOpenTile,
   stepAttack,
 } from "../state/combat";
 import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
 import { stripHeight } from "../state/hud";
+import { grantXp, validateXpTable } from "../state/xp";
 import { restoreFullHp, takeDamage } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
@@ -39,10 +42,11 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // The whelp moves from its spawn point, driven by named input actions (PRD 03). The bottom status strip shows the whelp's HP, level and XP (PRD 04).
 // One wild creature roams the map, engages the whelp in range and hits it on contact (PRD 06).
 // The attack button swings at the creature in range; a defeated whelp respawns at the gate (PRD 07).
+// Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
-  creature!: Creature;
-  private creatureState!: CreatureState;
+  creatures!: Creature[];
+  private creatureStates!: CreatureState[];
   private creatureEnv!: CreatureEnv;
   private attackState: AttackState = createAttackState();
   private gridSize!: { cols: number; rows: number };
@@ -60,6 +64,7 @@ export class AcademyScene extends Phaser.Scene {
 
   create(): void {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
+    validateXpTable();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
     const grid = { cols: MAP_COLS, rows: MAP_ROWS };
     validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
@@ -68,8 +73,8 @@ export class AcademyScene extends Phaser.Scene {
     this.gridSize = grid;
     this.blockedTiles = blockedTiles;
 
-    // The creature's spawn must be open and not the whelp's tile (PRD 06 edge cases). Its roam targets are open tile centres.
-    validateCreatureSpawn({ col: CREATURE_SPAWN_COL, row: CREATURE_SPAWN_ROW }, grid, spawn, blockedTiles);
+    // Each creature's spawn must be open, not the whelp's tile and not shared (PRD 06 edge cases). Roam targets are open tile centres.
+    validateCreatureSpawns(CREATURE_SPAWNS, grid, spawn, blockedTiles);
     const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
     const pickTarget = (): Vec2 => roamTiles[Math.floor(Math.random() * roamTiles.length)];
     this.pickTarget = pickTarget;
@@ -77,9 +82,9 @@ export class AcademyScene extends Phaser.Scene {
     const map = this.drawMap();
     this.obstacles = new Obstacles(this, TRAINING_GROUND_OBSTACLES);
     this.whelp = new Whelp(this);
-    this.creatureState = createCreatureState(creatureSpawnPixels(), pickTarget);
-    this.creature = new Creature(this, this.creatureState);
-    this.creature.show(this.creatureState);
+    this.creatureStates = this.freshCreatureStates();
+    this.creatures = this.creatureStates.map((state) => new Creature(this, state));
+    this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
     this.creatureEnv = {
       bounds: mapBounds(CREATURE_SIZE / 2),
       isBlocked: (center: Vec2) => creatureHitsObstacle(center, blockedTiles),
@@ -94,7 +99,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore(this.hud.objects);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
-    this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite, ...this.creature.objects]);
+    this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite, ...this.creatures.flatMap((c) => c.objects)]);
 
     this.layout(this.scale.width, this.scale.height);
     this.hud.update(this.whelp.stats);
@@ -113,46 +118,62 @@ export class AcademyScene extends Phaser.Scene {
     const dtSec = delta / 1000;
     this.whelp.move(this.actions.move, dtSec, this.whelpBlocked);
 
-    // The whelp swings first, so the creature's HP is down before the outcome is decided. A defeated creature is not targeted.
-    const inReach = !this.creatureState.defeated && isInAttackRange(this.whelp.position, this.creatureState.position);
+    // The whelp swings first, so the creature's HP is down before the outcome is decided. The swing goes to the nearest
+    // living creature, and it lands only if that one is in reach. Defeated creatures are not targeted.
+    const target = nearestLiving(this.whelp.position, this.creatureStates);
+    const inReach = target >= 0 && isInAttackRange(this.whelp.position, this.creatureStates[target].position);
     const swing = stepAttack(this.attackState, dtSec, this.actions.isDown("attack"), inReach);
     this.attackState = swing.attack;
-    if (swing.swung) {
-      playSwingArc(this, this.whelp.position, this.creatureState.position, this.hudCamera);
+    if (swing.swung && target >= 0) {
+      playSwingArc(this, this.whelp.position, this.creatureStates[target].position, this.hudCamera);
     }
     if (swing.damage > 0) {
-      damageCreature(this.creatureState, swing.damage);
-      this.creature.flash();
+      damageCreature(this.creatureStates[target], swing.damage);
+      this.creatures[target].flash();
     }
 
-    // A creature still alive at the start of the frame gets its turn, even if the swing just took it to 0 HP.
+    // Each creature still alive at the start of the frame gets its turn, even if the swing just took it to 0 HP.
     // That way, if it also lands its last hit on the whelp, the tie rule in frameOutcome applies (PRD 07 edge cases).
-    if (!this.creatureState.defeated) {
-      const step = stepCreature(this.creatureState, this.whelp.position, dtSec, this.creatureEnv);
-      this.creatureState = step.state;
+    this.creatureStates = this.creatureStates.map((c) => {
+      if (c.defeated) {
+        return c;
+      }
+      const step = stepCreature(c, this.whelp.position, dtSec, this.creatureEnv);
       if (step.hit) {
         takeDamage(this.whelp.stats, CREATURE_CONTACT_DAMAGE);
       }
-    }
+      return step.state;
+    });
 
-    const outcome = frameOutcome(this.whelp.stats.hp, this.creatureState.hp);
-    if (outcome === "whelp-defeated") {
-      this.respawnWhelpAndResetCreature();
-    } else if (outcome === "creature-defeated") {
-      this.creatureState.defeated = true;
+    if (this.whelp.stats.hp <= 0) {
+      this.respawnWhelpAndResetCreatures();
+    } else {
+      this.creatureStates.forEach((c) => {
+        // Granted once, on the frame the creature is defeated. The outcome stays "creature-defeated" on later frames,
+        // so the defeated check keeps the reward from being paid again (REQ-23).
+        if (!c.defeated && frameOutcome(this.whelp.stats.hp, c.hp) === "creature-defeated") {
+          c.defeated = true;
+          grantXp(this.whelp.stats, XP_PER_DEFEAT);
+        }
+      });
     }
-    this.creature.show(this.creatureState);
+    this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
 
     this.hud.update(this.whelp.stats);
   }
 
-  // Whelp defeated (REQ-22): the whelp returns to the gate at full HP, and the creature returns to its spawn at full HP and roams again.
-  private respawnWhelpAndResetCreature(): void {
+  // Every creature at its spawn, at full HP, roaming.
+  private freshCreatureStates(): CreatureState[] {
+    return CREATURE_SPAWNS.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), this.pickTarget));
+  }
+
+  // Whelp defeated (REQ-22): the whelp returns to the gate at full HP, and every creature returns to its spawn at full HP and roams again.
+  private respawnWhelpAndResetCreatures(): void {
     const tile = nearestOpenTile({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }, this.gridSize, this.blockedTiles);
     this.whelp.respawnAt({ x: tile.col * TILE_SIZE + TILE_SIZE / 2, y: tile.row * TILE_SIZE + TILE_SIZE / 2 });
     restoreFullHp(this.whelp.stats);
 
-    this.creatureState = createCreatureState(creatureSpawnPixels(), this.pickTarget);
+    this.creatureStates = this.freshCreatureStates();
     this.attackState = createAttackState();
   }
 

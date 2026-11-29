@@ -25,6 +25,24 @@ export function isInAttackRange(whelp: Vec2, creature: Vec2): boolean {
   return length({ x: creature.x - whelp.x, y: creature.y - whelp.y }) <= ATTACK_RANGE_PX;
 }
 
+// Index of the nearest creature still alive, or -1 when none is. The attack hits this one, so with several creatures
+// a swing goes to the closest, and it is in reach only if that one is in range (the closest is in reach whenever any is).
+export function nearestLiving(whelp: Vec2, creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>): number {
+  let best = -1;
+  let bestDist = Infinity;
+  creatures.forEach((c, i) => {
+    if (c.defeated) {
+      return;
+    }
+    const dist = length({ x: c.position.x - whelp.x, y: c.position.y - whelp.y });
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  });
+  return best;
+}
+
 // Advances the attack one frame (REQ-20). A swing happens while the attack button is held and the cooldown has run out.
 // Holding the button swings again each time the cooldown ends. A press during the cooldown is ignored, not queued:
 // it is only the held button that swings once the cooldown ends. A swing starts the cooldown even when it misses.

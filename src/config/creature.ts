@@ -1,9 +1,14 @@
 // Wild creature constants (PRD 06). One creature type for now. No Phaser import, so state code can read them too.
 
-// Spawn point in tile coordinates. Must be an open tile, not the whelp's spawn tile (checked at startup by validateCreatureSpawn in state/creature.ts).
-// Placeholder position, to be tuned in playtesting.
-export const CREATURE_SPAWN_COL = 30;
-export const CREATURE_SPAWN_ROW = 8;
+// Spawn points in tile coordinates, one creature each. Each must be an open tile, not the whelp's spawn tile, and not listed twice
+// (checked at startup by validateCreatureSpawns in state/creature.ts). Placeholder positions, to be tuned in playtesting.
+// Several creatures give the XP loop more fights to test (PRD 08).
+export const CREATURE_SPAWNS: ReadonlyArray<{ col: number; row: number }> = [
+  { col: 30, row: 8 },
+  { col: 8, row: 14 },
+  { col: 30, row: 22 },
+  { col: 8, row: 24 },
+];
 
 // Sprite size in pixels, square. Same as the whelp, so contact is a box overlap like the whelp's obstacle test.
 export const CREATURE_SIZE = 12;

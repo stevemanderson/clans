@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { CREATURE_MAX_HP, CREATURE_SIZE, CREATURE_SPAWN_COL, CREATURE_SPAWN_ROW } from "../config/creature";
+import { CREATURE_MAX_HP, CREATURE_SIZE } from "../config/creature";
 import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
@@ -82,11 +82,11 @@ export class Creature {
   }
 }
 
-// Spawn point as a world-pixel centre: the centre of the spawn tile.
-export function creatureSpawnPixels(): Vec2 {
+// A spawn tile as a world-pixel centre: the centre of the tile.
+export function creatureSpawnPixels(spawn: { col: number; row: number }): Vec2 {
   return {
-    x: CREATURE_SPAWN_COL * TILE_SIZE + TILE_SIZE / 2,
-    y: CREATURE_SPAWN_ROW * TILE_SIZE + TILE_SIZE / 2,
+    x: spawn.col * TILE_SIZE + TILE_SIZE / 2,
+    y: spawn.row * TILE_SIZE + TILE_SIZE / 2,
   };
 }
 
