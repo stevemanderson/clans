@@ -21,3 +21,8 @@ export function createWhelpStats(): WhelpStats {
 export function takeDamage(stats: WhelpStats, amount: number): void {
   stats.hp = Math.max(0, stats.hp - amount);
 }
+
+// Restores the whelp to full HP, for a respawn (PRD 07).
+export function restoreFullHp(stats: WhelpStats): void {
+  stats.hp = stats.maxHp;
+}

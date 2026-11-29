@@ -3,6 +3,7 @@ import {
   CREATURE_CONTACT_COOLDOWN_SEC,
   CREATURE_ENGAGE_RANGE_PX,
   CREATURE_ENGAGE_SPEED,
+  CREATURE_MAX_HP,
   CREATURE_RETARGET_SEC,
   CREATURE_ROAM_SPEED,
   CREATURE_SIZE,
@@ -32,6 +33,10 @@ export interface CreatureState {
   stuckSec: number;
   // Set after the creature gives up a stuck engagement. Cleared when the whelp leaves engagement range.
   gaveUp: boolean;
+  // Hit points. Reduced by the whelp's attack (PRD 07).
+  hp: number;
+  // Set when the creature is defeated (PRD 07). A defeated creature is off the map and does not roam, engage or hit.
+  defeated: boolean;
 }
 
 // Everything one step needs from the scene: the map bounds, the obstacle check for the creature's box,
@@ -77,7 +82,14 @@ export function createCreatureState(spawn: Vec2, pickTarget: () => Vec2): Creatu
     cooldownSec: 0,
     stuckSec: 0,
     gaveUp: false,
+    hp: CREATURE_MAX_HP,
+    defeated: false,
   };
+}
+
+// Takes damage off the creature's HP, never below zero. Whether that defeats it is decided per frame by frameOutcome (state/combat.ts).
+export function damageCreature(c: CreatureState, amount: number): void {
+  c.hp = Math.max(0, c.hp - amount);
 }
 
 // True when the whelp's centre is within the engagement range (PRD 06 REQ-18). The range is inclusive, measured centre to centre.
@@ -96,7 +108,11 @@ export function isInContact(creature: Vec2, whelp: Vec2): boolean {
 // Advances the creature one frame. Roams toward its target, or turns to engage the whelp when it is in range,
 // and reports a contact hit when the whelp is touching and the cooldown has run out. A hit starts the cooldown.
 // The state is returned as new values; the input is not changed.
+// A defeated creature is off the map (PRD 07): it does not move and does not hit.
 export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: CreatureEnv): CreatureStep {
+  if (c.defeated) {
+    return { state: c, hit: false };
+  }
   const cooldownSec = Math.max(0, c.cooldownSec - dtSec);
   const inRange = length(sub(whelp, c.position)) <= CREATURE_ENGAGE_RANGE_PX;
   // Once the whelp is out of range, a gave-up creature may engage again if the whelp comes back.
@@ -143,6 +159,8 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
           cooldownSec: hit ? CREATURE_CONTACT_COOLDOWN_SEC : cooldownSec,
           stuckSec: 0,
           gaveUp: true,
+          hp: c.hp,
+          defeated: c.defeated,
         }
       : {
           position,
@@ -152,6 +170,8 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
           cooldownSec: hit ? CREATURE_CONTACT_COOLDOWN_SEC : cooldownSec,
           stuckSec,
           gaveUp,
+          hp: c.hp,
+          defeated: c.defeated,
         },
     hit,
   };

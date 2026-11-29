@@ -39,6 +39,12 @@ export class Whelp {
     this.sprite = scene.add.image(this.position.x, this.position.y, SPRITE_KEY).setDepth(WHELP_DEPTH);
   }
 
+  // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.
+  respawnAt(point: Vec2): void {
+    this.position = { ...point };
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+  }
+
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
   // and at any position isBlocked reports (obstacles, PRD 05).
   move(dir: Vec2, dtSec: number, isBlocked: Blocked): void {

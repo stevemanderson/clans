@@ -5,6 +5,7 @@ import {
   DirectionAction,
   GAMEPAD_BUTTONS,
   GAMEPAD_DPAD,
+  GAMEPAD_OVERRIDES,
   KEYBOARD_BINDINGS,
   STICK_DEAD_ZONE,
 } from "../config/input";
@@ -15,6 +16,12 @@ const ZERO: Vec2 = { x: 0, y: 0 };
 
 function isButtonAction(action: ActionName): action is ButtonAction {
   return (BUTTON_ACTIONS as readonly ActionName[]).includes(action);
+}
+
+// Button index for an action on this pad: a per-pad override if one matches the pad's id, else the standard default.
+function buttonIndex(pad: Phaser.Input.Gamepad.Gamepad, action: ButtonAction): number {
+  const override = GAMEPAD_OVERRIDES.find((o) => pad.id.includes(o.idContains))?.buttons[action];
+  return override ?? GAMEPAD_BUTTONS[action];
 }
 
 // The only code that reads raw keys and pads. It turns them into named actions once per frame.
@@ -58,7 +65,7 @@ export class InputActions {
 
     this.held.clear();
     for (const action of BUTTON_ACTIONS) {
-      const padDown = pad ? Boolean(pad.buttons[GAMEPAD_BUTTONS[action]]?.pressed) : false;
+      const padDown = pad ? Boolean(pad.buttons[buttonIndex(pad, action)]?.pressed) : false;
       if (padDown || this.keys[action].some((key) => key.isDown)) {
         this.held.add(action);
       }

@@ -26,3 +26,6 @@ export const CREATURE_STUCK_SEC = 1;
 // Contact damage to the whelp, and the minimum time between two hits. Placeholders, to be tuned in playtesting.
 export const CREATURE_CONTACT_DAMAGE = 1;
 export const CREATURE_CONTACT_COOLDOWN_SEC = 1;
+
+// Hit points. The creature is defeated at 0 and removed from the map; it returns at full HP when the whelp respawns (PRD 07).
+export const CREATURE_MAX_HP = 6;
