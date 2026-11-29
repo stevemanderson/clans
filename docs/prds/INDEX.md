@@ -11,10 +11,6 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 - [Same-screen multiplayer](same-screen-multiplayer.md) — series overview: up to four devices, each with its own whelp, on one shared screen · draft
 
-## Controls
-
-- [Standard controls](controls-standard.md) — one control table for every device, controller model profiles as data, and a generated control reference · draft
-
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC from 01 to 17 and same-screen multiplayer 01 to 04 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC from 01 to 17, same-screen multiplayer 01 to 04 and standard controls · completed

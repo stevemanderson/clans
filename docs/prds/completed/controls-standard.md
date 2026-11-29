@@ -1,6 +1,6 @@
 # PRD: Standard controls
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Controls are spread across three places. Bindings are in `src/config/input.ts`, the gamepad's per-model differences are in a substring-matched override list in the same file, and the pause menu reads mouse clicks with its own listener (`src/entities/PauseMenu.ts`) outside the input layer. Adding a controller model or a new action means touching several places, and players cannot find out what each control does without reading code.

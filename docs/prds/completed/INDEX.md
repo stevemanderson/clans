@@ -23,3 +23,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [02 Shared camera and HUD strips](same-screen-multiplayer-02-shared-camera-and-hud.md) — one camera for every whelp, one HUD strip per whelp · completed
 - [03 Per-whelp progression and respawn](same-screen-multiplayer-03-per-whelp-progression.md) — own XP, loot and respawn for each whelp; creatures shared · completed
 - [04 Player colors](same-screen-multiplayer-04-player-colors.md) — each joined whelp and its HUD portrait get a color from a palette, by join order · completed
+- [Standard controls](controls-standard.md) — one control table for every device, controller model profiles as data, and a generated control reference · completed
