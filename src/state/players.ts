@@ -60,25 +60,3 @@ export function nearestWhelpIndex(from: Vec2, whelps: readonly Vec2[]): number {
   });
   return best;
 }
-
-// Where the map camera centres so the whelps sit as near the middle as the map allows. This is the interim camera until
-// same-screen-multiplayer-02 replaces it. The view never shows past the map edge when the map is larger than the view.
-// `viewWorld` is the visible area in world pixels (screen size divided by zoom).
-export function cameraCentre(points: readonly Vec2[], map: { width: number; height: number }, viewWorld: { width: number; height: number }): Vec2 {
-  if (points.length === 0) {
-    return { x: map.width / 2, y: map.height / 2 };
-  }
-  const sum = points.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
-  const avg = { x: sum.x / points.length, y: sum.y / points.length };
-  return {
-    x: clampAxis(avg.x, map.width, viewWorld.width),
-    y: clampAxis(avg.y, map.height, viewWorld.height),
-  };
-}
-
-function clampAxis(centre: number, mapSize: number, viewSize: number): number {
-  if (viewSize >= mapSize) {
-    return mapSize / 2;
-  }
-  return Math.min(mapSize - viewSize / 2, Math.max(viewSize / 2, centre));
-}

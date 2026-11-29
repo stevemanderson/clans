@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { hudModel, HudModel, stripHeight } from "../state/hud";
+import { HudModel, HudSlot, hudModel, isCompactSlot } from "../state/hud";
 import { WhelpStats } from "../state/whelpStats";
 
 const STRIP_COLOR = 0x141826;
@@ -7,41 +7,61 @@ const STRIP_EDGE_COLOR = 0x2c3450;
 const TRACK_COLOR = 0x0b0d12;
 const HP_COLOR = 0xd9485f;
 const XP_COLOR = 0x7fd1ff;
-// Placeholder portrait: a coloured square in the whelp's body colour, until real art exists.
+// Placeholder portrait: a coloured square in the whelp's body colour, until real art exists. It carries the device slot number.
 const PORTRAIT_COLOR = 0xf2a541;
 const PORTRAIT_FRAME_COLOR = 0x1a1020;
 const TEXT_COLOR = "#e8edf5";
+const SLOT_TEXT_COLOR = "#1a1020";
 const FONT_FAMILY = "monospace";
+// Monospace characters are about 0.6 of the font size wide, so this sizes text to fit its column.
+const CHAR_WIDTH_EM = 0.62;
 
-// Bottom status strip (PRD 04): portrait slot, HP bar with numbers, level and XP bar.
-// Its objects are drawn by a camera of their own at screen scale (see AcademyScene), so the strip is
-// fixed to the screen and never zooms with the map. Add future readouts in `redraw` (PRD 04, Users & Roles).
-export class Hud {
+// One whelp's status strip (PRD 04, REQ-34): device slot number, HP bar and numbers, level and XP bar.
+// Each joined whelp has one. The strips share the bottom band, each in its own slot (`layout`).
+// Its objects are drawn by the HUD camera at screen scale (see AcademyScene), so the strip is fixed to the screen. Add future readouts in `redraw`.
+export class HudStrip {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly graphics: Phaser.GameObjects.Graphics;
+  private readonly slotNumber: number;
+  private readonly slotText: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly levelXpText: Phaser.GameObjects.Text;
-  private width = 0;
+  private slot: HudSlot = { x: 0, width: 0 };
+  private top = 0;
   private height = 0;
+  private compact = false;
   private model: HudModel | null = null;
+  private stats: WhelpStats | null = null;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, slotNumber: number) {
+    this.slotNumber = slotNumber;
     this.graphics = scene.add.graphics().setDepth(0);
+    this.slotText = scene.add.text(0, 0, String(slotNumber), { fontFamily: FONT_FAMILY, color: SLOT_TEXT_COLOR }).setOrigin(0.5).setDepth(1);
     this.hpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
     this.levelXpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
-    this.objects = [this.graphics, this.hpText, this.levelXpText];
+    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText];
   }
 
-  // Sizes the strip for the viewport. Called on create and on every resize.
-  layout(width: number, height: number): void {
-    this.width = width;
+  // Places the strip in its slot of the band, for the current screen size. Called on create, on resize and when a whelp joins.
+  layout(slot: HudSlot, top: number, height: number): void {
+    this.slot = slot;
+    this.top = top;
     this.height = height;
+    const compact = isCompactSlot(slot.width);
+    if (compact !== this.compact) {
+      // The text format depends on the slot width, so rebuild the values now rather than leave the old format up for a frame.
+      this.compact = compact;
+      if (this.stats) {
+        this.model = hudModel(this.stats, compact);
+      }
+    }
     this.redraw();
   }
 
   // Shows the whelp's values for this frame. Redraws only when a value changed.
   update(stats: WhelpStats): void {
-    const next = hudModel(stats);
+    this.stats = stats;
+    const next = hudModel(stats, this.compact);
     if (this.model && sameModel(this.model, next)) {
       return;
     }
@@ -51,51 +71,70 @@ export class Hud {
 
   private redraw(): void {
     const m = this.model;
-    if (!m || this.width <= 0 || this.height <= 0) {
+    const { x, width } = this.slot;
+    if (!m || width <= 0 || this.height <= 0) {
       return;
     }
 
-    const strip = stripHeight(this.height);
-    const top = this.height - strip;
+    const top = this.top;
+    const h = this.height;
     const g = this.graphics;
     g.clear();
 
     g.fillStyle(STRIP_COLOR, 1);
-    g.fillRect(0, top, this.width, strip);
+    g.fillRect(x, top, width, h);
     g.fillStyle(STRIP_EDGE_COLOR, 1);
-    g.fillRect(0, top, this.width, 1);
+    g.fillRect(x, top, width, 1);
+    if (x > 0) {
+      g.fillRect(x, top, 1, h);
+    }
 
-    // Portrait slot: a square on the left, inset by the strip's padding.
-    const pad = Math.round(strip * 0.12);
-    const side = strip - pad * 2;
-    g.fillStyle(PORTRAIT_FRAME_COLOR, 1);
-    g.fillRect(pad, top + pad, side, side);
-    g.fillStyle(PORTRAIT_COLOR, 1);
-    g.fillRect(pad + 1, top + pad + 1, side - 2, side - 2);
+    const pad = Math.max(2, Math.round(Math.min(h, width) * 0.1));
+    let left: number;
+    let hpLine: string;
+    if (this.compact) {
+      // A narrow slot has no room for the portrait, so the slot number leads the HP line and the text takes the full width.
+      this.slotText.setVisible(false);
+      left = x + pad;
+      hpLine = `P${this.slotNumber} ${m.hpText}`;
+    } else {
+      // Portrait slot: a square with the slot number, sized to the strip height and capped by the slot width.
+      const side = Math.max(8, Math.min(h - pad * 2, Math.round(width * 0.3)));
+      const sx = x + pad;
+      const sy = top + Math.round((h - side) / 2);
+      g.fillStyle(PORTRAIT_FRAME_COLOR, 1);
+      g.fillRect(sx, sy, side, side);
+      g.fillStyle(PORTRAIT_COLOR, 1);
+      g.fillRect(sx + 1, sy + 1, side - 2, side - 2);
+      this.slotText.setVisible(true).setFontSize(Math.max(8, Math.round(side * 0.55))).setPosition(sx + side / 2, sy + side / 2);
+      left = sx + side + pad;
+      hpLine = m.hpText;
+    }
 
-    // Two rows of text over a bar: HP, then level and XP.
-    const fontPx = Math.max(9, Math.round(strip * 0.18));
-    const barH = Math.max(4, Math.round(strip * 0.12));
-    const gap = Math.max(1, Math.round(strip * 0.03));
-    const rowGap = Math.max(2, Math.round(strip * 0.05));
+    // Two rows of text over a bar: HP, then level and XP. The text column is what is left of the slot.
+    const textW = Math.max(1, x + width - pad - left);
+    const baseFont = Math.max(9, Math.round(h * 0.18));
+    const longest = Math.max(hpLine.length, m.levelXpText.length);
+    const fitFont = Math.floor(textW / (longest * CHAR_WIDTH_EM));
+    const fontPx = Math.max(8, Math.min(baseFont, fitFont));
+    const barH = Math.max(4, Math.round(h * 0.12));
+    const gap = Math.max(1, Math.round(h * 0.03));
+    const rowGap = Math.max(2, Math.round(h * 0.05));
 
-    this.hpText.setFontSize(fontPx).setText(m.hpText);
+    this.hpText.setFontSize(fontPx).setText(hpLine);
     this.levelXpText.setFontSize(fontPx).setText(m.levelXpText);
     const textH = Math.ceil(this.hpText.height);
     const rowH = textH + gap + barH;
     const contentH = rowH * 2 + rowGap;
-    const y0 = top + Math.round((strip - contentH) / 2);
-
-    const left = pad * 2 + side;
-    const barW = Math.max(1, this.width - left - pad);
+    const y0 = top + Math.round((h - contentH) / 2);
 
     const row1Y = y0;
     const row2Y = y0 + rowH + rowGap;
     this.hpText.setPosition(left, row1Y);
     this.levelXpText.setPosition(left, row2Y);
 
-    drawBar(g, left, row1Y + textH + gap, barW, barH, m.hpFraction, HP_COLOR);
-    drawBar(g, left, row2Y + textH + gap, barW, barH, m.xpFraction, XP_COLOR);
+    drawBar(g, left, row1Y + textH + gap, textW, barH, m.hpFraction, HP_COLOR);
+    drawBar(g, left, row2Y + textH + gap, textW, barH, m.xpFraction, XP_COLOR);
   }
 }
 

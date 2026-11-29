@@ -1,16 +1,39 @@
-import { HUD_MAX_STRIP_PX, HUD_MIN_STRIP_PX, HUD_STRIP_RATIO } from "../config/hud";
+import { HUD_COMPACT_BELOW_PX, HUD_MAX_STRIP_PX, HUD_MIN_STRIP_PX, HUD_STRIP_RATIO } from "../config/hud";
 import { xpToNextLevel } from "./xp";
 import { WhelpStats } from "./whelpStats";
 
-// Pure HUD rules (PRD 04). No Phaser import, so the values can be checked without a renderer.
+// Pure HUD rules (PRD 04, REQ-34). No Phaser import, so the values can be checked without a renderer.
 
-// Height of the bottom status strip, in screen pixels, for a viewport of this height.
+// Height of the bottom status strip, in screen pixels, for a viewport of this height. One band holds every whelp's strip.
 export function stripHeight(viewportHeight: number): number {
   const scaled = Math.round(viewportHeight * HUD_STRIP_RATIO);
   return Math.min(HUD_MAX_STRIP_PX, Math.max(HUD_MIN_STRIP_PX, scaled));
 }
 
-// What the strip shows. Bars are 0 to 1 (empty to full).
+// One whelp's share of the strip band, in screen pixels from the left edge.
+export interface HudSlot {
+  x: number;
+  width: number;
+}
+
+// Splits the band into one equal slot per joined whelp, left to right. The last slot takes any leftover pixels (REQ-34).
+export function hudSlots(count: number, width: number): HudSlot[] {
+  const n = Math.max(1, count);
+  const slots: HudSlot[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = Math.floor((i * width) / n);
+    const right = Math.floor(((i + 1) * width) / n);
+    slots.push({ x, width: right - x });
+  }
+  return slots;
+}
+
+// True when a slot is too narrow for the full text. Four whelps on a phone are in this case (REQ-34).
+export function isCompactSlot(slotWidth: number): boolean {
+  return slotWidth < HUD_COMPACT_BELOW_PX;
+}
+
+// What a whelp's strip shows. Bars are 0 to 1 (empty to full).
 export interface HudModel {
   hpText: string;
   hpFraction: number;
@@ -19,22 +42,25 @@ export interface HudModel {
   xpFraction: number;
 }
 
-// Derives the HUD's values from the whelp's state. Read every frame, so a change shows the same frame.
+// Derives a whelp's HUD values from its state. Read every frame, so a change shows the same frame.
 // At the cap the XP bar is full and the text reads MAX in place of the next threshold (PRD 08).
-export function hudModel(stats: WhelpStats): HudModel {
+// `compact` gives the short text for a narrow slot (PRD 02): "HP 12/20" and "Lv2 30/60".
+export function hudModel(stats: WhelpStats, compact = false): HudModel {
   const next = xpToNextLevel(stats.level);
+  const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
+  const hpFraction = fraction(stats.hp, stats.maxHp);
   if (next === null) {
     return {
-      hpText: `HP ${stats.hp} / ${stats.maxHp}`,
-      hpFraction: fraction(stats.hp, stats.maxHp),
-      levelXpText: `Lv ${stats.level}  XP MAX`,
+      hpText,
+      hpFraction,
+      levelXpText: compact ? `Lv${stats.level} MAX` : `Lv ${stats.level}  XP MAX`,
       xpFraction: 1,
     };
   }
   return {
-    hpText: `HP ${stats.hp} / ${stats.maxHp}`,
-    hpFraction: fraction(stats.hp, stats.maxHp),
-    levelXpText: `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
+    hpText,
+    hpFraction,
+    levelXpText: compact ? `Lv${stats.level} ${stats.xp}/${next}` : `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
     xpFraction: fraction(stats.xp, next),
   };
 }
