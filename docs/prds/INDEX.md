@@ -13,6 +13,10 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 - [Same-screen multiplayer](same-screen-multiplayer.md) — series overview: up to four devices, each with its own whelp, on one shared screen · draft
 
+## Controls
+
+- [Standard controls](controls-standard.md) — one control table for every device, controller model profiles as data, and a generated control reference · draft
+
 ## Completed
 
 - [01 Boot and blank map](completed/academy-poc-01-boot-blank-map.md) — game loads into an empty, bounded Academy map · completed
