@@ -1,0 +1,38 @@
+# Stack
+
+Browser-first POC. Top-down, pixel-art RPG with same-screen multiplayer.
+
+## Runtime and tooling
+
+- **Game engine:** Phaser 3 (`phaser` 3.80.1), 2D, WebGL with Canvas fallback.
+- **Language:** TypeScript 5.4.5, `strict` mode.
+- **Build and dev server:** Vite 5.4.11.
+- **Node:** 20 or later (developed on 24).
+
+Versions are pinned exactly in `package.json`. Bump them deliberately, not by accident.
+
+## Commands
+
+- `npm install`: install dependencies.
+- `npm run dev`: dev server with hot reload.
+- `npm run typecheck`: `tsc --noEmit`.
+- `npm run build`: typecheck, then production build into `dist/`.
+- `npm run preview`: serve the production build.
+
+## Layout
+
+- `index.html`: host page with a `#game` container.
+- `src/main.ts`: Phaser game config (pixel art on, resize-to-parent scaling) and scene list.
+- `src/scenes/`: one file per Phaser scene.
+
+## Decisions to keep
+
+- Pixel art is on (`pixelArt: true`), so sprites are never blurred.
+- Scaling uses `RESIZE` with centring, so the canvas fills the viewport and works on phones.
+- The game does not depend on its renderer for logic. Keep the input layer separate from game state so a later port (for example, Switch) only replaces the shell.
+- Mobile packaging, if needed, will wrap the browser build (Capacitor). It is not part of the POC.
+
+## Open
+
+- Save format and persistence: not decided.
+- Asset pipeline and sprite-sheet conventions: not decided.
