@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_MOVE_SPEED, WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
-import { Blocked, Bounds, nextPosition, Vec2 } from "../state/movement";
+import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { createWhelpStats, WhelpStats } from "../state/whelpStats";
 
 // Placeholder sprite: a small orange body with a dark outline and two eyes.
@@ -42,21 +42,9 @@ export class Whelp {
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
   // and at any position isBlocked reports (obstacles, PRD 05).
   move(dir: Vec2, dtSec: number, isBlocked: Blocked): void {
-    this.position = nextPosition(this.position, dir, WHELP_MOVE_SPEED, dtSec, movementBounds(), isBlocked);
+    this.position = nextPosition(this.position, dir, WHELP_MOVE_SPEED, dtSec, mapBounds(WHELP_SIZE / 2), isBlocked);
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
   }
-}
-
-// The sprite's centre can reach this far from each edge: the map border plus half the sprite,
-// so the whole sprite stays inside the visible boundary.
-function movementBounds(): Bounds {
-  const half = WHELP_SIZE / 2;
-  return {
-    minX: MAP_BORDER_PX + half,
-    minY: MAP_BORDER_PX + half,
-    maxX: MAP_WIDTH_PX - MAP_BORDER_PX - half,
-    maxY: MAP_HEIGHT_PX - MAP_BORDER_PX - half,
-  };
 }
 
 function ensureSpriteTexture(scene: Phaser.Scene): void {

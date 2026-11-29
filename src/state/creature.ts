@@ -1,0 +1,167 @@
+// Wild creature rules (PRD 06). Pure functions with no Phaser import, so they can be checked without a renderer.
+import {
+  CREATURE_CONTACT_COOLDOWN_SEC,
+  CREATURE_ENGAGE_RANGE_PX,
+  CREATURE_ENGAGE_SPEED,
+  CREATURE_RETARGET_SEC,
+  CREATURE_ROAM_SPEED,
+  CREATURE_SIZE,
+  CREATURE_STUCK_SEC,
+} from "../config/creature";
+import { TILE_SIZE } from "../config/map";
+import { WHELP_SIZE } from "../config/whelp";
+import { boxHitsBlockedTile, GridSize, segmentHitsBlockedTile, TileCoord } from "./obstacles";
+import { Blocked, Bounds, nextPosition, Vec2, length } from "./movement";
+
+// A target closer than this counts as reached, so the creature picks the next one.
+const REACHED_PX = 2;
+// An engaged step that moves less than this counts as no progress (the creature is blocked).
+const PROGRESS_PX = 0.01;
+
+export type CreatureMode = "roam" | "engage";
+
+export interface CreatureState {
+  position: Vec2;
+  mode: CreatureMode;
+  // Where the creature is walking to while roaming. Unused while engaged, where it walks to the whelp.
+  target: Vec2;
+  retargetInSec: number;
+  // Time until the creature can hit the whelp again. Zero means it can hit now.
+  cooldownSec: number;
+  // Time spent engaged without moving, e.g. wedged on a wall corner.
+  stuckSec: number;
+  // Set after the creature gives up a stuck engagement. Cleared when the whelp leaves engagement range.
+  gaveUp: boolean;
+}
+
+// Everything one step needs from the scene: the map bounds, the obstacle check for the creature's box,
+// and a source of roam targets (injected so tests can make it deterministic).
+export interface CreatureEnv {
+  bounds: Bounds;
+  isBlocked: Blocked;
+  // Blocked tiles, for line of sight: a wall between the creature and the whelp stops the engagement.
+  blockedTiles: ReadonlySet<string>;
+  pickTarget: () => Vec2;
+}
+
+export interface CreatureStep {
+  state: CreatureState;
+  // True on the frame the creature lands a contact hit. The caller applies the damage.
+  hit: boolean;
+}
+
+// Checks the creature's spawn tile at startup, so a bad spawn fails at startup and not as a creature inside an obstacle (PRD 06 edge cases).
+export function validateCreatureSpawn(
+  spawn: TileCoord,
+  grid: GridSize,
+  whelpSpawn: TileCoord,
+  blocked: ReadonlySet<string>,
+): void {
+  if (spawn.col < 0 || spawn.col >= grid.cols || spawn.row < 0 || spawn.row >= grid.rows) {
+    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is outside the ${grid.cols}x${grid.rows} map. Fix config/creature.ts.`);
+  }
+  if (spawn.col === whelpSpawn.col && spawn.row === whelpSpawn.row) {
+    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is the whelp's spawn tile. Move it in config/creature.ts.`);
+  }
+  if (blocked.has(`${spawn.col},${spawn.row}`)) {
+    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is on an obstacle. Move it in config/creature.ts.`);
+  }
+}
+
+export function createCreatureState(spawn: Vec2, pickTarget: () => Vec2): CreatureState {
+  return {
+    position: { ...spawn },
+    mode: "roam",
+    target: pickTarget(),
+    retargetInSec: CREATURE_RETARGET_SEC,
+    cooldownSec: 0,
+    stuckSec: 0,
+    gaveUp: false,
+  };
+}
+
+// True when the whelp's centre is within the engagement range (PRD 06 REQ-18). The range is inclusive, measured centre to centre.
+// A wall on the line between the two blocks the view, so the creature does not engage through it.
+export function isInEngageRange(creature: Vec2, whelp: Vec2, blockedTiles: ReadonlySet<string>): boolean {
+  const inRange = length({ x: whelp.x - creature.x, y: whelp.y - creature.y }) <= CREATURE_ENGAGE_RANGE_PX;
+  return inRange && !segmentHitsBlockedTile(creature, whelp, TILE_SIZE, blockedTiles);
+}
+
+// True when the creature's box and the whelp's box overlap. Touching an edge does not count, as for obstacles.
+export function isInContact(creature: Vec2, whelp: Vec2): boolean {
+  const reach = (CREATURE_SIZE + WHELP_SIZE) / 2; // The two half-sizes added together.
+  return Math.abs(creature.x - whelp.x) < reach && Math.abs(creature.y - whelp.y) < reach;
+}
+
+// Advances the creature one frame. Roams toward its target, or turns to engage the whelp when it is in range,
+// and reports a contact hit when the whelp is touching and the cooldown has run out. A hit starts the cooldown.
+// The state is returned as new values; the input is not changed.
+export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: CreatureEnv): CreatureStep {
+  const cooldownSec = Math.max(0, c.cooldownSec - dtSec);
+  const inRange = length(sub(whelp, c.position)) <= CREATURE_ENGAGE_RANGE_PX;
+  // Once the whelp is out of range, a gave-up creature may engage again if the whelp comes back.
+  const gaveUp = c.gaveUp && inRange;
+  const engaged = !gaveUp && isInEngageRange(c.position, whelp, env.blockedTiles);
+  const mode: CreatureMode = engaged ? "engage" : "roam";
+
+  let target = c.target;
+  let retargetInSec = c.retargetInSec - dtSec;
+  if (mode === "roam") {
+    // Leaving an engagement means the old target may be far away, so start a fresh roam.
+    const leftEngage = c.mode === "engage";
+    if (leftEngage || retargetInSec <= 0 || length(sub(c.target, c.position)) < REACHED_PX) {
+      target = env.pickTarget();
+      retargetInSec = CREATURE_RETARGET_SEC;
+    }
+  }
+
+  const aim = mode === "engage" ? whelp : target;
+  const toAim = sub(aim, c.position);
+  const dist = length(toAim);
+  const dir = dist > 0 ? { x: toAim.x / dist, y: toAim.y / dist } : { x: 0, y: 0 };
+  const speed = mode === "engage" ? CREATURE_ENGAGE_SPEED : CREATURE_ROAM_SPEED;
+  const position = nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
+
+  // Check contact after moving, so the hit uses where the creature now is.
+  const touching = isInContact(position, whelp);
+  const hit = touching && cooldownSec <= 0;
+
+  // An engaged creature that is neither touching the whelp nor moving is wedged. After a while it gives up,
+  // and roams with a fresh target instead.
+  const moved = length(sub(position, c.position));
+  const wedged = mode === "engage" && !touching && moved < PROGRESS_PX;
+  const stuckSec = wedged ? c.stuckSec + dtSec : 0;
+  const giveUp = stuckSec >= CREATURE_STUCK_SEC;
+
+  return {
+    state: giveUp
+      ? {
+          position,
+          mode: "roam",
+          target: env.pickTarget(),
+          retargetInSec: CREATURE_RETARGET_SEC,
+          cooldownSec: hit ? CREATURE_CONTACT_COOLDOWN_SEC : cooldownSec,
+          stuckSec: 0,
+          gaveUp: true,
+        }
+      : {
+          position,
+          mode,
+          target,
+          retargetInSec,
+          cooldownSec: hit ? CREATURE_CONTACT_COOLDOWN_SEC : cooldownSec,
+          stuckSec,
+          gaveUp,
+        },
+    hit,
+  };
+}
+
+// Whether a creature box of the given half-size, centred here, overlaps an obstacle. Used by the scene as the creature's Blocked check.
+export function creatureHitsObstacle(center: Vec2, blocked: ReadonlySet<string>): boolean {
+  return boxHitsBlockedTile(center, CREATURE_SIZE / 2, TILE_SIZE, blocked);
+}
+
+function sub(a: Vec2, b: Vec2): Vec2 {
+  return { x: a.x - b.x, y: a.y - b.y };
+}

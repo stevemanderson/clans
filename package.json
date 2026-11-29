@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "esbuild tests/obstacles.test.ts --bundle --platform=node --format=esm --outfile=tests/.build/obstacles.test.mjs --log-level=warning && node tests/.build/obstacles.test.mjs"
+    "test": "esbuild tests/obstacles.test.ts tests/creature.test.ts --bundle --platform=node --format=esm --outdir=tests/.build --log-level=warning && node tests/.build/obstacles.test.js && node tests/.build/creature.test.js"
   },
   "dependencies": {
     "phaser": "3.80.1"

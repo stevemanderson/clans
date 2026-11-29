@@ -1,14 +1,25 @@
 import Phaser from "phaser";
+import { CREATURE_SIZE, CREATURE_SPAWN_COL, CREATURE_SPAWN_ROW, CREATURE_CONTACT_DAMAGE } from "../config/creature";
 import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
+import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { Hud } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { Whelp } from "../entities/Whelp";
 import { InputActions } from "../input/InputActions";
-import { boxHitsBlockedTile, createBlockedTiles, validateObstacles } from "../state/obstacles";
+import {
+  createCreatureState,
+  CreatureEnv,
+  CreatureState,
+  creatureHitsObstacle,
+  stepCreature,
+  validateCreatureSpawn,
+} from "../state/creature";
+import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
 import { stripHeight } from "../state/hud";
-import { Blocked, Vec2 } from "../state/movement";
+import { takeDamage } from "../state/whelpStats";
+import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
@@ -16,8 +27,12 @@ const BOUNDARY_COLOR = 0xe8edf5;
 
 // Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
 // The whelp moves from its spawn point, driven by named input actions (PRD 03). The bottom status strip shows the whelp's HP, level and XP (PRD 04).
+// One wild creature roams the map, engages the whelp in range and hits it on contact (PRD 06).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
+  creature!: Creature;
+  private creatureState!: CreatureState;
+  private creatureEnv!: CreatureEnv;
   obstacles!: Obstacles;
   actions!: InputActions;
   hud!: Hud;
@@ -31,13 +46,27 @@ export class AcademyScene extends Phaser.Scene {
   create(): void {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
-    validateObstacles(TRAINING_GROUND_OBSTACLES, { cols: MAP_COLS, rows: MAP_ROWS }, spawn);
+    const grid = { cols: MAP_COLS, rows: MAP_ROWS };
+    validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
     const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
     this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
+
+    // The creature's spawn must be open and not the whelp's tile (PRD 06 edge cases). Its roam targets are open tile centres.
+    validateCreatureSpawn({ col: CREATURE_SPAWN_COL, row: CREATURE_SPAWN_ROW }, grid, spawn, blockedTiles);
+    const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
+    const pickTarget = (): Vec2 => roamTiles[Math.floor(Math.random() * roamTiles.length)];
 
     const map = this.drawMap();
     this.obstacles = new Obstacles(this, TRAINING_GROUND_OBSTACLES);
     this.whelp = new Whelp(this);
+    this.creatureState = createCreatureState(creatureSpawnPixels(), pickTarget);
+    this.creature = new Creature(this, this.creatureState);
+    this.creatureEnv = {
+      bounds: mapBounds(CREATURE_SIZE / 2),
+      isBlocked: (center: Vec2) => creatureHitsObstacle(center, blockedTiles),
+      blockedTiles,
+      pickTarget,
+    };
     this.actions = new InputActions(this);
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelp (REQ-14).
@@ -46,7 +75,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore(this.hud.objects);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
-    this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite]);
+    this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite, this.creature.sprite]);
 
     this.layout(this.scale.width, this.scale.height);
     this.hud.update(this.whelp.stats);
@@ -62,7 +91,16 @@ export class AcademyScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.actions.update();
-    this.whelp.move(this.actions.move, delta / 1000, this.whelpBlocked);
+    const dtSec = delta / 1000;
+    this.whelp.move(this.actions.move, dtSec, this.whelpBlocked);
+
+    const step = stepCreature(this.creatureState, this.whelp.position, dtSec, this.creatureEnv);
+    this.creatureState = step.state;
+    this.creature.show(this.creatureState.position);
+    if (step.hit) {
+      takeDamage(this.whelp.stats, CREATURE_CONTACT_DAMAGE);
+    }
+
     this.hud.update(this.whelp.stats);
   }
 

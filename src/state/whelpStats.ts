@@ -16,3 +16,8 @@ export function createWhelpStats(): WhelpStats {
     xp: WHELP_START_XP,
   };
 }
+
+// Takes damage off the whelp's HP, never below zero. Defeat is PRD 07.
+export function takeDamage(stats: WhelpStats, amount: number): void {
+  stats.hp = Math.max(0, stats.hp - amount);
+}

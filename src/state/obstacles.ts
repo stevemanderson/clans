@@ -76,6 +76,19 @@ export function validateObstacles(placements: readonly ObstaclePlacement[], grid
   }
 }
 
+// True when the straight line from a to b passes through a blocked tile. Sampled every pixel, which is finer than a tile.
+export function segmentHitsBlockedTile(a: Vec2, b: Vec2, tileSize: number, blocked: ReadonlySet<string>): boolean {
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  const steps = Math.max(1, Math.ceil(dist));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    if (blocked.has(tileKey(Math.floor(x / tileSize), Math.floor(y / tileSize)))) return true;
+  }
+  return false;
+}
+
 // True when a square of half-size `half`, centred on `center`, overlaps a blocked tile.
 // Touching an edge does not count, so the whelp can stand flush against an obstacle.
 export function boxHitsBlockedTile(
@@ -100,4 +113,16 @@ export function boxHitsBlockedTile(
     }
   }
   return false;
+}
+
+// Centres of every open tile, in world pixels. The creature picks its roam targets from these, so it never aims into an obstacle.
+export function openTileCentres(blocked: ReadonlySet<string>, grid: GridSize, tileSize: number): Vec2[] {
+  const centres: Vec2[] = [];
+  for (let row = 0; row < grid.rows; row++) {
+    for (let col = 0; col < grid.cols; col++) {
+      if (blocked.has(tileKey(col, row))) continue;
+      centres.push({ x: col * tileSize + tileSize / 2, y: row * tileSize + tileSize / 2 });
+    }
+  }
+  return centres;
 }

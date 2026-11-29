@@ -1,4 +1,5 @@
-// Movement rules for the whelp (PRD 03). Pure functions with no Phaser import.
+// Movement rules for the whelp (PRD 03) and creatures (PRD 06). Pure functions with no Phaser import.
+import { MAP_BORDER_PX, MAP_HEIGHT_PX, MAP_WIDTH_PX } from "../config/map";
 
 export interface Vec2 {
   x: number;
@@ -45,6 +46,16 @@ export function nextPosition(
   const step = speed * Math.min(dtSec, MAX_STEP_SEC);
   const afterX = slideAxis(from, "x", from.x + x * step, bounds.minX, bounds.maxX, isBlocked);
   return slideAxis(afterX, "y", from.y + y * step, bounds.minY, bounds.maxY, isBlocked);
+}
+
+// Where the centre of a square of half-size `half` can go: inside the map border, so the whole square stays visible.
+export function mapBounds(half: number): Bounds {
+  return {
+    minX: MAP_BORDER_PX + half,
+    minY: MAP_BORDER_PX + half,
+    maxX: MAP_WIDTH_PX - MAP_BORDER_PX - half,
+    maxY: MAP_HEIGHT_PX - MAP_BORDER_PX - half,
+  };
 }
 
 export function length(v: Vec2): number {
