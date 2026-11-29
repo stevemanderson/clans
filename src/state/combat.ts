@@ -1,5 +1,5 @@
 // Attack, defeat and respawn rules (PRD 07). Pure functions with no Phaser import, so they can be checked without a renderer.
-import { ATTACK_COOLDOWN_SEC, ATTACK_DAMAGE, ATTACK_RANGE_PX } from "../config/combat";
+import { ATTACK_COOLDOWN_SEC, ATTACK_RANGE_PX } from "../config/combat";
 import { GridSize, TileCoord } from "./obstacles";
 import { length, Vec2 } from "./movement";
 
@@ -46,14 +46,15 @@ export function nearestLiving(whelp: Vec2, creatures: ReadonlyArray<{ position: 
 // Advances the attack one frame (REQ-20). A swing happens while the attack button is held and the cooldown has run out.
 // Holding the button swings again each time the cooldown ends. A press during the cooldown is ignored, not queued:
 // it is only the held button that swings once the cooldown ends. A swing starts the cooldown even when it misses.
-export function stepAttack(a: AttackState, dtSec: number, held: boolean, targetInRange: boolean): AttackStep {
+// `attackDamage` is the whelp's Attack stat: the damage of one hit (PRD 11, REQ-35).
+export function stepAttack(a: AttackState, dtSec: number, held: boolean, targetInRange: boolean, attackDamage: number): AttackStep {
   const cooldownSec = Math.max(0, a.cooldownSec - dtSec);
   if (!held || cooldownSec > 0) {
     return { attack: { cooldownSec }, damage: 0, swung: false };
   }
   return {
     attack: { cooldownSec: ATTACK_COOLDOWN_SEC },
-    damage: targetInRange ? ATTACK_DAMAGE : 0,
+    damage: targetInRange ? attackDamage : 0,
     swung: true,
   };
 }

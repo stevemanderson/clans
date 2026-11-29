@@ -35,7 +35,7 @@ import { stripHeight } from "../state/hud";
 import { addItem, createInventory, Inventory } from "../state/inventory";
 import { nextMenuOpen } from "../state/menu";
 import { grantXp, validateXpTable } from "../state/xp";
-import { restoreFullHp, takeDamage } from "../state/whelpStats";
+import { contactDamageTaken, restoreFullHp, takeDamage, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
@@ -49,6 +49,7 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 // Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
+// Each level reached grants a stat point, spent on the Stats tab. Attack sets the damage of each swing, and Defence reduces contact damage (PRD 11).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
   creatures!: Creature[];
@@ -75,6 +76,7 @@ export class AcademyScene extends Phaser.Scene {
   create(): void {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
+    validateStatTable();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
     const grid = { cols: MAP_COLS, rows: MAP_ROWS };
     validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
@@ -106,7 +108,7 @@ export class AcademyScene extends Phaser.Scene {
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelp (REQ-14).
     // The HUD camera draws the strip at zoom 1, so it stays fixed to the screen. Each camera ignores the other's objects.
     this.hud = new Hud(this);
-    this.menu = new PauseMenu(this, { inventory: this.inventory });
+    this.menu = new PauseMenu(this, { inventory: this.inventory, stats: this.whelp.stats });
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore([...this.hud.objects, ...this.menu.objects]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
@@ -159,7 +161,7 @@ export class AcademyScene extends Phaser.Scene {
     // living creature, and it lands only if that one is in reach. Defeated creatures are not targeted.
     const target = nearestLiving(this.whelp.position, this.creatureStates);
     const inReach = target >= 0 && isInAttackRange(this.whelp.position, this.creatureStates[target].position);
-    const swing = stepAttack(this.attackState, dtSec, this.actions.isDown("attack"), inReach);
+    const swing = stepAttack(this.attackState, dtSec, this.actions.isDown("attack"), inReach, this.whelp.stats.attack);
     this.attackState = swing.attack;
     if (swing.swung && target >= 0) {
       playSwingArc(this, this.whelp.position, this.creatureStates[target].position, this.hudCamera);
@@ -177,7 +179,7 @@ export class AcademyScene extends Phaser.Scene {
       }
       const step = stepCreature(c, this.whelp.position, dtSec, this.creatureEnv);
       if (step.hit) {
-        takeDamage(this.whelp.stats, CREATURE_CONTACT_DAMAGE);
+        takeDamage(this.whelp.stats, contactDamageTaken(CREATURE_CONTACT_DAMAGE, this.whelp.stats.defence));
       }
       return step.state;
     });

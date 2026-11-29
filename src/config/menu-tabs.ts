@@ -4,6 +4,7 @@
 import Phaser from "phaser";
 import { InventoryPage } from "../entities/InventoryPage";
 import { MenuContext, MenuPage } from "../entities/MenuPage";
+import { StatsPage } from "../entities/StatsPage";
 
 export interface MenuTab {
   // The label shown on the tab.
@@ -14,4 +15,5 @@ export interface MenuTab {
 
 export const MENU_TABS: readonly MenuTab[] = [
   { label: "Inventory", create: (scene, context) => new InventoryPage(scene, context) },
+  { label: "Stats", create: (scene, context) => new StatsPage(scene, context) },
 ];
