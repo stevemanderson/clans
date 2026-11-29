@@ -1,6 +1,6 @@
 # PRD: Academy POC 05 — Training ground obstacles
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The Academy is an open field, so movement has no shape. The training ground needs obstacles so the whelp has to move around things.

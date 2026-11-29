@@ -1,6 +1,6 @@
 # PRD: Academy POC 14 — Melee and ranged weapons
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Every attack is the same short swing. The whelp has no way to hit at range, so creatures that keep their distance cannot be attacked, and there is no choice in how to fight.

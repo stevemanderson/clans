@@ -1,6 +1,6 @@
 # PRD: Academy POC 06 — Wild creature
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The training ground is empty. Without an enemy, there is nothing to fight and no reason to explore.

@@ -1,6 +1,6 @@
 # PRD: Academy POC 03 — Player movement and input
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The whelp is on the map but cannot be moved. Controls are needed on both keyboard and gamepad, and they must not be wired into the game logic directly.

@@ -1,6 +1,6 @@
 # PRD: Academy POC 12 — Bestiary
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Enemy numbers live only in code, so the player cannot look up what a creature does. Creatures are also not defined as types, so a second enemy kind would mean copying constants.

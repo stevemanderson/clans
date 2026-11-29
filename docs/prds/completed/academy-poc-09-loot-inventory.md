@@ -1,6 +1,6 @@
 # PRD: Academy POC 09 — Loot and inventory
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 Defeats reward XP but nothing the player can keep or look at. Items are part of the RPG loop, and the POC has no way to hold or view them.

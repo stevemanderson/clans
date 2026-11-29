@@ -44,15 +44,15 @@ Each PRD is built, verified and merged before the next one starts. Each ends wit
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Boot and blank map](academy-poc-01-boot-blank-map.md) | Game loads into an empty, bounded map |
-| 02 | [Player and placeholder whelp](academy-poc-02-player-placeholder-sprite.md) | One whelp sprite on the map, with stats |
-| 03 | [Player movement and input](academy-poc-03-player-movement.md) | Eight-way movement, keyboard and gamepad |
-| 04 | [HUD](academy-poc-04-hud.md) | Status display: HP, level, XP |
-| 05 | [Training ground obstacles](academy-poc-05-training-ground-obstacles.md) | Obstacles the whelp collides with |
-| 06 | [Wild creature](academy-poc-06-wild-creature.md) | Roaming creature that engages and deals damage |
-| 07 | [Attack, defeat and respawn](academy-poc-07-attack-defeat-respawn.md) | Attacking, creature defeat, whelp respawn |
-| 08 | [XP and levels](academy-poc-08-xp-levels.md) | XP from defeats, levels 1 to 3 |
-| 09 | [Loot and inventory](academy-poc-09-loot-inventory.md) | Loot drop and the pause-menu inventory |
+| 01 | [Boot and blank map](completed/academy-poc-01-boot-blank-map.md) | Game loads into an empty, bounded map |
+| 02 | [Player and placeholder whelp](completed/academy-poc-02-player-placeholder-sprite.md) | One whelp sprite on the map, with stats |
+| 03 | [Player movement and input](completed/academy-poc-03-player-movement.md) | Eight-way movement, keyboard and gamepad |
+| 04 | [HUD](completed/academy-poc-04-hud.md) | Status display: HP, level, XP |
+| 05 | [Training ground obstacles](completed/academy-poc-05-training-ground-obstacles.md) | Obstacles the whelp collides with |
+| 06 | [Wild creature](completed/academy-poc-06-wild-creature.md) | Roaming creature that engages and deals damage |
+| 07 | [Attack, defeat and respawn](completed/academy-poc-07-attack-defeat-respawn.md) | Attacking, creature defeat, whelp respawn |
+| 08 | [XP and levels](completed/academy-poc-08-xp-levels.md) | XP from defeats, levels 1 to 3 |
+| 09 | [Loot and inventory](completed/academy-poc-09-loot-inventory.md) | Loot drop and the pause-menu inventory |
 
 ### Requirements
 Carried by the nine PRDs above. Requirement IDs run through the series (REQ-1 to REQ-27) so each is unique.

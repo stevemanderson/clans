@@ -1,6 +1,6 @@
 # PRD: Academy POC 15 — Speed stat
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The whelp moves at one fixed speed, so the player's growth can change its HP, Attack and Defence but never how it gets around the training ground.

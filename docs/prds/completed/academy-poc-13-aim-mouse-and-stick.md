@@ -1,6 +1,6 @@
 # PRD: Academy POC 13 — Aim with mouse or right stick
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The attack hits the nearest creature in reach, whatever way the whelp faces. The player cannot choose where an attack goes, so with several creatures close together the attack goes where the game decides, not where the player points.
