@@ -1,6 +1,7 @@
 // Aim for the attack (PRD 13). Pure functions with no Phaser import, so they can be checked without a renderer.
 // The input layer turns the mouse and the right stick into directions; this module decides which one the aim follows.
 import { AIM_CONE_HALF_ANGLE_DEG } from "../config/combat";
+import { WHELP_SIZE } from "../config/whelp";
 import { isInAttackRange } from "./combat";
 import { length, Vec2 } from "./movement";
 
@@ -28,6 +29,16 @@ export function unitOrNull(v: Vec2): Vec2 | null {
     return null;
   }
   return { x: v.x / len, y: v.y / len };
+}
+
+// Unit direction from a whelp to the mouse pointer's world point, or null when the pointer sits on the whelp (REQ-40).
+// Both points are world pixels, so game state never reads the mouse itself.
+export function mouseAimDir(origin: Vec2, pointer: Vec2): Vec2 | null {
+  const toPointer = { x: pointer.x - origin.x, y: pointer.y - origin.y };
+  if (length(toPointer) < WHELP_SIZE / 2) {
+    return null;
+  }
+  return unitOrNull(toPointer);
 }
 
 // Advances the aim one frame. A stick aim, or a mouse aim this frame, sets the aim, and the stick wins if both do.

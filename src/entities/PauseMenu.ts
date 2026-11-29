@@ -48,6 +48,8 @@ export class PauseMenu {
   private readonly pages: MenuPage[];
   private readonly onPointerDown: (pointer: Phaser.Input.Pointer) => void;
   private isOpen = false;
+  // Mouse clicks switch tabs only when the scene allows it: the mouse belongs to the keyboard device (same-screen-multiplayer-01, REQ-36).
+  private pointerEnabled = true;
   private tabIndex = 0;
   private tabRects: Rect[] = [];
   private width = 0;
@@ -65,7 +67,7 @@ export class PauseMenu {
 
     // A click on a tab counts only while the menu is open (PRD 10 edge cases).
     this.onPointerDown = (pointer: Phaser.Input.Pointer): void => {
-      if (!this.isOpen) {
+      if (!this.isOpen || !this.pointerEnabled) {
         return;
       }
       const index = tabAt(pointer.x, pointer.y, this.tabRects);
@@ -90,6 +92,11 @@ export class PauseMenu {
   closeMenu(): void {
     this.isOpen = false;
     this.setVisible(false);
+  }
+
+  // Turns mouse clicks on the tabs on or off. The scene turns them off unless the device that opened the menu is the mouse's (REQ-36).
+  setPointerEnabled(enabled: boolean): void {
+    this.pointerEnabled = enabled;
   }
 
   // Sizes the overlay for the viewport. Called on create and on every resize.

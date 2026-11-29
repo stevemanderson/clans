@@ -8,31 +8,39 @@ import {
   STICK_DEAD_ZONE,
   gamepadButtonIndex,
 } from "../config/input";
-import { WHELP_SIZE } from "../config/whelp";
 import { unitOrNull } from "../state/aim";
+import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
 import { length, Vec2 } from "../state/movement";
 
 const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
+const DIRECTIONS: readonly DirectionAction[] = ["up", "down", "left", "right"];
 const ZERO: Vec2 = { x: 0, y: 0 };
 
-function isButtonAction(action: ActionName): action is ButtonAction {
-  return (BUTTON_ACTIONS as readonly ActionName[]).includes(action);
+// One device's input for this frame (same-screen-multiplayer-01). Game logic reads these, never a key name or button index.
+export interface DeviceFrame {
+  // Movement from this device, each axis -1 to 1. Keyboard: the arrow keys and WASD. Joystick: the left stick or D-pad.
+  move: Vec2;
+  // Unit aim from the joystick's right stick past the dead zone, or null (PRD 13, REQ-41).
+  stickAim: Vec2 | null;
+  // The mouse pointer's world point, on the keyboard device only, when the mouse moved this frame over the canvas (PRD 13, REQ-40).
+  pointer: Vec2 | null;
+  // Actions held this frame: buttons, and directions when pushed. The mouse click counts as attack on the keyboard device.
+  down: ReadonlySet<ActionName>;
+  // Actions that went down this frame, so a menu step fires once per press (PRD 10).
+  pressed: ReadonlySet<ActionName>;
 }
 
-// The only code that reads raw keys and pads. It turns them into named actions once per frame.
-// Game logic reads `move` and `isDown(action)` and never sees a key name or button index.
+// The only code that reads raw keys and pads. Once per frame it builds one DeviceFrame for the keyboard and for each connected joystick.
+// The mouse belongs to the keyboard device, since two players on one keyboard are out of scope (same-screen-multiplayer-01).
 export class InputActions {
   private readonly scene: Phaser.Scene;
   private readonly keys: Record<ActionName, Phaser.Input.Keyboard.Key[]>;
-  private readonly held = new Set<ButtonAction>();
-  // Which actions were down last frame, and which went down this frame (PRD 10: menu steps fire once per press).
-  private downLast = new Set<ActionName>();
-  private pressedNow = new Set<ActionName>();
-  private moveVec: Vec2 = ZERO;
+  private readonly frames = new Map<DeviceId, DeviceFrame>();
+  // What each device held last frame, to find the presses.
+  private readonly downLast = new Map<DeviceId, Set<ActionName>>();
   // Mouse aim (PRD 13): the pointer counts only while it is over the canvas, and only when it moved this frame,
   // so a pointer resting on the canvas does not override a stick aim, and the aim holds when the pointer leaves.
   private pointerOnCanvas = false;
-  private pointerMovedNow = false;
   private lastPointer: Vec2 | null = null;
   private readonly canvas: HTMLCanvasElement;
 
@@ -69,116 +77,100 @@ export class InputActions {
     }
   };
 
-  // Unit direction from the whelp to the mouse pointer, or null when there is no mouse aim this frame (PRD 13, REQ-40).
-  // Null when the pointer is off the canvas, has not moved this frame, or sits on the whelp itself (the aim stays where it was).
-  // `origin` is the whelp's centre in world pixels: a position, not a pointer, so game state never reads the mouse.
-  aimFromMouse(origin: Vec2): Vec2 | null {
-    if (!this.pointerMovedNow) {
-      return null;
+  // Devices that can act this frame: the keyboard, and every connected joystick.
+  devices(): DeviceId[] {
+    return [...this.frames.keys()];
+  }
+
+  // This device's input this frame, or null when it is not connected (a joystick that was unplugged, REQ-37).
+  frame(device: DeviceId): DeviceFrame | null {
+    return this.frames.get(device) ?? null;
+  }
+
+  // Call once per frame, before anything reads a frame.
+  update(): void {
+    this.frames.clear();
+
+    const pointer = this.scene.input.activePointer;
+    const mouse = this.pointerOnCanvas && !pointer.wasTouch;
+    const moved = this.lastPointer === null || pointer.x !== this.lastPointer.x || pointer.y !== this.lastPointer.y;
+    this.lastPointer = { x: pointer.x, y: pointer.y };
+    const pointerWorld = mouse && moved ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
+
+    const keyboardDown = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
+    if (mouse && pointer.leftButtonDown()) {
+      keyboardDown.add("attack");
     }
-    const world = this.scene.cameras.main.getWorldPoint(this.pointer.x, this.pointer.y);
-    const toPointer = { x: world.x - origin.x, y: world.y - origin.y };
-    if (length(toPointer) < WHELP_SIZE / 2) {
-      return null;
+    this.record(KEYBOARD_DEVICE, {
+      move: this.keyboardDirection(),
+      stickAim: null,
+      pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
+      down: keyboardDown,
+    });
+
+    for (const pad of this.connectedPads()) {
+      const move = this.padDirection(pad);
+      const down = new Set<ActionName>();
+      for (const action of BUTTON_ACTIONS) {
+        if (pad.buttons[gamepadButtonIndex(pad.id, action)]?.pressed) {
+          down.add(action);
+        }
+      }
+      for (const dir of DIRECTIONS) {
+        if (this.padPushes(move, dir)) {
+          down.add(dir);
+        }
+      }
+      this.record(padDevice(pad.index), { move, stickAim: this.stickAim(pad), pointer: null, down });
     }
-    return unitOrNull(toPointer);
+
+    // A joystick that has gone may come back as the same index, so its last-held set is kept only while it is connected.
+    for (const device of [...this.downLast.keys()]) {
+      if (!this.frames.has(device)) {
+        this.downLast.delete(device);
+      }
+    }
+  }
+
+  private record(device: DeviceId, part: Omit<DeviceFrame, "pressed">): void {
+    const last = this.downLast.get(device) ?? new Set<ActionName>();
+    const pressed = new Set([...part.down].filter((name) => !last.has(name)));
+    this.downLast.set(device, new Set(part.down));
+    this.frames.set(device, { ...part, pressed });
+  }
+
+  private keyboardHeld(action: ActionName): boolean {
+    return this.keys[action].some((key) => key.isDown);
+  }
+
+  private keyboardDirection(): Vec2 {
+    return {
+      x: (this.keyboardHeld("right") ? 1 : 0) - (this.keyboardHeld("left") ? 1 : 0),
+      y: (this.keyboardHeld("down") ? 1 : 0) - (this.keyboardHeld("up") ? 1 : 0),
+    };
+  }
+
+  // True when the joystick's movement (stick or D-pad) pushes in this direction.
+  private padPushes(move: Vec2, action: DirectionAction): boolean {
+    switch (action) {
+      case "up":
+        return move.y < 0;
+      case "down":
+        return move.y > 0;
+      case "left":
+        return move.x < 0;
+      case "right":
+        return move.x > 0;
+    }
   }
 
   // Unit direction of the right stick past the dead zone, or null when it is at rest (PRD 13, REQ-41).
-  // Released, it returns null and the aim holds where the stick last set it.
-  aimFromStick(): Vec2 | null {
-    const pad = this.connectedPad();
-    if (!pad) {
-      return null;
-    }
+  private stickAim(pad: Phaser.Input.Gamepad.Gamepad): Vec2 | null {
     const stick: Vec2 = { x: pad.rightStick.x, y: pad.rightStick.y };
     if (length(stick) < STICK_DEAD_ZONE) {
       return null;
     }
     return unitOrNull(stick);
-  }
-
-  private get pointer(): Phaser.Input.Pointer {
-    return this.scene.input.activePointer;
-  }
-
-  // Direction from keyboard and/or gamepad this frame. Each axis is -1 to 1.
-  // When both are active, the stronger one wins (ties go to the keyboard), so there is no stutter.
-  get move(): Vec2 {
-    return this.moveVec;
-  }
-
-  // Button actions are held per frame (keyboard or pad). Direction names are down on the keyboard or when the pad pushes that way.
-  isDown(action: ActionName): boolean {
-    if (isButtonAction(action)) {
-      return this.held.has(action);
-    }
-    return this.dirDown(action) || this.padPushes(action);
-  }
-
-  // True only on the frame the action goes down, so a menu step fires once per press, not once per held frame (PRD 10).
-  justPressed(action: ActionName): boolean {
-    return this.pressedNow.has(action);
-  }
-
-  // Call once per frame, before anything reads move, isDown or justPressed.
-  update(): void {
-    const pad = this.connectedPad();
-    const keyboardMove = this.keyboardDirection();
-    const padMove = pad ? this.padDirection(pad) : ZERO;
-    this.moveVec = length(padMove) > length(keyboardMove) ? padMove : keyboardMove;
-
-    // Mouse: a move this frame over the canvas (for the aim), and a left click over the canvas (the attack, PRD 13).
-    const pointer = this.pointer;
-    const mouse = this.pointerOnCanvas && !pointer.wasTouch;
-    const moved = this.lastPointer === null || pointer.x !== this.lastPointer.x || pointer.y !== this.lastPointer.y;
-    this.lastPointer = { x: pointer.x, y: pointer.y };
-    this.pointerMovedNow = mouse && moved;
-    const mouseClick = mouse && pointer.leftButtonDown();
-
-    this.held.clear();
-    for (const action of BUTTON_ACTIONS) {
-      const padDown = pad ? Boolean(pad.buttons[gamepadButtonIndex(pad.id, action)]?.pressed) : false;
-      const clickDown = action === "attack" && mouseClick;
-      if (padDown || clickDown || this.keys[action].some((key) => key.isDown)) {
-        this.held.add(action);
-      }
-    }
-
-    const names = Object.keys(this.keys) as ActionName[];
-    const downNow = new Set(names.filter((name) => this.isDown(name)));
-    this.pressedNow = new Set([...downNow].filter((name) => !this.downLast.has(name)));
-    this.downLast = downNow;
-  }
-
-  private keyboardDirection(): Vec2 {
-    return {
-      x: (this.dirDown("right") ? 1 : 0) - (this.dirDown("left") ? 1 : 0),
-      y: (this.dirDown("down") ? 1 : 0) - (this.dirDown("up") ? 1 : 0),
-    };
-  }
-
-  private dirDown(action: DirectionAction): boolean {
-    return this.keys[action].some((key) => key.isDown);
-  }
-
-  // True when the connected pad (stick or D-pad) pushes in this direction this frame.
-  private padPushes(action: DirectionAction): boolean {
-    const pad = this.connectedPad();
-    if (!pad) {
-      return false;
-    }
-    const v = this.padDirection(pad);
-    switch (action) {
-      case "up":
-        return v.y < 0;
-      case "down":
-        return v.y > 0;
-      case "left":
-        return v.x < 0;
-      case "right":
-        return v.x > 0;
-    }
   }
 
   // Left stick (past the dead zone) or D-pad, whichever is stronger.
@@ -201,9 +193,9 @@ export class InputActions {
     return length(dpad) > length(stick) ? dpad : stick;
   }
 
-  // First connected pad, or null. A pad that disconnects mid-play drops out here, and the keyboard keeps working.
-  private connectedPad(): Phaser.Input.Gamepad.Gamepad | null {
+  // Every connected joystick. A pad that is unplugged drops out here, and its whelp is left in place (REQ-37).
+  private connectedPads(): Phaser.Input.Gamepad.Gamepad[] {
     const pads = this.scene.input.gamepad?.getAll() ?? [];
-    return pads.find((pad) => pad.connected) ?? null;
+    return pads.filter((pad) => pad.connected);
   }
 }
