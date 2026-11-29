@@ -33,6 +33,7 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - Pixel art is on (`pixelArt: true`), so sprites are never blurred.
 - Scaling uses `RESIZE` with centring, so the canvas fills the viewport and works on phones.
 - Map zoom is a whole number when the map fits the window at 1x or larger; below that it scales down and may soften (`src/scenes/AcademyScene.ts`).
+- Screen-fixed UI (the HUD strip) uses its own camera at zoom 1, not a scroll-factor-0 container, because a container still zooms with the map camera. The map camera covers only the area above the strip. Map-space objects must be added to the HUD camera's ignore list (`src/scenes/AcademyScene.ts`).
 - The game does not depend on its renderer for logic. Keep the input layer separate from game state so a later port (for example, Switch) only replaces the shell.
 - Mobile packaging, if needed, will wrap the browser build (Capacitor). It is not part of the POC.
 

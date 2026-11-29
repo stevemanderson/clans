@@ -13,6 +13,9 @@ export const WHELP_START_MAX_HP = 10;
 export const WHELP_START_LEVEL = 1;
 export const WHELP_START_XP = 0;
 
+// XP needed to reach the next level, for the HUD's XP bar. Placeholder: one value until PRD 08 sets the thresholds.
+export const WHELP_XP_TO_NEXT_LEVEL = 100;
+
 // Sprite size in pixels, square. The movement bounds use it so the whole sprite stays inside the map.
 export const WHELP_SIZE = 12;
 
