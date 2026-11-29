@@ -4,9 +4,11 @@ import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT
 import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
+import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { Hud } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
+import { PauseMenu } from "../entities/PauseMenu";
 import { playSwingArc } from "../entities/SwingArc";
 import { Whelp } from "../entities/Whelp";
 import { InputActions } from "../input/InputActions";
@@ -30,6 +32,8 @@ import {
 } from "../state/combat";
 import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
 import { stripHeight } from "../state/hud";
+import { addItem, createInventory, Inventory, inventoryLines } from "../state/inventory";
+import { nextMenuOpen } from "../state/menu";
 import { grantXp, validateXpTable } from "../state/xp";
 import { restoreFullHp, takeDamage } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
@@ -43,6 +47,7 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // One wild creature roams the map, engages the whelp in range and hits it on contact (PRD 06).
 // The attack button swings at the creature in range; a defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
+// Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
   creatures!: Creature[];
@@ -57,6 +62,10 @@ export class AcademyScene extends Phaser.Scene {
   hud!: Hud;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
   private whelpBlocked!: Blocked;
+  private inventory: Inventory = createInventory();
+  private menu!: PauseMenu;
+  private menuOpen = false;
+  private menuWasDown = false;
 
   constructor() {
     super("AcademyScene");
@@ -96,8 +105,9 @@ export class AcademyScene extends Phaser.Scene {
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelp (REQ-14).
     // The HUD camera draws the strip at zoom 1, so it stays fixed to the screen. Each camera ignores the other's objects.
     this.hud = new Hud(this);
+    this.menu = new PauseMenu(this);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
-    this.cameras.main.ignore(this.hud.objects);
+    this.cameras.main.ignore([...this.hud.objects, ...this.menu.objects]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite, ...this.creatures.flatMap((c) => c.objects)]);
 
@@ -115,6 +125,17 @@ export class AcademyScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.actions.update();
+
+    // The menu action toggles the pause menu on its press. While the menu is open, nothing below runs: the whelp does not move,
+    // the attack is ignored, and every creature holds still, until the menu closes (PRD 09, REQ-27).
+    const menuDown = this.actions.isDown("menu");
+    this.menuOpen = nextMenuOpen(this.menuOpen, menuDown, this.menuWasDown);
+    this.menuWasDown = menuDown;
+    this.menu.show(this.menuOpen, inventoryLines(this.inventory));
+    if (this.menuOpen) {
+      return;
+    }
+
     const dtSec = delta / 1000;
     this.whelp.move(this.actions.move, dtSec, this.whelpBlocked);
 
@@ -150,10 +171,11 @@ export class AcademyScene extends Phaser.Scene {
     } else {
       this.creatureStates.forEach((c) => {
         // Granted once, on the frame the creature is defeated. The outcome stays "creature-defeated" on later frames,
-        // so the defeated check keeps the reward from being paid again (REQ-23).
+        // so the defeated check keeps the reward from being paid again (REQ-23). The loot drop is paid in the same place (PRD 09, REQ-26).
         if (!c.defeated && frameOutcome(this.whelp.stats.hp, c.hp) === "creature-defeated") {
           c.defeated = true;
           grantXp(this.whelp.stats, XP_PER_DEFEAT);
+          addItem(this.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
         }
       });
     }
@@ -183,6 +205,7 @@ export class AcademyScene extends Phaser.Scene {
     this.fitCamera(width, height - strip);
     this.hudCamera.setViewport(0, 0, width, height);
     this.hud.layout(width, height);
+    this.menu.layout(width, height);
   }
 
   private drawMap(): Phaser.GameObjects.Graphics {
