@@ -1,14 +1,16 @@
 import Phaser from "phaser";
 import type { Inventory } from "../state/inventory";
+import type { WhelpStats } from "../state/whelpStats";
 
 // Above the map and the strip. The menu's panel draws at MENU_DEPTH, and pages draw their text above it.
 export const MENU_DEPTH = 100;
 export const MENU_TEXT_DEPTH = MENU_DEPTH + 1;
 
-// What the game lends the pause menu's pages. Pages read it and never change the game's state.
-// The inventory array is the scene's own, so a page always sees the current items.
+// What the game lends the pause menu's pages. Pages read it. The one change a page makes is the Stats page spending a point (PRD 11).
+// The inventory array and the whelp's stats are the scene's own, so a page always sees the current values.
 export interface MenuContext {
   readonly inventory: Inventory;
+  readonly stats: WhelpStats;
 }
 
 export interface MenuSize {

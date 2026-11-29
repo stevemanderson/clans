@@ -8,8 +8,7 @@ export const WHELP_LABEL = "Whelp";
 export const WHELP_SPAWN_COL = 20;
 export const WHELP_SPAWN_ROW = 15;
 
-// Starting stats. Placeholders, to be tuned in playtesting.
-export const WHELP_START_MAX_HP = 10;
+// Starting level and XP. Placeholders, to be tuned in playtesting. The starting stats are in config/stats.ts (PRD 11).
 export const WHELP_START_LEVEL = 1;
 export const WHELP_START_XP = 0;
 

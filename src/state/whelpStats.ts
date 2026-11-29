@@ -1,20 +1,75 @@
-import { WHELP_START_LEVEL, WHELP_START_MAX_HP, WHELP_START_XP } from "../config/whelp";
+import { WHELP_START_LEVEL, WHELP_START_XP } from "../config/whelp";
+import { WHELP_START_STATS, WHELP_STAT_LABELS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT, WhelpStatKey } from "../config/stats";
 
 // The whelp's stats as game state. No Phaser import: later PRDs (HUD, combat, XP) read and change this.
 export interface WhelpStats {
   maxHp: number;
   hp: number;
+  // Damage per attack (PRD 11, REQ-35).
+  attack: number;
+  // Reduces the contact damage the whelp takes (PRD 11, REQ-35).
+  defence: number;
   level: number;
   xp: number;
+  // Stat points earned by reaching levels and not yet spent (PRD 11, REQ-33). Kept until spent.
+  unspentPoints: number;
 }
 
 export function createWhelpStats(): WhelpStats {
   return {
-    maxHp: WHELP_START_MAX_HP,
-    hp: WHELP_START_MAX_HP,
+    maxHp: WHELP_START_STATS.maxHp,
+    hp: WHELP_START_STATS.maxHp,
+    attack: WHELP_START_STATS.attack,
+    defence: WHELP_START_STATS.defence,
     level: WHELP_START_LEVEL,
     xp: WHELP_START_XP,
+    unspentPoints: 0,
   };
+}
+
+// Checks the stat tables at startup, so a missing or negative value fails at startup and not as a wrong number in play (PRD 11).
+export function validateStatTable(
+  start: Readonly<Partial<Record<WhelpStatKey, number>>> = WHELP_START_STATS,
+  perPoint: Readonly<Partial<Record<WhelpStatKey, number>>> = WHELP_STAT_PER_POINT,
+): void {
+  const tables: ReadonlyArray<[string, Readonly<Partial<Record<WhelpStatKey, number>>>]> = [
+    ["starting value", start],
+    ["per-point increase", perPoint],
+  ];
+  for (const key of WHELP_STAT_ORDER) {
+    for (const [name, table] of tables) {
+      const value = table[key];
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        throw new Error(`The ${name} for ${WHELP_STAT_LABELS[key]} is missing. Set it in config/stats.ts.`);
+      }
+      if (value < 0) {
+        throw new Error(`The ${name} for ${WHELP_STAT_LABELS[key]} is negative (${value}). Fix it in config/stats.ts.`);
+      }
+      if (key === "maxHp" && name === "starting value" && value === 0) {
+        throw new Error("The starting value for Max HP is zero. A whelp that starts with no HP respawns every frame. Set it in config/stats.ts.");
+      }
+    }
+  }
+}
+
+// Spends one unspent point on a stat (PRD 11, REQ-34). Returns false and changes nothing when the whelp has no points.
+// Max HP rises by its increase, and current HP rises by the same amount, so the spend does not heal the whelp to full.
+export function spendPoint(stats: WhelpStats, key: WhelpStatKey): boolean {
+  if (stats.unspentPoints <= 0) {
+    return false;
+  }
+  const increase = WHELP_STAT_PER_POINT[key];
+  stats[key] += increase;
+  if (key === "maxHp") {
+    stats.hp += increase;
+  }
+  stats.unspentPoints -= 1;
+  return true;
+}
+
+// Contact damage left after the whelp's Defence (PRD 11, REQ-35). Defence is a plain reduction and never takes it below zero.
+export function contactDamageTaken(rawDamage: number, defence: number): number {
+  return Math.max(0, rawDamage - defence);
 }
 
 // Takes damage off the whelp's HP, never below zero. Defeat is PRD 07.
