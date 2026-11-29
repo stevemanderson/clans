@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { CREATURE_SIZE, CREATURE_SPAWNS, CREATURE_CONTACT_DAMAGE } from "../config/creature";
+import { CREATURE_SIZE, CREATURE_SPAWNS } from "../config/creature";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
@@ -31,6 +31,7 @@ import {
   stepAttack,
 } from "../state/combat";
 import { boxHitsBlockedTile, createBlockedTiles, openTileCentres, validateObstacles } from "../state/obstacles";
+import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { stripHeight } from "../state/hud";
 import { addItem, createInventory, Inventory } from "../state/inventory";
 import { nextMenuOpen } from "../state/menu";
@@ -50,6 +51,7 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
 // Each level reached grants a stat point, spent on the Stats tab. Attack sets the damage of each swing, and Defence reduces contact damage (PRD 11).
+// Each creature takes its stats from its enemy type in config/enemy-types.ts, and the Bestiary tab lists those types (PRD 12).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
   creatures!: Creature[];
@@ -77,6 +79,7 @@ export class AcademyScene extends Phaser.Scene {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
     validateStatTable();
+    validateEnemyTypes();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
     const grid = { cols: MAP_COLS, rows: MAP_ROWS };
     validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
@@ -179,7 +182,7 @@ export class AcademyScene extends Phaser.Scene {
       }
       const step = stepCreature(c, this.whelp.position, dtSec, this.creatureEnv);
       if (step.hit) {
-        takeDamage(this.whelp.stats, contactDamageTaken(CREATURE_CONTACT_DAMAGE, this.whelp.stats.defence));
+        takeDamage(this.whelp.stats, contactDamageTaken(c.type.contactDamage, this.whelp.stats.defence));
       }
       return step.state;
     });
@@ -204,7 +207,7 @@ export class AcademyScene extends Phaser.Scene {
 
   // Every creature at its spawn, at full HP, roaming.
   private freshCreatureStates(): CreatureState[] {
-    return CREATURE_SPAWNS.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), this.pickTarget));
+    return CREATURE_SPAWNS.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
   }
 
   // Whelp defeated (REQ-22): the whelp returns to the gate at full HP, and every creature returns to its spawn at full HP and roams again.
