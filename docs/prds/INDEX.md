@@ -19,3 +19,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [12 Bestiary](academy-poc-12-bestiary-menu.md) — enemy types with their stats in one config table, shown read-only on the Bestiary tab · draft
 - [13 Aim with mouse or right stick](academy-poc-13-aim-mouse-and-stick.md) — attacks go where the mouse or right stick points, hitting the nearest creature in the aim cone · draft
 - [14 Melee and ranged weapons](academy-poc-14-melee-and-ranged-weapons.md) — claw (melee swing) and spit (aimed projectile), chosen on the Stats tab · draft
+
+## Same-screen multiplayer
+
+- [Same-screen multiplayer](same-screen-multiplayer.md) — up to four joystick players, each with their own whelp and progress, on one shared screen; joins by button press · draft
