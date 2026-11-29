@@ -1,12 +1,10 @@
-// Weapon rules (PRD 14). Pure functions with no Phaser import, so they can be checked without a renderer.
-import { WEAPON_START_ID, WEAPONS, WeaponDef, WeaponKind } from "../config/weapons";
-import { stepTab } from "./menu";
+// Weapon rules (PRD 14, PRD 16). Pure functions with no Phaser import, so they can be checked without a renderer.
+import { WEAPONS, WeaponDef, WeaponKind } from "../config/weapons";
 
 const KINDS: readonly WeaponKind[] = ["melee", "ranged"];
 
 // Checks the weapon table at startup, so a bad entry fails at startup and not in play (REQ-44).
-// The starting weapon must be in the table too.
-export function validateWeapons(table: readonly WeaponDef[] = WEAPONS, startId: string = WEAPON_START_ID): void {
+export function validateWeapons(table: readonly WeaponDef[] = WEAPONS): void {
   const ids = new Set<string>();
   for (const w of table) {
     if (!KINDS.includes(w.kind)) {
@@ -29,12 +27,9 @@ export function validateWeapons(table: readonly WeaponDef[] = WEAPONS, startId: 
       throw new Error(`Ranged weapon ${w.name} needs a projectile speed above zero. Set it in config/weapons.ts.`);
     }
   }
-  if (!table.some((w) => w.id === startId)) {
-    throw new Error(`The starting weapon "${startId}" is not in the weapon table. Fix config/weapons.ts.`);
-  }
 }
 
-// The weapon with this id. Throws when there is none, which validateWeapons rules out at startup.
+// The weapon with this id. Throws when there is none, which the item checks rule out at startup.
 export function findWeapon(id: string, table: readonly WeaponDef[] = WEAPONS): WeaponDef {
   const weapon = table.find((w) => w.id === id);
   if (!weapon) {
@@ -46,13 +41,4 @@ export function findWeapon(id: string, table: readonly WeaponDef[] = WEAPONS): W
 // Damage of one hit: the whelp's Attack stat plus the weapon's modifier (REQ-48).
 export function weaponDamage(attack: number, weapon: WeaponDef): number {
   return attack + weapon.damageModifier;
-}
-
-// The id of the weapon after this one, wrapping past the end (REQ-47). Confirming on the Weapon row cycles through this.
-export function nextWeaponId(id: string, table: readonly WeaponDef[] = WEAPONS): string {
-  const index = table.findIndex((w) => w.id === id);
-  if (index < 0) {
-    throw new Error(`No weapon "${id}" in config/weapons.ts.`);
-  }
-  return table[stepTab(index, table.length, 1)].id;
 }

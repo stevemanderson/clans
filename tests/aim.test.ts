@@ -18,8 +18,8 @@ const LEFT: Vec2 = { x: -1, y: 0 };
 const UP: Vec2 = { x: 0, y: -1 };
 const DOWN: Vec2 = { x: 0, y: 1 };
 const WHELP: Vec2 = { x: 100, y: 100 };
-// The claw is the melee weapon the aim picks for (PRD 14, REQ-45).
-const CLAW_REACH_PX = findWeapon("claw").reachPx;
+// The sword is the melee weapon the aim picks for (PRD 14, REQ-45).
+const SWORD_REACH_PX = findWeapon("sword").reachPx;
 
 function at(angleDeg: number, dist = 10): Vec2 {
   const r = (angleDeg * Math.PI) / 180;
@@ -77,8 +77,8 @@ const near = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.a
   const front = at(0, 15);
   const behind = at(180, 10);
   const creatures = [{ position: behind, defeated: false }, { position: front, defeated: false }];
-  check("REQ-42: aimed right, only the creature in front is hit", nearestInAim(WHELP, RIGHT, creatures, CLAW_REACH_PX) === 1);
-  check("REQ-42: aimed left, only the creature behind is hit", nearestInAim(WHELP, LEFT, creatures, CLAW_REACH_PX) === 0);
+  check("REQ-42: aimed right, only the creature in front is hit", nearestInAim(WHELP, RIGHT, creatures, SWORD_REACH_PX) === 1);
+  check("REQ-42: aimed left, only the creature behind is hit", nearestInAim(WHELP, LEFT, creatures, SWORD_REACH_PX) === 0);
 }
 
 // Nearest among the ones in cone and reach; out-of-cone and out-of-reach creatures never win; defeated ones are skipped.
@@ -88,12 +88,12 @@ const near = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.a
   const outOfCone = at(90, 3);
   const outOfReach = at(0, 40);
   const list = [{ position: inConeFar, defeated: false }, { position: inConeNear, defeated: false }, { position: outOfCone, defeated: false }];
-  check("nearest in aim: picks the closer of two in cone", nearestInAim(WHELP, RIGHT, list, CLAW_REACH_PX) === 1);
-  check("nearest in aim: a closer creature outside the cone is ignored", nearestInAim(WHELP, RIGHT, [{ position: outOfCone, defeated: false }], CLAW_REACH_PX) === -1);
-  check("nearest in aim: a creature out of reach is ignored", nearestInAim(WHELP, RIGHT, [{ position: outOfReach, defeated: false }], CLAW_REACH_PX) === -1);
+  check("nearest in aim: picks the closer of two in cone", nearestInAim(WHELP, RIGHT, list, SWORD_REACH_PX) === 1);
+  check("nearest in aim: a closer creature outside the cone is ignored", nearestInAim(WHELP, RIGHT, [{ position: outOfCone, defeated: false }], SWORD_REACH_PX) === -1);
+  check("nearest in aim: a creature out of reach is ignored", nearestInAim(WHELP, RIGHT, [{ position: outOfReach, defeated: false }], SWORD_REACH_PX) === -1);
   const withDefeated = [{ position: inConeNear, defeated: true }, { position: inConeFar, defeated: false }];
-  check("nearest in aim: defeated creatures are not targeted", nearestInAim(WHELP, RIGHT, withDefeated, CLAW_REACH_PX) === 1);
-  check("nearest in aim: no creature gives -1", nearestInAim(WHELP, RIGHT, [], CLAW_REACH_PX) === -1);
+  check("nearest in aim: defeated creatures are not targeted", nearestInAim(WHELP, RIGHT, withDefeated, SWORD_REACH_PX) === 1);
+  check("nearest in aim: no creature gives -1", nearestInAim(WHELP, RIGHT, [], SWORD_REACH_PX) === -1);
 }
 
 console.log(failures === 0 ? "\nAll aim checks passed." : `\n${failures} aim check(s) FAILED.`);

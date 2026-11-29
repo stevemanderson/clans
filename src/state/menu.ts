@@ -37,3 +37,36 @@ export function tabAt(x: number, y: number, rects: readonly Rect[]): number {
     (r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height,
   );
 }
+
+// A point on a page's layout, in the page's own units (PRD 16, the bag grid and the equipment slots).
+export interface Point {
+  x: number;
+  y: number;
+}
+
+// The index of the point the cursor moves to from points[from] in direction `dir` (a unit step on one axis, such as {x: 1, y: 0}).
+// Only points ahead of the cursor count. The nearest one along the direction wins, and a point off that line costs twice its
+// sideways distance, so the cursor lands on the item that lines up best. Returns `from` when no point lies that way (PRD 16, REQ-60).
+export function nearestInDirection(from: number, points: readonly Point[], dir: Point): number {
+  const origin = points[from];
+  let best = from;
+  let bestCost = Infinity;
+  points.forEach((p, i) => {
+    if (i === from) {
+      return;
+    }
+    const dx = p.x - origin.x;
+    const dy = p.y - origin.y;
+    const along = dx * dir.x + dy * dir.y;
+    if (along <= 0) {
+      return;
+    }
+    const across = Math.abs(dx * dir.y - dy * dir.x);
+    const cost = along + 2 * across;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = i;
+    }
+  });
+  return best;
+}

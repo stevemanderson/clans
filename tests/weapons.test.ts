@@ -1,8 +1,7 @@
-// Checks for the weapon rules (PRD 14): the table, the startup checks, the Weapon row cycle, and the damage of a hit.
+// Checks for the weapon table (PRD 14, PRD 16): the sword and bow, the startup checks and the damage of a hit.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { WEAPON_START_ID, WEAPONS, WeaponDef } from "../src/config/weapons";
-import { createWhelpStats } from "../src/state/whelpStats";
-import { findWeapon, nextWeaponId, validateWeapons, weaponDamage } from "../src/state/weapons";
+import { WEAPONS, WeaponDef } from "../src/config/weapons";
+import { findWeapon, validateWeapons, weaponDamage } from "../src/state/weapons";
 
 let failures = 0;
 
@@ -21,62 +20,43 @@ function errorOf(fn: () => void): string {
   }
 }
 
-const CLAW = findWeapon("claw");
-const SPIT = findWeapon("spit");
+const SWORD = findWeapon("sword");
+const BOW = findWeapon("bow");
 
-// REQ-44: the table holds the claw and the spit, each with every field set.
+// REQ-63: the table holds the sword (melee) and the bow (ranged), each with every field set. The claw and spit are gone.
 {
-  check("REQ-44: the table holds the claw and spit", WEAPONS.length === 2 && CLAW.kind === "melee" && SPIT.kind === "ranged");
-  check("REQ-44: the shipped table passes validation", errorOf(() => validateWeapons()) === "", errorOf(() => validateWeapons()));
-  check("REQ-44: the claw has a reach, cooldown and damage modifier", CLAW.reachPx > 0 && CLAW.cooldownSec >= 0 && Number.isFinite(CLAW.damageModifier));
-  check("REQ-44: spit has a projectile speed", (SPIT.projectileSpeedPx ?? 0) > 0);
+  check("REQ-63: the table holds the sword and the bow", WEAPONS.length === 2 && SWORD.kind === "melee" && BOW.kind === "ranged");
+  check("REQ-63: the claw and spit are removed", errorOf(() => findWeapon("claw")) !== "" && errorOf(() => findWeapon("spit")) !== "");
+  check("REQ-63: the shipped table passes validation", errorOf(() => validateWeapons()) === "", errorOf(() => validateWeapons()));
+  check("REQ-63: the sword has a reach, cooldown and damage modifier", SWORD.reachPx > 0 && SWORD.cooldownSec >= 0 && Number.isFinite(SWORD.damageModifier));
+  check("REQ-63: the bow has a projectile speed and reach", (BOW.projectileSpeedPx ?? 0) > 0 && BOW.reachPx > 0);
 }
 
 // REQ-44: a weapon with an unknown kind fails at startup, not in play.
 {
-  const bad = [{ ...CLAW, kind: "beam" as "melee" }];
-  const message = errorOf(() => validateWeapons(bad, "claw"));
+  const bad = [{ ...SWORD, kind: "beam" as "melee" }];
+  const message = errorOf(() => validateWeapons(bad));
   check("REQ-44: an unknown kind fails at startup", message.includes("unknown kind") && message.includes("beam"), message);
 }
 
 // REQ-44: the other startup checks each name the problem.
 {
-  check("REQ-44: two weapons sharing an id fail at startup", errorOf(() => validateWeapons([CLAW, { ...SPIT, id: "claw" }], "claw")).includes("share"));
-  check("REQ-44: a zero reach fails at startup", errorOf(() => validateWeapons([{ ...CLAW, reachPx: 0 }], "claw")).includes("reach"));
-  check("REQ-44: a negative cooldown fails at startup", errorOf(() => validateWeapons([{ ...CLAW, cooldownSec: -1 }], "claw")).includes("cooldown"));
+  check("REQ-44: two weapons sharing an id fail at startup", errorOf(() => validateWeapons([SWORD, { ...BOW, id: "sword" }])).includes("share"));
+  check("REQ-44: a zero reach fails at startup", errorOf(() => validateWeapons([{ ...SWORD, reachPx: 0 }])).includes("reach"));
+  check("REQ-44: a negative cooldown fails at startup", errorOf(() => validateWeapons([{ ...SWORD, cooldownSec: -1 }])).includes("cooldown"));
   check(
     "REQ-44: a ranged weapon with no projectile speed fails at startup",
-    errorOf(() => validateWeapons([{ ...SPIT, projectileSpeedPx: undefined }], "spit")).includes("projectile speed"),
+    errorOf(() => validateWeapons([{ ...BOW, projectileSpeedPx: undefined }])).includes("projectile speed"),
   );
-  check("REQ-44: a missing starting weapon fails at startup", errorOf(() => validateWeapons([CLAW], "spit")).includes("starting weapon"));
-  check("REQ-44: an unknown weapon id in play throws", errorOf(() => findWeapon("bow")).includes("bow"));
-}
-
-// REQ-47: both weapons are available from the start, and the whelp starts with the claw.
-{
-  const stats = createWhelpStats();
-  check("REQ-47: a new whelp starts with the claw", stats.weapon === WEAPON_START_ID && stats.weapon === "claw", `weapon ${stats.weapon}`);
-}
-
-// REQ-47: confirming on the Weapon row cycles to the next weapon, and back again.
-{
-  const once = nextWeaponId("claw");
-  const twice = nextWeaponId(once);
-  check("REQ-47: confirm changes the claw to spit", once === "spit", `now ${once}`);
-  check("REQ-47: confirm again changes spit back to the claw", twice === "claw", `now ${twice}`);
-}
-
-// The cycle works from a table of any length, and wraps past the end.
-{
-  const three: WeaponDef[] = [CLAW, SPIT, { ...CLAW, id: "axe", name: "Axe" }];
-  check("the cycle visits every weapon in the table", nextWeaponId("spit", three) === "axe" && nextWeaponId("axe", three) === "claw");
+  check("REQ-44: an unknown weapon id in play throws", errorOf(() => findWeapon("axe")).includes("axe"));
 }
 
 // REQ-48: a hit deals the Attack stat plus the weapon's modifier. Both modifiers are zero for now (PRD 14, open questions).
 {
-  check("REQ-48: the claw deals the Attack stat when its modifier is zero", weaponDamage(2, CLAW) === 2, `damage ${weaponDamage(2, CLAW)}`);
-  check("REQ-48: spit deals the Attack stat when its modifier is zero", weaponDamage(2, SPIT) === 2, `damage ${weaponDamage(2, SPIT)}`);
-  check("REQ-48: a modifier adds to the Attack stat", weaponDamage(2, { ...SPIT, damageModifier: 3 }) === 5);
+  check("REQ-48: the sword deals the Attack stat when its modifier is zero", weaponDamage(2, SWORD) === 2, `damage ${weaponDamage(2, SWORD)}`);
+  check("REQ-48: the bow deals the Attack stat when its modifier is zero", weaponDamage(2, BOW) === 2, `damage ${weaponDamage(2, BOW)}`);
+  const modded: WeaponDef = { ...BOW, damageModifier: 3 };
+  check("REQ-48: a modifier adds to the Attack stat", weaponDamage(2, modded) === 5);
 }
 
 console.log(failures === 0 ? "All weapon checks passed" : `${failures} check(s) failed`);

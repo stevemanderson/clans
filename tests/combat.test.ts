@@ -20,9 +20,9 @@ function check(name: string, ok: boolean, detail = ""): void {
 }
 
 const FRAME_SEC = 1 / 60;
-// The whelp's starting Attack and Max HP (PRD 11). The claw is the starting weapon (PRD 14), so its damage is the Attack stat plus its modifier.
-const CLAW = findWeapon("claw");
-const ATTACK_DAMAGE = weaponDamage(WHELP_START_STATS.attack, CLAW);
+// The whelp's starting Attack and Max HP (PRD 11). The sword is the starting weapon (PRD 14), so its damage is the Attack stat plus its modifier.
+const SWORD = findWeapon("sword");
+const ATTACK_DAMAGE = weaponDamage(WHELP_START_STATS.attack, SWORD);
 const WHELP_START_MAX_HP = WHELP_START_STATS.maxHp;
 const grid = { cols: MAP_COLS, rows: MAP_ROWS };
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
@@ -43,36 +43,36 @@ function swingsFor(seconds: number, held: boolean, cooldownSec: number): number 
 
 // Attack: a single press swings once, and starts the weapon's cooldown. Whether it hits is decided by reach and aim (REQ-45), not here.
 {
-  const step = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
+  const step = stepAttack(createAttackState(), FRAME_SEC, true, SWORD.cooldownSec);
   check("a press swings", step.swung);
-  check("a swing starts the weapon's cooldown", step.attack.cooldownSec === CLAW.cooldownSec);
+  check("a swing starts the weapon's cooldown", step.attack.cooldownSec === SWORD.cooldownSec);
 }
 
 // Attack: nothing happens without the button.
-check("no press means no swing", swingsFor(2, false, CLAW.cooldownSec) === 0);
+check("no press means no swing", swingsFor(2, false, SWORD.cooldownSec) === 0);
 
 // Attack: holding the button swings at the cooldown rate, not every frame (REQ-20).
 {
   const seconds = 3;
-  const swings = swingsFor(seconds, true, CLAW.cooldownSec);
-  const expected = seconds / CLAW.cooldownSec;
+  const swings = swingsFor(seconds, true, SWORD.cooldownSec);
+  const expected = seconds / SWORD.cooldownSec;
   check("holding attack swings at the cooldown rate", Math.abs(swings - expected) <= 1, `${swings} swings in ${seconds} s, expected about ${expected}`);
 }
 
 // Attack: a press during the cooldown is ignored, not queued (PRD 07 edge cases).
 {
   // Swing once, then tap during the cooldown and release before it ends. No extra swing should follow.
-  const first = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
+  const first = stepAttack(createAttackState(), FRAME_SEC, true, SWORD.cooldownSec);
   let attack = first.attack;
   let swings = first.swung ? 1 : 0;
   for (let i = 0; i < 6; i++) {
-    const s = stepAttack(attack, FRAME_SEC, i === 2, CLAW.cooldownSec);
+    const s = stepAttack(attack, FRAME_SEC, i === 2, SWORD.cooldownSec);
     attack = s.attack;
     if (s.swung) swings++;
   }
   // Now wait well past the cooldown with the button released.
   for (let i = 0; i < 120; i++) {
-    const s = stepAttack(attack, FRAME_SEC, false, CLAW.cooldownSec);
+    const s = stepAttack(attack, FRAME_SEC, false, SWORD.cooldownSec);
     attack = s.attack;
     if (s.swung) swings++;
   }
@@ -82,30 +82,30 @@ check("no press means no swing", swingsFor(2, false, CLAW.cooldownSec) === 0);
 // Attack: range is inclusive at its edge, and measured centre to centre.
 {
   const whelp = { x: 100, y: 100 };
-  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + CLAW.reachPx, y: 100 }, CLAW.reachPx));
-  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + CLAW.reachPx + 0.5, y: 100 }, CLAW.reachPx));
+  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + SWORD.reachPx, y: 100 }, SWORD.reachPx));
+  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + SWORD.reachPx + 0.5, y: 100 }, SWORD.reachPx));
 }
 
-// REQ-48: changing weapon clears no cooldown. The claw swings, then the spit is held: no swing until the claw cooldown runs out.
+// REQ-48: changing weapon clears no cooldown. The sword swings, then the bow is held: no swing until the sword cooldown runs out.
 {
-  const SPIT_WEAPON = findWeapon("spit");
-  const claw = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
-  let attack = claw.attack;
+  const BOW_WEAPON = findWeapon("bow");
+  const sword = stepAttack(createAttackState(), FRAME_SEC, true, SWORD.cooldownSec);
+  let attack = sword.attack;
   let earlySwing = false;
-  const frames = Math.ceil(CLAW.cooldownSec / FRAME_SEC) - 2;
+  const frames = Math.ceil(SWORD.cooldownSec / FRAME_SEC) - 2;
   for (let i = 0; i < frames; i++) {
-    const s = stepAttack(attack, FRAME_SEC, true, SPIT_WEAPON.cooldownSec);
+    const s = stepAttack(attack, FRAME_SEC, true, BOW_WEAPON.cooldownSec);
     attack = s.attack;
     if (s.swung) earlySwing = true;
   }
-  check("changing weapon clears no cooldown: spit waits out the claw cooldown", !earlySwing);
+  check("changing weapon clears no cooldown: bow waits out the sword cooldown", !earlySwing);
 }
 
 // REQ-48: each weapon starts its own cooldown when it swings.
 {
-  const spit = findWeapon("spit");
-  const step = stepAttack(createAttackState(), FRAME_SEC, true, spit.cooldownSec);
-  check("REQ-48: a spit swing starts the spit cooldown", step.attack.cooldownSec === spit.cooldownSec, `cooldown `);
+  const bow = findWeapon("bow");
+  const step = stepAttack(createAttackState(), FRAME_SEC, true, bow.cooldownSec);
+  check("REQ-48: a bow swing starts the bow cooldown", step.attack.cooldownSec === bow.cooldownSec, `cooldown `);
 }
 
 // Creature HP: it is defeated after the expected number of hits, and HP never goes below zero.

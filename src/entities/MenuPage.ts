@@ -36,6 +36,15 @@ export interface MenuPage {
 
   up(): void;
   down(): void;
+  left(): void;
+  right(): void;
   confirm(): void;
-  cancel(): void;
+
+  // Cancel (PRD 16, REQ-60). Returns true when the page used it, for example to close a submenu. Returns false when the page
+  // did not, and the pause menu then closes.
+  cancel(): boolean;
+
+  // A mouse click at a screen point, inside the page. Returns true when the page used the click, so the menu redraws (PRD 16).
+  // Pages without clickable parts leave it out.
+  click?(x: number, y: number): boolean;
 }

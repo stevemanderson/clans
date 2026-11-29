@@ -25,6 +25,8 @@ export interface MenuPresses {
   tabNext: boolean;
   up: boolean;
   down: boolean;
+  left: boolean;
+  right: boolean;
   confirm: boolean;
   cancel: boolean;
 }
@@ -73,6 +75,11 @@ export class PauseMenu {
       const index = tabAt(pointer.x, pointer.y, this.tabRects);
       if (index >= 0) {
         this.selectTab(index);
+        return;
+      }
+      // Anywhere else on the page goes to the page, so a click on a bag cell works (PRD 16, REQ-58).
+      if (this.pages[this.tabIndex].click?.(pointer.x, pointer.y)) {
+        this.dirty = true;
       }
     };
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
@@ -107,10 +114,11 @@ export class PauseMenu {
   }
 
   // Applies this frame's keys: tab switches stay with the menu, and everything else goes to the current page (PRD 10, REQ-30).
+  // Cancel goes to the page first. When the page does not use it, the menu closes (PRD 16, REQ-60). Returns true when the menu should close.
   // Redraws only when something changed. Does nothing while the menu is closed.
-  frame(presses: MenuPresses): void {
+  frame(presses: MenuPresses): boolean {
     if (!this.isOpen) {
-      return;
+      return false;
     }
     const count = this.pages.length;
     if (presses.tabPrev) {
@@ -127,19 +135,24 @@ export class PauseMenu {
     if (presses.down) {
       page.down();
     }
+    if (presses.left) {
+      page.left();
+    }
+    if (presses.right) {
+      page.right();
+    }
     if (presses.confirm) {
       page.confirm();
     }
-    if (presses.cancel) {
-      page.cancel();
-    }
-    if (presses.up || presses.down || presses.confirm || presses.cancel) {
+    const close = presses.cancel && !page.cancel();
+    if (presses.up || presses.down || presses.left || presses.right || presses.confirm || presses.cancel) {
       this.dirty = true;
     }
 
     if (this.dirty) {
       this.redraw();
     }
+    return close;
   }
 
   private selectTab(index: number): void {

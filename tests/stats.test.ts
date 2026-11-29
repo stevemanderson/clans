@@ -112,10 +112,10 @@ const FRAME_SEC = 1 / 60;
   const stats = createWhelpStats();
   grantXp(stats, LEVEL_XP_THRESHOLDS[2]);
   spendPoint(stats, "attack");
-  const claw = findWeapon("claw");
-  const damage = weaponDamage(stats.attack, claw);
-  check("after one Attack point a claw hit deals the new damage", damage === WHELP_START_STATS.attack + WHELP_STAT_PER_POINT.attack, `damage ${damage}`);
-  check("after one Attack point a swing still starts the cooldown", stepAttack(createAttackState(), FRAME_SEC, true, claw.cooldownSec).swung);
+  const sword = findWeapon("sword");
+  const damage = weaponDamage(stats.attack, sword);
+  check("after one Attack point a sword hit deals the new damage", damage === WHELP_START_STATS.attack + WHELP_STAT_PER_POINT.attack, `damage ${damage}`);
+  check("after one Attack point a swing still starts the cooldown", stepAttack(createAttackState(), FRAME_SEC, true, sword.cooldownSec).swung);
 }
 
 // Speed (PRD 15): a fourth stat after Defence, which sets movement only (REQ-49 to REQ-52).
