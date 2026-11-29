@@ -5,18 +5,17 @@ import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { createWhelpStats, WhelpStats } from "../state/whelpStats";
 import type { TileCoord } from "../state/obstacles";
 
-// Placeholder sprite: a small orange body with a dark outline and two eyes.
+// Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
 // Swap this drawing (or the colours) to change the art; nothing else depends on it.
-const SPRITE_KEY = "whelp-placeholder";
+const SPRITE_KEY_PREFIX = "whelp-placeholder-";
 const SPRITE_SIZE = WHELP_SIZE;
 const OUTLINE_COLOR = 0x1a1020;
-const BODY_COLOR = 0xf2a541;
 const EYE_COLOR = 0xffffff;
 
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
 
-// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01). Each whelp has its own stats and position.
+// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01 and -04). Each whelp has its own stats, position and colour.
 export class Whelp {
   readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats = createWhelpStats();
@@ -24,19 +23,19 @@ export class Whelp {
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
 
-  constructor(scene: Phaser.Scene, tile: TileCoord) {
+  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number) {
     if (tile.col < 0 || tile.col >= MAP_COLS || tile.row < 0 || tile.row >= MAP_ROWS) {
       throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${MAP_COLS}x${MAP_ROWS} map. Fix config/whelp.ts or config/map.ts.`);
     }
 
-    ensureSpriteTexture(scene);
+    const spriteKey = ensureSpriteTexture(scene, bodyColor);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
     this.position = {
       x: tile.col * TILE_SIZE + TILE_SIZE / 2,
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
-    this.sprite = scene.add.image(this.position.x, this.position.y, SPRITE_KEY).setDepth(WHELP_DEPTH);
+    this.sprite = scene.add.image(this.position.x, this.position.y, spriteKey).setDepth(WHELP_DEPTH);
   }
 
   // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.
@@ -53,9 +52,11 @@ export class Whelp {
   }
 }
 
-function ensureSpriteTexture(scene: Phaser.Scene): void {
-  if (scene.textures.exists(SPRITE_KEY)) {
-    return;
+// One texture per body colour, made the first time a whelp of that colour is added. Returns the texture key.
+function ensureSpriteTexture(scene: Phaser.Scene, bodyColor: number): string {
+  const key = `${SPRITE_KEY_PREFIX}${bodyColor.toString(16)}`;
+  if (scene.textures.exists(key)) {
+    return key;
   }
 
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -64,12 +65,13 @@ function ensureSpriteTexture(scene: Phaser.Scene): void {
   // Outline first, then the body inset by one pixel, then two eyes.
   g.fillStyle(OUTLINE_COLOR, 1);
   g.fillRect(0, 0, s, s);
-  g.fillStyle(BODY_COLOR, 1);
+  g.fillStyle(bodyColor, 1);
   g.fillRect(1, 1, s - 2, s - 2);
   g.fillStyle(EYE_COLOR, 1);
   g.fillRect(3, 4, 2, 2);
   g.fillRect(7, 4, 2, 2);
 
-  g.generateTexture(SPRITE_KEY, s, s);
+  g.generateTexture(key, s, s);
   g.destroy();
+  return key;
 }

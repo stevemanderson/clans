@@ -8,7 +8,6 @@ const TRACK_COLOR = 0x0b0d12;
 const HP_COLOR = 0xd9485f;
 const XP_COLOR = 0x7fd1ff;
 // Placeholder portrait: a coloured square in the whelp's body colour, until real art exists. It carries the device slot number.
-const PORTRAIT_COLOR = 0xf2a541;
 const PORTRAIT_FRAME_COLOR = 0x1a1020;
 const TEXT_COLOR = "#e8edf5";
 const SLOT_TEXT_COLOR = "#1a1020";
@@ -23,6 +22,8 @@ export class HudStrip {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly slotNumber: number;
+  // The whelp's colour (same-screen-multiplayer-04, REQ-53), so the portrait matches the whelp on the map.
+  private readonly portraitColor: number;
   private readonly slotText: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly levelXpText: Phaser.GameObjects.Text;
@@ -33,8 +34,9 @@ export class HudStrip {
   private model: HudModel | null = null;
   private stats: WhelpStats | null = null;
 
-  constructor(scene: Phaser.Scene, slotNumber: number) {
+  constructor(scene: Phaser.Scene, slotNumber: number, portraitColor: number) {
     this.slotNumber = slotNumber;
+    this.portraitColor = portraitColor;
     this.graphics = scene.add.graphics().setDepth(0);
     this.slotText = scene.add.text(0, 0, String(slotNumber), { fontFamily: FONT_FAMILY, color: SLOT_TEXT_COLOR }).setOrigin(0.5).setDepth(1);
     this.hpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
@@ -104,7 +106,7 @@ export class HudStrip {
       const sy = top + Math.round((h - side) / 2);
       g.fillStyle(PORTRAIT_FRAME_COLOR, 1);
       g.fillRect(sx, sy, side, side);
-      g.fillStyle(PORTRAIT_COLOR, 1);
+      g.fillStyle(this.portraitColor, 1);
       g.fillRect(sx + 1, sy + 1, side - 2, side - 2);
       this.slotText.setVisible(true).setFontSize(Math.max(8, Math.round(side * 0.55))).setPosition(sx + side / 2, sy + side / 2);
       left = sx + side + pad;

@@ -27,3 +27,4 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [01 Join and per-device input](same-screen-multiplayer-01-join-and-input.md) — join with a button or key press, up to four whelps, each driven by its own device · draft
 - [02 Shared camera and HUD strips](same-screen-multiplayer-02-shared-camera-and-hud.md) — one camera for every whelp, one HUD strip per whelp · draft
 - [03 Per-whelp progression and respawn](same-screen-multiplayer-03-per-whelp-progression.md) — own XP, loot and respawn for each whelp; creatures shared · draft
+- [04 Player colors](same-screen-multiplayer-04-player-colors.md) — each joined whelp and its HUD portrait get a color from a palette, by join order · draft

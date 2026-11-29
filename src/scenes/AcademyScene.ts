@@ -35,7 +35,7 @@ import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, Inventory } from "../state/inventory";
-import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf, whelpColor } from "../state/players";
 import { grantXp, validateXpTable } from "../state/xp";
 import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
@@ -434,8 +434,10 @@ export class AcademyScene extends Phaser.Scene {
   // Makes a whelp on a tile, with its own HUD strip (REQ-34). Its sprite is kept off the HUD camera, which draws only the strips.
   // The strip's slot number is its place in join order (the lobby lists joined devices in that same order).
   private addWhelp(tile: TileCoord): Whelp {
-    const whelp = new Whelp(this, tile);
-    const strip = new HudStrip(this, this.whelps.length + 1);
+    // The colour follows join order, and the strip's portrait takes the same colour (same-screen-multiplayer-04).
+    const color = whelpColor(this.whelps.length);
+    const whelp = new Whelp(this, tile, color);
+    const strip = new HudStrip(this, this.whelps.length + 1, color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
     this.hudCamera.ignore(whelp.sprite);

@@ -1,6 +1,6 @@
 // Players on one screen (PRD same-screen-multiplayer-01). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { TILE_SIZE } from "../config/map";
-import { KEYBOARD_DEVICE, MAX_WHELPS } from "../config/players";
+import { KEYBOARD_DEVICE, MAX_WHELPS, WHELP_COLORS } from "../config/players";
 import { GridSize, TileCoord } from "./obstacles";
 import { nearestOpenTile } from "./combat";
 import { length, Vec2 } from "./movement";
@@ -19,6 +19,12 @@ export { KEYBOARD_DEVICE };
 // True when one more whelp fits under the cap (REQ-29). Joins are checked one at a time, so two presses in the same frame cannot exceed it.
 export function canJoin(whelpCount: number, cap: number = MAX_WHELPS): boolean {
   return whelpCount < cap;
+}
+
+// The colour of a whelp, by its join order (same-screen-multiplayer-04, REQ-52). The first whelp gets the first colour, and so on.
+// The palette has one colour per whelp the cap allows, so a join never runs past it.
+export function whelpColor(joinIndex: number): number {
+  return WHELP_COLORS[joinIndex % WHELP_COLORS.length];
 }
 
 // True when the game can start: at least one device has joined the lobby (same-screen-multiplayer-01).

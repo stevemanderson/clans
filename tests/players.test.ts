@@ -2,7 +2,7 @@
 // which whelp a creature goes for, and the mouse aim. The shared camera is checked in camera.test.ts. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { MAX_WHELPS } from "../src/config/players";
 import { mouseAimDir } from "../src/state/aim";
-import { canJoin, canStart, gateSpawnTile, nearestWhelpIndex, padDevice } from "../src/state/players";
+import { canJoin, canStart, gateSpawnTile, nearestWhelpIndex, padDevice, whelpColor } from "../src/state/players";
 import type { GridSize, TileCoord } from "../src/state/obstacles";
 
 let failures = 0;
@@ -62,6 +62,14 @@ function check(name: string, ok: boolean, detail = ""): void {
 
   const east = mouseAimDir({ x: 0, y: 0 }, { x: 10, y: 0 });
   check("a pointer to the east aims east", east !== null && Math.abs(east.x - 1) < 1e-9 && Math.abs(east.y) < 1e-9, JSON.stringify(east));
+}
+
+// Whelp colour (same-screen-multiplayer-04, REQ-52): by join order, the first is the original orange, and each whelp the cap allows has its own.
+{
+  check("the first whelp is the original orange", whelpColor(0) === 0xf2a541, whelpColor(0).toString(16));
+  const colours = Array.from({ length: MAX_WHELPS }, (_, i) => whelpColor(i));
+  check("each whelp up to the cap has a different colour", new Set(colours).size === MAX_WHELPS, colours.map((c) => c.toString(16)).join(","));
+  check("the colour follows join order", whelpColor(1) === colours[1] && whelpColor(3) === colours[3]);
 }
 
 console.log(failures === 0 ? "All player checks passed" : `${failures} check(s) failed`);
