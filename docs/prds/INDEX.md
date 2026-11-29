@@ -14,3 +14,8 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [07 Attack, defeat and respawn](academy-poc-07-attack-defeat-respawn.md) — attack with cooldown, creature defeat, whelp respawn · draft
 - [08 XP and levels](academy-poc-08-xp-levels.md) — XP from defeats, levels 1 to 3 · draft
 - [09 Loot and inventory](academy-poc-09-loot-inventory.md) — fixed loot drop and the pause-menu inventory · draft
+- [10 Menu tabs](academy-poc-10-menu-tabs.md) — tab row on the pause menu; switch by mouse click, LB/RB on a controller, or Q/R on the keyboard · draft
+- [11 Stats page](academy-poc-11-stats-menu.md) — three whelp stats (Max HP, Attack, Defence) spent from level-up points on the Stats tab · draft
+- [12 Bestiary](academy-poc-12-bestiary-menu.md) — enemy types with their stats in one config table, shown read-only on the Bestiary tab · draft
+- [13 Aim with mouse or right stick](academy-poc-13-aim-mouse-and-stick.md) — attacks go where the mouse or right stick points, hitting the nearest creature in the aim cone · draft
+- [14 Melee and ranged weapons](academy-poc-14-melee-and-ranged-weapons.md) — claw (melee swing) and spit (aimed projectile), chosen on the Stats tab · draft
