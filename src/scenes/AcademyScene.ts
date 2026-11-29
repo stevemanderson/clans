@@ -30,6 +30,7 @@ import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, Tile
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
+import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, Inventory } from "../state/inventory";
 import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { grantXp, validateXpTable } from "../state/xp";
@@ -63,7 +64,7 @@ interface Player {
 // joins later, with its confirm input, gets a whelp at the gate, up to four whelps. Each whelp is driven only by its own device (REQ-28 to REQ-30).
 // A joystick that is unplugged freezes its whelp until the same joystick comes back (REQ-37). The menu opens from any joined device,
 // and the device that opened it drives the tabs (REQ-36).
-// The shared camera keeps every living whelp in view, zooming out as they spread and never past the map's starting zoom (same-screen-multiplayer-02, REQ-31).
+// The shared camera zooms in close on a lone whelp, and zooms out just far enough to keep every living whelp in view as several spread (same-screen-multiplayer-02, REQ-31).
 // Each joined whelp has its own status strip (REQ-34).
 export class AcademyScene extends Phaser.Scene {
   // Every whelp on the map, in the order they came in. The first is the starting whelp.
@@ -84,8 +85,6 @@ export class AcademyScene extends Phaser.Scene {
   // One status strip per joined whelp, in join order (REQ-34).
   private hudStrips: HudStrip[] = [];
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
-  // The zoom the map camera starts at (the whole map fitted to the area above the strip). The shared camera never zooms in past it.
-  private baseZoom = 1;
   // The zoom the camera is at now. It eases toward the zoom the whelps need, so changes are smooth (REQ-31).
   private zoom = 1;
   private whelpBlocked!: Blocked;
@@ -382,7 +381,7 @@ export class AcademyScene extends Phaser.Scene {
   private followWhelps(dtSec: number, snap = false): void {
     const cam = this.cameras.main;
     const living = this.whelps.filter((w) => w.stats.hp > 0).map((w) => w.position);
-    const target = sharedZoom(living, { width: cam.width, height: cam.height }, this.baseZoom);
+    const target = sharedZoom(living, { width: cam.width, height: cam.height }, CAMERA_PLAYER_ZOOM);
     this.zoom = easeZoom(this.zoom, target, dtSec, snap);
     cam.setZoom(this.zoom);
     const view = { width: cam.width / this.zoom, height: cam.height / this.zoom };
@@ -443,14 +442,9 @@ export class AcademyScene extends Phaser.Scene {
     return g;
   }
 
-  // The base zoom: whole-number when the map fits at 1x or more, which keeps pixels crisp.
-  // Below 1x the map is scaled down to fit the screen (may soften slightly). The shared camera zooms out from this when whelps spread (followWhelps).
-  // The map camera covers the given area only (the screen above the strip).
+  // The map camera covers the given area only (the screen above the strip). Its zoom is set by followWhelps.
   private fitCamera(width: number, height: number): void {
     const cam = this.cameras.main;
-    const fit = Math.min(width / MAP_WIDTH_PX, Math.max(1, height) / MAP_HEIGHT_PX);
-    this.baseZoom = fit >= 1 ? Math.floor(fit) : fit;
-
     cam.setViewport(0, 0, width, height);
   }
 }

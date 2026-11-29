@@ -1,6 +1,6 @@
 // Checks for the shared camera and the per-whelp HUD rules (same-screen-multiplayer-02): the zoom that fits the living whelps, the
 // easing, the centre, the strip slots and the compact text. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { CAMERA_MIN_ZOOM, CAMERA_PAD_PX } from "../src/config/camera";
+import { CAMERA_MIN_ZOOM, CAMERA_PAD_PX, CAMERA_PLAYER_ZOOM } from "../src/config/camera";
 import { easeZoom, sharedCentre, sharedZoom } from "../src/state/camera";
 import { hudModel, hudSlots, isCompactSlot } from "../src/state/hud";
 import { createWhelpStats } from "../src/state/whelpStats";
@@ -36,10 +36,23 @@ const near = (a: number, b: number, eps = 1e-9): boolean => Math.abs(a - b) < ep
   check("the zoom never goes below the minimum", sharedZoom(far, screen, base) === CAMERA_MIN_ZOOM);
 
   // A screen so small that the base zoom is under the minimum: the base still caps the zoom, so it never zooms in past it.
-  check("a base below the minimum still caps the zoom", sharedZoom(far, screen, 0.3) === 0.3);
+  check("a base below the minimum still caps the zoom", sharedZoom(far, screen, 0.2) === 0.2);
 
   // Walk back together: the zoom comes back up to the base.
   check("back together, the zoom returns to the base", sharedZoom(together, screen, base) === base);
+}
+
+// Player zoom: a lone player is zoomed in close, and several players zoom out only as far as needed to keep all of them on screen.
+{
+  const phone = { width: 390, height: 724 };
+  const lone = sharedZoom([{ x: 300, y: 300 }], { width: 1280, height: 680 }, CAMERA_PLAYER_ZOOM);
+  check("a lone player is zoomed in to the player zoom", lone === CAMERA_PLAYER_ZOOM, `zoom ${lone}`);
+
+  const corners = [{ x: 10, y: 10 }, { x: 1270, y: 10 }, { x: 10, y: 950 }, { x: 1270, y: 950 }];
+  const four = sharedZoom(corners, phone, CAMERA_PLAYER_ZOOM);
+  check("four players at opposite corners zoom out below the player zoom", four < CAMERA_PLAYER_ZOOM, `zoom ${four.toFixed(3)}`);
+  check("four players at opposite corners all fit on a phone", (1260 + 2 * CAMERA_PAD_PX) * four <= phone.width + 1e-9, `zoom ${four.toFixed(3)}`);
+  check("four players on a phone stay above the zoom floor", four >= CAMERA_MIN_ZOOM);
 }
 
 // Easing: smooth, not a jump, and it settles on the target.

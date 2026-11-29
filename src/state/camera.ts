@@ -9,8 +9,8 @@ export interface Size {
 }
 
 // The zoom that fits every point, with a margin around them, on a screen of this size. It is kept between the minimum zoom and
-// `maxZoom` (the zoom the map camera starts at), so the camera zooms out as whelps spread and never zooms in past `maxZoom`.
-// With no points it returns `maxZoom`. A single point fits at any zoom, so it also gets `maxZoom`.
+// `maxZoom` (the close zoom for a lone player), so a lone whelp gets `maxZoom` and several whelps zoom out only as far as they need.
+// With no points it returns `maxZoom`.
 export function sharedZoom(
   points: readonly Vec2[],
   screen: Size,
