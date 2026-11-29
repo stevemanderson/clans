@@ -1,28 +1,42 @@
 import Phaser from "phaser";
 import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
+import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
 import { Hud } from "../entities/Hud";
+import { Obstacles } from "../entities/Obstacles";
 import { Whelp } from "../entities/Whelp";
 import { InputActions } from "../input/InputActions";
+import { boxHitsBlockedTile, createBlockedTiles, validateObstacles } from "../state/obstacles";
 import { stripHeight } from "../state/hud";
+import { Blocked, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
 
-// Academy map: a flat ground grid inside a visible boundary. The whelp moves from its spawn point,
-// driven by named input actions (PRD 03). The bottom status strip shows the whelp's HP, level and XP (PRD 04).
+// Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
+// The whelp moves from its spawn point, driven by named input actions (PRD 03). The bottom status strip shows the whelp's HP, level and XP (PRD 04).
 export class AcademyScene extends Phaser.Scene {
   whelp!: Whelp;
+  obstacles!: Obstacles;
   actions!: InputActions;
   hud!: Hud;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
+  private whelpBlocked!: Blocked;
 
   constructor() {
     super("AcademyScene");
   }
 
   create(): void {
+    // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
+    const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
+    validateObstacles(TRAINING_GROUND_OBSTACLES, { cols: MAP_COLS, rows: MAP_ROWS }, spawn);
+    const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
+    this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
+
     const map = this.drawMap();
+    this.obstacles = new Obstacles(this, TRAINING_GROUND_OBSTACLES);
     this.whelp = new Whelp(this);
     this.actions = new InputActions(this);
 
@@ -32,7 +46,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore(this.hud.objects);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
-    this.hudCamera.ignore([map, this.whelp.sprite]);
+    this.hudCamera.ignore([map, ...this.obstacles.objects, this.whelp.sprite]);
 
     this.layout(this.scale.width, this.scale.height);
     this.hud.update(this.whelp.stats);
@@ -48,7 +62,7 @@ export class AcademyScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.actions.update();
-    this.whelp.move(this.actions.move, delta / 1000);
+    this.whelp.move(this.actions.move, delta / 1000, this.whelpBlocked);
     this.hud.update(this.whelp.stats);
   }
 
