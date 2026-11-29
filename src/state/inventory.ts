@@ -1,39 +1,216 @@
-// Inventory rules (PRD 09). Pure functions with no Phaser import, so they can be checked without a renderer.
-import type { ItemDef } from "../config/loot";
+// Inventory rules (PRD 09, PRD 16). Pure functions with no Phaser import, so they can be checked without a renderer.
+// The bag is a grid of cells. A stackable item shares a cell up to its type's limit (REQ-55). Equipment is one item per slot (REQ-57).
+import { BAG_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
+import { EQUIPMENT_SLOTS, START_BAG_ITEM_IDS, START_EQUIPPED_ITEM_IDS } from "../config/equipment";
+import { WEAPONS, WeaponDef } from "../config/weapons";
+import { findWeapon } from "./weapons";
 
-export interface InventoryEntry {
+// The items in one bag cell: `count` of `item`, up to the item type's limit.
+export interface BagStack {
   item: ItemDef;
   count: number;
 }
 
-export type Inventory = InventoryEntry[];
-
-// Shown in the pause menu when the inventory has no items (REQ-27).
-export const EMPTY_INVENTORY_TEXT = "No items yet";
+export interface Inventory {
+  // One entry per bag cell, in row order. Null is an empty cell.
+  bag: (BagStack | null)[];
+  // The item in each equipment slot, by slot id. A two-handed item is in both of its slots.
+  equipped: Record<string, ItemDef | null>;
+}
 
 export function createInventory(): Inventory {
-  return [];
+  const equipped: Record<string, ItemDef | null> = {};
+  for (const slot of EQUIPMENT_SLOTS) {
+    equipped[slot.id] = null;
+  }
+  return { bag: Array.from({ length: BAG_CELLS }, () => null), equipped };
 }
 
-// Adds `count` of an item. An item already held adds to its existing row, so it never gets a second row (PRD 09 edge cases).
-// A new item gets a new row at the end, so rows stay in the order they were first gained.
-// A count below one changes nothing.
-export function addItem(inv: Inventory, item: ItemDef, count: number): void {
+// The type of an item. Throws when the item names a type that is not in the table, which validateItems rules out at startup.
+export function itemTypeOf(item: ItemDef, types: readonly ItemTypeDef[] = ITEM_TYPES): ItemTypeDef {
+  const type = types.find((t) => t.id === item.type);
+  if (!type) {
+    throw new Error(`Item ${item.name} has unknown type "${item.type}". Fix config/items.ts.`);
+  }
+  return type;
+}
+
+// An item with at least one slot can be equipped from the bag (REQ-56).
+export function isEquipable(item: ItemDef): boolean {
+  return itemTypeOf(item).slots.length > 0;
+}
+
+// Adds `count` of an item to the bag. Stacks with room fill first, in cell order, then empty cells take the rest (REQ-55).
+// Returns how many did not fit, so zero means all of them went in. A count below one adds nothing.
+export function addItem(inv: Inventory, item: ItemDef, count: number): number {
   if (count < 1) {
-    return;
+    return 0;
   }
-  const row = inv.find((entry) => entry.item.id === item.id);
-  if (row) {
-    row.count += count;
-  } else {
-    inv.push({ item, count });
+  const max = itemTypeOf(item).stackMax;
+  let left = count;
+  for (const stack of inv.bag) {
+    if (left === 0) {
+      break;
+    }
+    if (stack && stack.item.id === item.id && stack.count < max) {
+      const add = Math.min(max - stack.count, left);
+      stack.count += add;
+      left -= add;
+    }
   }
+  for (let i = 0; i < inv.bag.length && left > 0; i++) {
+    if (inv.bag[i] === null) {
+      const add = Math.min(max, left);
+      inv.bag[i] = { item, count: add };
+      left -= add;
+    }
+  }
+  return left;
 }
 
-// One line per item for the pause menu, e.g. "Whelp scale  x2", or the empty-state text when there are no items (REQ-27).
-export function inventoryLines(inv: Inventory): string[] {
-  if (inv.length === 0) {
-    return [EMPTY_INVENTORY_TEXT];
+// Puts an equipable item into its slots and takes off every item it displaces (REQ-59). A displaced item leaves all of its slots,
+// so a two-handed item displaced by a one-handed one leaves both hands. Returns the items taken off, each once.
+function wear(inv: Inventory, item: ItemDef): ItemDef[] {
+  const slots = itemTypeOf(item).slots;
+  const displaced: ItemDef[] = [];
+  for (const slot of slots) {
+    const held = inv.equipped[slot];
+    if (held && !displaced.some((d) => d.id === held.id)) {
+      displaced.push(held);
+    }
   }
-  return inv.map((entry) => `${entry.item.name}  x${entry.count}`);
+  for (const gone of displaced) {
+    for (const slot of Object.keys(inv.equipped)) {
+      if (inv.equipped[slot]?.id === gone.id) {
+        inv.equipped[slot] = null;
+      }
+    }
+  }
+  for (const slot of slots) {
+    inv.equipped[slot] = item;
+  }
+  return displaced;
+}
+
+// Equips the item in a bag cell (REQ-59). It leaves its cell, and the item it displaces goes back to the bag in that same cell,
+// so an equip never needs a free cell. Returns false, and changes nothing, when the cell is empty or its item cannot be equipped.
+export function equipFromBag(inv: Inventory, cell: number): boolean {
+  const stack = inv.bag[cell];
+  if (!stack || !isEquipable(stack.item)) {
+    return false;
+  }
+  inv.bag[cell] = null;
+  const displaced = wear(inv, stack.item);
+  displaced.forEach((item, i) => {
+    if (i === 0) {
+      inv.bag[cell] = { item, count: 1 };
+    } else if (addItem(inv, item, 1) !== 0) {
+      throw new Error(`No room in the bag for ${item.name} after an equip. Check the slot and item tables in config/.`);
+    }
+  });
+  return true;
+}
+
+// The weapon the whelp attacks with: the one in its weapon slot (REQ-62). Throws when that slot is empty, which the starting loadout rules out.
+export function equippedWeapon(inv: Inventory, table: readonly WeaponDef[] = WEAPONS): WeaponDef {
+  const item = inv.equipped.weapon;
+  if (!item?.weaponId) {
+    throw new Error("No weapon is equipped. Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.");
+  }
+  return findWeapon(item.weaponId, table);
+}
+
+// The starting inventory (REQ-61): the start bag items go in the bag, and the start equipped items are put on.
+export function createStartingInventory(): Inventory {
+  const inv = createInventory();
+  for (const id of START_BAG_ITEM_IDS) {
+    if (addItem(inv, itemDef(id), 1) !== 0) {
+      throw new Error(`The starting bag cannot hold "${id}". Check START_BAG_ITEM_IDS in config/equipment.ts.`);
+    }
+  }
+  for (const id of START_EQUIPPED_ITEM_IDS) {
+    const item = itemDef(id);
+    if (!isEquipable(item)) {
+      throw new Error(`"${id}" is not equipable, so it cannot start equipped. Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.`);
+    }
+    if (wear(inv, item).length > 0) {
+      throw new Error(`Two starting items share a slot near "${id}". Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.`);
+    }
+  }
+  return inv;
+}
+
+// Checks the item, type and slot tables at startup, so a bad entry fails at startup and not in play (REQ-56, REQ-57, REQ-63).
+export function validateItems(
+  types: readonly ItemTypeDef[] = ITEM_TYPES,
+  items: readonly ItemDef[] = ITEMS,
+  slots: readonly { id: string }[] = EQUIPMENT_SLOTS,
+  weapons: readonly WeaponDef[] = WEAPONS,
+  startBag: readonly string[] = START_BAG_ITEM_IDS,
+  startEquipped: readonly string[] = START_EQUIPPED_ITEM_IDS,
+): void {
+  const slotIds = new Set<string>();
+  for (const slot of slots) {
+    if (slotIds.has(slot.id)) {
+      throw new Error(`Two equipment slots share the id "${slot.id}". Fix config/equipment.ts.`);
+    }
+    slotIds.add(slot.id);
+  }
+
+  const typeIds = new Set<string>();
+  for (const type of types) {
+    if (typeIds.has(type.id)) {
+      throw new Error(`Two item types share the id "${type.id}". Fix config/items.ts.`);
+    }
+    typeIds.add(type.id);
+    for (const slot of type.slots) {
+      if (!slotIds.has(slot)) {
+        throw new Error(`Item type "${type.id}" uses the slot "${slot}", which is not in config/equipment.ts.`);
+      }
+    }
+    if (!Number.isInteger(type.stackMax) || type.stackMax < 1) {
+      throw new Error(`Item type "${type.id}" needs a stack limit of at least 1. Fix it in config/items.ts.`);
+    }
+    if (type.slots.length > 0 && type.stackMax !== 1) {
+      throw new Error(`Equipable item type "${type.id}" must not stack. Set its stack limit to 1 in config/items.ts.`);
+    }
+  }
+
+  const itemIds = new Set<string>();
+  for (const item of items) {
+    if (itemIds.has(item.id)) {
+      throw new Error(`Two items share the id "${item.id}". Fix config/items.ts.`);
+    }
+    itemIds.add(item.id);
+    if (!typeIds.has(item.type)) {
+      throw new Error(`Item ${item.name} has unknown type "${item.type}". Fix config/items.ts.`);
+    }
+    if (item.weaponId === undefined && types.some((t) => t.id === item.type && t.slots.includes("weapon"))) {
+      throw new Error(`Item ${item.name} fills the weapon slot, so it needs a weaponId. Set it in config/items.ts.`);
+    }
+    if (item.weaponId !== undefined && !weapons.some((w) => w.id === item.weaponId)) {
+      throw new Error(`Item ${item.name} names the weapon "${item.weaponId}", which is not in config/weapons.ts.`);
+    }
+  }
+
+  for (const id of [...startBag, ...startEquipped]) {
+    if (!itemIds.has(id)) {
+      throw new Error(`The starting loadout names "${id}", which is not in config/items.ts.`);
+    }
+  }
+  const worn = new Set<string>();
+  for (const id of startEquipped) {
+    const item = items.find((i) => i.id === id);
+    if (!item) continue;
+    const type = types.find((t) => t.id === item.type);
+    if (!type || type.slots.length === 0) {
+      throw new Error(`"${id}" is not equipable, so it cannot start equipped. Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.`);
+    }
+    for (const slot of type.slots) {
+      if (worn.has(slot)) {
+        throw new Error(`Two starting items share the ${slot} slot. Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.`);
+      }
+      worn.add(slot);
+    }
+  }
 }

@@ -1,6 +1,6 @@
 # PRD: Academy POC 16 — Inventory and equipment
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-29
 
 ### Problem
 The pause menu lists items as text, and the whelp's weapons are picked on the Stats tab (PRD 14). Nothing the player carries can be equipped, and the whelp has no body to dress. Loot and the weapon choice both need one place to live.

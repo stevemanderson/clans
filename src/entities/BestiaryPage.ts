@@ -7,7 +7,7 @@ const TEXT_COLOR = "#e8edf5";
 const FONT_FAMILY = "monospace";
 
 // The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage and speed (roam and chase).
-// Read-only: the page draws from the enemy type table and takes no input. Up, down, confirm and cancel do nothing here.
+// Read-only: the page draws from the enemy type table and takes no input. Every input does nothing here, so cancel closes the menu.
 export class BestiaryPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly text: Phaser.GameObjects.Text;
@@ -37,7 +37,13 @@ export class BestiaryPage implements MenuPage {
 
   down(): void {}
 
+  left(): void {}
+
+  right(): void {}
+
   confirm(): void {}
 
-  cancel(): void {}
+  cancel(): boolean {
+    return false;
+  }
 }

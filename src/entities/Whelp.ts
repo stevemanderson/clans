@@ -3,7 +3,7 @@ import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
 import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { createWhelpStats, moveSpeedPx, WhelpStats } from "../state/whelpStats";
-import { createInventory, Inventory } from "../state/inventory";
+import { createStartingInventory, Inventory } from "../state/inventory";
 import type { TileCoord } from "../state/obstacles";
 
 // Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
@@ -20,8 +20,8 @@ const WHELP_DEPTH = 10;
 export class Whelp {
   readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats = createWhelpStats();
-  // This whelp's own items, filled by the loot it earns (same-screen-multiplayer-03, REQ-32).
-  readonly inventory: Inventory = createInventory();
+  // This whelp's own bag and equipment (PRD 16). It starts with the bow in both hands and the sword in the bag, and fills with the loot it earns (same-screen-multiplayer-03, REQ-32).
+  readonly inventory: Inventory = createStartingInventory();
   readonly sprite: Phaser.GameObjects.Image;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;

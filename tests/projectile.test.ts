@@ -1,4 +1,4 @@
-// Checks for the spit projectile rules (PRD 14, REQ-46): flight along the aim, what stops it, and the damage it carries.
+// Checks for the bow projectile rules (PRD 14, REQ-46): flight along the aim, what stops it, and the damage it carries.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { MAP_HEIGHT_PX, MAP_WIDTH_PX, TILE_SIZE } from "../src/config/map";
 import { CREATURE_SIZE } from "../src/config/creature";
@@ -15,16 +15,16 @@ function check(name: string, ok: boolean, detail = ""): void {
   if (!ok) failures++;
 }
 
-const SPIT = findWeapon("spit");
+const BOW = findWeapon("bow");
 const RIGHT: Vec2 = { x: 1, y: 0 };
 const LEFT: Vec2 = { x: -1, y: 0 };
 const FRAME_SEC = 1 / 60;
 const NO_BLOCKS = new Set<string>();
 const NO_TARGETS: { position: Vec2; defeated: boolean }[] = [];
 
-// A projectile fired from (x, y) along `dir`, with the spit's speed and reach and a damage of 2.
+// A projectile fired from (x, y) along `dir`, with the bow's speed and reach and a damage of 2.
 function fire(x: number, y: number, dir: Vec2): ProjectileState {
-  return createProjectile({ x, y }, dir, SPIT, 2);
+  return createProjectile({ x, y }, dir, BOW, 2);
 }
 
 // Steps one projectile until it is removed or the frames run out. Returns the last state, and what it hit.
@@ -48,22 +48,22 @@ function runUntilGone(
   return { hitIndex, frames, last };
 }
 
-// REQ-46: spit fires a projectile that flies along the aim at the configured speed.
+// REQ-46: bow fires a projectile that flies along the aim at the configured speed.
 {
   const p = fire(100, 100, RIGHT);
   const step = stepProjectile(p, 0.1, NO_BLOCKS, NO_TARGETS);
-  check("REQ-46: a projectile moves along the aim at the configured speed", step.state !== null && Math.abs(step.state.position.x - (100 + SPIT.projectileSpeedPx! * 0.1)) < 1e-9);
+  check("REQ-46: a projectile moves along the aim at the configured speed", step.state !== null && Math.abs(step.state.position.x - (100 + BOW.projectileSpeedPx! * 0.1)) < 1e-9);
   check("REQ-46: a projectile stays on the aim line", step.state !== null && step.state.position.y === 100);
 }
 
 // REQ-46: a projectile is removed at the end of its reach, and not before.
 {
   const result = runUntilGone(fire(20, 100, RIGHT), NO_BLOCKS, NO_TARGETS);
-  const end = 20 + SPIT.reachPx;
+  const end = 20 + BOW.reachPx;
   // The last kept position is one frame short of the end, since the frame that spends the last of the reach removes it.
-  const oneFrame = SPIT.projectileSpeedPx! * FRAME_SEC;
+  const oneFrame = BOW.projectileSpeedPx! * FRAME_SEC;
   // Each frame moves one step of oneFrame, so the reach is spent on the frame that covers it.
-  const expectedFrames = Math.round(SPIT.reachPx / oneFrame);
+  const expectedFrames = Math.round(BOW.reachPx / oneFrame);
   check("REQ-46: a projectile is removed at the end of its reach", result.frames === expectedFrames, `frames ${result.frames}, expected ${expectedFrames}`);
   check(
     "REQ-46: it flies the full reach and no further",
@@ -140,7 +140,7 @@ function runUntilGone(
 {
   let message = "";
   try {
-    createProjectile({ x: 0, y: 0 }, RIGHT, findWeapon("claw"), 2);
+    createProjectile({ x: 0, y: 0 }, RIGHT, findWeapon("sword"), 2);
   } catch (e) {
     message = (e as Error).message;
   }

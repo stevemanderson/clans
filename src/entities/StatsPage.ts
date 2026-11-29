@@ -1,25 +1,22 @@
 import Phaser from "phaser";
 import { WHELP_STAT_LABELS, WHELP_STAT_ORDER } from "../config/stats";
 import { stepRow } from "../state/menu";
-import { findWeapon, nextWeaponId } from "../state/weapons";
 import { spendPoint } from "../state/whelpStats";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
 const FONT_FAMILY = "monospace";
-// Marks the picked row, as the inventory page marks its picked row.
+// Marks the picked row.
 const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";
 // Pads each label to the same width, so the values line up in the monospace font.
 const LABEL_WIDTH = 9;
-const WEAPON_LABEL = "Weapon";
-// The Weapon row comes after the stats, so its row number is the count of stats (PRD 14, REQ-47).
-const WEAPON_ROW = WHELP_STAT_ORDER.length;
-const ROW_COUNT = WEAPON_ROW + 1;
+// One row per stat. The Weapon row went to the inventory page (PRD 16, REQ-62).
+const ROW_COUNT = WHELP_STAT_ORDER.length;
 
-// The stats tab (PRD 11, REQ-34, extended by PRD 14). Lists each stat with its value, then the Weapon row, then the unspent points.
+// The stats tab (PRD 11, REQ-34). Lists each stat with its value, then the unspent points.
 // Up and down pick a row. Confirm on a stat spends one point on it, and does nothing when there are no points.
-// Confirm on Weapon cycles to the next weapon (REQ-47). Cancel does nothing here.
+// Cancel does nothing here, so it closes the menu (PRD 16, REQ-60).
 export class StatsPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly text: Phaser.GameObjects.Text;
@@ -38,9 +35,7 @@ export class StatsPage implements MenuPage {
       const mark = i === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
       return `${mark}${WHELP_STAT_LABELS[key].padEnd(LABEL_WIDTH)}${stats[key]}`;
     });
-    const weaponMark = this.row === WEAPON_ROW ? CURSOR_MARK : NO_CURSOR_MARK;
-    const weaponLine = `${weaponMark}${WEAPON_LABEL.padEnd(LABEL_WIDTH)}${findWeapon(stats.weapon).name}`;
-    const lines = [...statLines, weaponLine, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [...statLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }
@@ -61,14 +56,15 @@ export class StatsPage implements MenuPage {
     this.row = stepRow(this.row, ROW_COUNT, 1);
   }
 
+  left(): void {}
+
+  right(): void {}
+
   confirm(): void {
-    const stats = this.context.stats;
-    if (this.row === WEAPON_ROW) {
-      stats.weapon = nextWeaponId(stats.weapon);
-      return;
-    }
-    spendPoint(stats, WHELP_STAT_ORDER[this.row]);
+    spendPoint(this.context.stats, WHELP_STAT_ORDER[this.row]);
   }
 
-  cancel(): void {}
+  cancel(): boolean {
+    return false;
+  }
 }

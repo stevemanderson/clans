@@ -6,7 +6,6 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 - [Academy POC](academy-poc.md) — overview: goal, scope and the nine-step build order for the first playable slice · draft
 - [12b Bestiary unseen types](academy-poc-12b-bestiary-unseen.md) — enemy types show as "???" in the Bestiary until the whelp has defeated one · draft
-- [16 Inventory and equipment](academy-poc-16-inventory-equipment.md) — bag grid and equipment slots on the status screen; equip from the bag, start with a bow · draft
 
 ## Same-screen multiplayer
 
@@ -29,6 +28,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [13 Aim with mouse or right stick](completed/academy-poc-13-aim-mouse-and-stick.md) — attacks go where the mouse or right stick points, hitting the nearest creature in the aim cone · completed
 - [14 Melee and ranged weapons](completed/academy-poc-14-melee-and-ranged-weapons.md) — claw (melee swing) and spit (aimed projectile), chosen on the Stats tab · completed
 - [15 Speed stat](completed/academy-poc-15-speed-stat.md) — the whelp gets a Speed stat, spent on the Stats tab, that sets its movement speed · completed
+- [16 Inventory and equipment](completed/academy-poc-16-inventory-equipment.md) — 6x6 bag and equipment slots on the status screen; equip from the bag, start with a bow · completed
 - [01 Join and per-device input](completed/same-screen-multiplayer-01-join-and-input.md) — join with a button or key press, up to four whelps, each driven by its own device · completed
 - [02 Shared camera and HUD strips](completed/same-screen-multiplayer-02-shared-camera-and-hud.md) — one camera for every whelp, one HUD strip per whelp · completed
 - [03 Per-whelp progression and respawn](completed/same-screen-multiplayer-03-per-whelp-progression.md) — own XP, loot and respawn for each whelp; creatures shared · completed

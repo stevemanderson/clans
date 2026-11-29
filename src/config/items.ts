@@ -1,0 +1,54 @@
+// Items and the bag (PRD 16). Each item has one item type, and the type sets its equipment slots and its submenu options.
+// Adding an item is one entry in ITEMS. Adding a type is one entry in ITEM_TYPES. No Phaser import, so state code can read them too.
+// Item art is a placeholder: the bag shows the first letter of the name.
+
+// The bag is a grid of BAG_COLS by BAG_ROWS cells. Every item takes one cell (REQ-55).
+export const BAG_COLS = 6;
+export const BAG_ROWS = 6;
+export const BAG_CELLS = BAG_COLS * BAG_ROWS;
+
+// A submenu option. Each one is a behaviour the inventory page knows (REQ-58).
+export type ItemOption = "equip";
+
+// The text shown in the submenu for each option.
+export const ITEM_OPTION_LABELS: Readonly<Record<ItemOption, string>> = { equip: "Equip" };
+
+export interface ItemTypeDef {
+  id: string;
+  // The equipment slots an item of this type fills, by slot id from config/equipment.ts. Empty means it cannot be equipped (REQ-56).
+  slots: readonly string[];
+  // How many of an item fit in one bag cell (REQ-55). An equipable item is 1, so it never stacks.
+  stackMax: number;
+  // The submenu options for an item of this type (REQ-56, REQ-58).
+  options: readonly ItemOption[];
+}
+
+export const ITEM_TYPES: readonly ItemTypeDef[] = [
+  { id: "material", slots: [], stackMax: 100, options: [] },
+  { id: "one-hand-weapon", slots: ["weapon"], stackMax: 1, options: ["equip"] },
+  { id: "two-hand-weapon", slots: ["weapon", "offHand"], stackMax: 1, options: ["equip"] },
+];
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  // The id of the item type in ITEM_TYPES.
+  type: string;
+  // For a weapon: the id of its entry in config/weapons.ts. The whelp attacks with the weapon it has equipped (REQ-62).
+  weaponId?: string;
+}
+
+export const ITEMS: readonly ItemDef[] = [
+  { id: "whelp-scale", name: "Whelp scale", type: "material" },
+  { id: "sword", name: "Sword", type: "one-hand-weapon", weaponId: "sword" },
+  { id: "bow", name: "Bow", type: "two-hand-weapon", weaponId: "bow" },
+];
+
+// The item with this id. Throws when there is none, which validateItems rules out at startup.
+export function itemDef(id: string, items: readonly ItemDef[] = ITEMS): ItemDef {
+  const item = items.find((i) => i.id === id);
+  if (!item) {
+    throw new Error(`No item "${id}" in config/items.ts.`);
+  }
+  return item;
+}

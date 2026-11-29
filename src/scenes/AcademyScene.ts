@@ -6,6 +6,7 @@ import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
 import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
+import { ItemDef } from "../config/items";
 import { WHELP_RESPAWN_SEC } from "../config/respawn";
 import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/creature";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
@@ -30,14 +31,15 @@ import {
 import { AimState, createAimState, mouseAimDir, nearestInAim, stepAim } from "../state/aim";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
 import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
-import { findWeapon, validateWeapons, weaponDamage } from "../state/weapons";
+import { validateWeapons, weaponDamage } from "../state/weapons";
 import { WeaponDef } from "../config/weapons";
+import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord, validateObstacles } from "../state/obstacles";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
-import { addItem, createInventory } from "../state/inventory";
+import { addItem, createInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf, whelpColor } from "../state/players";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
@@ -67,14 +69,23 @@ interface LiveProjectile {
   owner: Whelp;
 }
 
+// Loot lying on the map, with the whelp that earned it and the tile it lies on (PRD 16, REQ-64).
+interface GroundDrop {
+  tile: TileCoord;
+  item: ItemDef;
+  count: number;
+  owner: Whelp;
+  shape: GroundLoot;
+}
+
 // Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). Each joined whelp has its own bottom status strip showing its HP, level and XP (PRD 04, PRD 02).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
-// The whelp's weapon sets what an attack does (PRD 14): the claw swings at close range, and spit fires a projectile along the aim.
+// The whelp's equipped weapon sets what an attack does (PRD 14, PRD 16): the sword swings at close range, and the bow fires a projectile along the aim.
 // A defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
-// Each defeat also drops the loot item into the killing whelp's inventory (REQ-32). The menu action opens a pause menu that lists it and freezes play (PRD 09).
+// Each defeat also drops the loot item into the killing whelp's bag (REQ-32). If the bag is full, the drop stays on the map for that whelp to pick up (PRD 16, REQ-64). The menu action opens a pause menu that freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
 // Each level reached grants a stat point, spent on the Stats tab. Attack sets the damage of each swing, and Defence reduces contact damage (PRD 11).
 // Each creature takes its stats from its enemy type in config/enemy-types.ts, and the Bestiary tab lists those types (PRD 12).
@@ -102,6 +113,8 @@ export class AcademyScene extends Phaser.Scene {
   private hitBy: (Whelp | undefined)[] = [];
   // Spit projectiles in flight. A whelp's own projectiles are cleared when it respawns (PRD 14).
   private projectiles: LiveProjectile[] = [];
+  // Loot on the map, dropped when a bag was full at a defeat (PRD 16, REQ-64). Each waits for its owner to walk onto it.
+  private groundLoot: GroundDrop[] = [];
   // The hits landed this frame, in frame order. The first hit on each creature is the one credited (REQ-32 edge case).
   private frameHits: FrameHit<Whelp>[] = [];
   private gridSize!: GridSize;
@@ -139,6 +152,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuOwner = null;
     this.hitBy = [];
     this.projectiles = [];
+    this.groundLoot = [];
     this.frameHits = [];
     this.joinMessageSec = 0;
 
@@ -148,6 +162,7 @@ export class AcademyScene extends Phaser.Scene {
     validateMoveSpeed();
     validateEnemyTypes();
     validateWeapons();
+    validateItems();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
     const grid = { cols: MAP_COLS, rows: MAP_ROWS };
     validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
@@ -221,6 +236,7 @@ export class AcademyScene extends Phaser.Scene {
     this.frameHits = [];
     this.handleJoins();
     this.movePlayers(dtSec);
+    this.pickUpLoot();
     this.stepProjectiles(dtSec);
     this.creditFrameHits();
     this.stepCreatures(dtSec);
@@ -253,14 +269,20 @@ export class AcademyScene extends Phaser.Scene {
     // Only the keyboard's mouse can click the tabs, since the mouse belongs to the keyboard device.
     const frame = this.actions.frame(this.menuOwner.device);
     this.menu.setPointerEnabled(this.menuOwner.device === KEYBOARD_DEVICE);
-    this.menu.frame({
+    // Cancel closes the whole menu when the page does not use it (PRD 16, REQ-60).
+    const close = this.menu.frame({
       tabPrev: frame?.pressed.has("tabPrev") ?? false,
       tabNext: frame?.pressed.has("tabNext") ?? false,
       up: frame?.pressed.has("up") ?? false,
       down: frame?.pressed.has("down") ?? false,
+      left: frame?.pressed.has("left") ?? false,
+      right: frame?.pressed.has("right") ?? false,
       confirm: frame?.pressed.has("confirm") ?? false,
       cancel: frame?.pressed.has("cancel") ?? false,
     });
+    if (close) {
+      this.closeMenu();
+    }
     return true;
   }
 
@@ -326,7 +348,7 @@ export class AcademyScene extends Phaser.Scene {
   // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, spit, fires one projectile along the aim (REQ-46).
   // The attack is decided first, so a creature's HP is down before the outcome is decided. A melee swing with no creature is a miss.
   private swing(p: Player, frame: DeviceFrame, dtSec: number): void {
-    const weapon = findWeapon(p.whelp.stats.weapon);
+    const weapon = equippedWeapon(p.whelp.inventory);
     const swing = stepAttack(p.attack, dtSec, frame.down.has("attack"), weapon.cooldownSec);
     p.attack = swing.attack;
     if (!swing.swung) {
@@ -383,6 +405,36 @@ export class AcademyScene extends Phaser.Scene {
     this.projectiles = alive;
   }
 
+  // Puts loot on the map at a tile, for the whelp that earned it (PRD 16, REQ-64). It lies there until that whelp walks onto it.
+  private dropLoot(owner: Whelp, tile: TileCoord, item: ItemDef, count: number): void {
+    const shape = new GroundLoot(this, tile);
+    // Map-space object: the HUD camera must not draw it on the strip (see create).
+    this.hudCamera.ignore(shape.objects);
+    this.groundLoot.push({ tile, item, count, owner, shape });
+  }
+
+  // A whelp that is up and stands on a drop takes it into its bag once a cell is free (REQ-64). Whatever still does not fit stays.
+  // Only the whelp that earned the drop can take it. Runs each frame, after the whelps move.
+  private pickUpLoot(): void {
+    this.groundLoot = this.groundLoot.filter((drop) => {
+      const owner = this.players.find((p) => p.whelp === drop.owner);
+      if (!owner || owner.respawn !== null) {
+        return true;
+      }
+      const here = tileOf(drop.owner.position);
+      if (here.col !== drop.tile.col || here.row !== drop.tile.row) {
+        return true;
+      }
+      const left = addItem(drop.owner.inventory, drop.item, drop.count);
+      if (left === 0) {
+        drop.shape.destroy();
+        return false;
+      }
+      drop.count = left;
+      return true;
+    });
+  }
+
   // Removes the projectiles a whelp fired, when it respawns (PRD 14: none linger after a respawn). Other whelps' shots keep flying (PRD 03).
   private clearProjectilesOf(whelp: Whelp): void {
     this.projectiles = this.projectiles.filter((live) => {
@@ -436,7 +488,11 @@ export class AcademyScene extends Phaser.Scene {
         const killer = this.hitBy[i];
         if (killer) {
           grantXp(killer.stats, XP_PER_DEFEAT);
-          addItem(killer.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
+          // Loot goes into the killer's bag. What does not fit stays on the map where the creature fell (REQ-64).
+          const left = addItem(killer.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
+          if (left > 0) {
+            this.dropLoot(killer, tileOf(c.position), LOOT_ITEM, left);
+          }
         }
       }
     });
