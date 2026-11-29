@@ -1,5 +1,6 @@
 import { WHELP_START_LEVEL, WHELP_START_XP } from "../config/whelp";
 import { WHELP_START_STATS, WHELP_STAT_LABELS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT, WhelpStatKey } from "../config/stats";
+import { WEAPON_START_ID } from "../config/weapons";
 
 // The whelp's stats as game state. No Phaser import: later PRDs (HUD, combat, XP) read and change this.
 export interface WhelpStats {
@@ -13,6 +14,8 @@ export interface WhelpStats {
   xp: number;
   // Stat points earned by reaching levels and not yet spent (PRD 11, REQ-33). Kept until spent.
   unspentPoints: number;
+  // The id of the weapon the whelp attacks with, chosen on the Stats tab (PRD 14, REQ-47). Held with the stats, as the Stats tab reads it.
+  weapon: string;
 }
 
 export function createWhelpStats(): WhelpStats {
@@ -24,6 +27,7 @@ export function createWhelpStats(): WhelpStats {
     level: WHELP_START_LEVEL,
     xp: WHELP_START_XP,
     unspentPoints: 0,
+    weapon: WEAPON_START_ID,
   };
 }
 

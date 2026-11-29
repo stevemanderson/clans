@@ -1,7 +1,7 @@
 // Checks for the attack, defeat and respawn rules (PRD 07): cooldown, range, creature HP, the tie rule and respawn tiles.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { ATTACK_COOLDOWN_SEC, ATTACK_RANGE_PX } from "../src/config/combat";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
+import { findWeapon, weaponDamage } from "../src/state/weapons";
 import { findEnemyType } from "../src/state/enemy-types";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { WHELP_START_STATS } from "../src/config/stats";
@@ -20,76 +20,92 @@ function check(name: string, ok: boolean, detail = ""): void {
 }
 
 const FRAME_SEC = 1 / 60;
-// The whelp's starting Attack and Max HP (PRD 11). The swing damage is passed in, as the scene passes the Attack stat.
-const ATTACK_DAMAGE = WHELP_START_STATS.attack;
+// The whelp's starting Attack and Max HP (PRD 11). The claw is the starting weapon (PRD 14), so its damage is the Attack stat plus its modifier.
+const CLAW = findWeapon("claw");
+const ATTACK_DAMAGE = weaponDamage(WHELP_START_STATS.attack, CLAW);
 const WHELP_START_MAX_HP = WHELP_START_STATS.maxHp;
 const grid = { cols: MAP_COLS, rows: MAP_ROWS };
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
 const gate = { col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW };
 
-// Runs the attack for `seconds` of frames with the button held or not, counting the damage dealt.
-function swingFor(seconds: number, held: boolean, inRange: boolean): number {
+// Runs the attack for `seconds` of frames with the button held or not, counting the swings. The weapon's cooldown sets the rate.
+function swingsFor(seconds: number, held: boolean, cooldownSec: number): number {
   let attack = createAttackState();
-  let total = 0;
+  let swings = 0;
   const frames = Math.round(seconds / FRAME_SEC);
   for (let i = 0; i < frames; i++) {
-    const step = stepAttack(attack, FRAME_SEC, held, inRange, ATTACK_DAMAGE);
+    const step = stepAttack(attack, FRAME_SEC, held, cooldownSec);
     attack = step.attack;
-    total += step.damage;
+    if (step.swung) swings++;
   }
-  return total;
+  return swings;
 }
 
-// Attack: a single press in range deals one hit.
+// Attack: a single press swings once, and starts the weapon's cooldown. Whether it hits is decided by reach and aim (REQ-45), not here.
 {
-  const step = stepAttack(createAttackState(), FRAME_SEC, true, true, ATTACK_DAMAGE);
-  check("a press in range deals the attack damage", step.damage === ATTACK_DAMAGE, `damage ${step.damage}`);
-  check("a swing starts the cooldown", step.attack.cooldownSec === ATTACK_COOLDOWN_SEC);
-}
-
-// Attack: a press out of range does nothing to the creature, but still starts the cooldown.
-{
-  const step = stepAttack(createAttackState(), FRAME_SEC, true, false, ATTACK_DAMAGE);
-  check("a press out of range deals no damage", step.damage === 0);
-  check("a press out of range still starts the cooldown", step.attack.cooldownSec === ATTACK_COOLDOWN_SEC);
+  const step = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
+  check("a press swings", step.swung);
+  check("a swing starts the weapon's cooldown", step.attack.cooldownSec === CLAW.cooldownSec);
 }
 
 // Attack: nothing happens without the button.
-check("no press means no swing", swingFor(2, false, true) === 0);
+check("no press means no swing", swingsFor(2, false, CLAW.cooldownSec) === 0);
 
-// Attack: holding the button fires at the cooldown rate, not every frame (REQ-20).
+// Attack: holding the button swings at the cooldown rate, not every frame (REQ-20).
 {
   const seconds = 3;
-  const hits = swingFor(seconds, true, true) / ATTACK_DAMAGE;
-  const expected = seconds / ATTACK_COOLDOWN_SEC;
-  check("holding attack fires at the cooldown rate", Math.abs(hits - expected) <= 1, `${hits} hits in ${seconds} s, expected about ${expected}`);
+  const swings = swingsFor(seconds, true, CLAW.cooldownSec);
+  const expected = seconds / CLAW.cooldownSec;
+  check("holding attack swings at the cooldown rate", Math.abs(swings - expected) <= 1, `${swings} swings in ${seconds} s, expected about ${expected}`);
 }
 
 // Attack: a press during the cooldown is ignored, not queued (PRD 07 edge cases).
 {
   // Swing once, then tap during the cooldown and release before it ends. No extra swing should follow.
-  const first = stepAttack(createAttackState(), FRAME_SEC, true, true, ATTACK_DAMAGE);
+  const first = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
   let attack = first.attack;
-  let total = first.damage;
+  let swings = first.swung ? 1 : 0;
   for (let i = 0; i < 6; i++) {
-    const s = stepAttack(attack, FRAME_SEC, i === 2, true, ATTACK_DAMAGE);
+    const s = stepAttack(attack, FRAME_SEC, i === 2, CLAW.cooldownSec);
     attack = s.attack;
-    total += s.damage;
+    if (s.swung) swings++;
   }
   // Now wait well past the cooldown with the button released.
   for (let i = 0; i < 120; i++) {
-    const s = stepAttack(attack, FRAME_SEC, false, true, ATTACK_DAMAGE);
+    const s = stepAttack(attack, FRAME_SEC, false, CLAW.cooldownSec);
     attack = s.attack;
-    total += s.damage;
+    if (s.swung) swings++;
   }
-  check("a press during the cooldown is ignored, not queued", total === ATTACK_DAMAGE, `total damage ${total}`);
+  check("a press during the cooldown is ignored, not queued", swings === 1, `swings ${swings}`);
 }
 
 // Attack: range is inclusive at its edge, and measured centre to centre.
 {
   const whelp = { x: 100, y: 100 };
-  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + ATTACK_RANGE_PX, y: 100 }));
-  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + ATTACK_RANGE_PX + 0.5, y: 100 }));
+  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + CLAW.reachPx, y: 100 }, CLAW.reachPx));
+  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + CLAW.reachPx + 0.5, y: 100 }, CLAW.reachPx));
+}
+
+// REQ-48: changing weapon clears no cooldown. The claw swings, then the spit is held: no swing until the claw cooldown runs out.
+{
+  const SPIT_WEAPON = findWeapon("spit");
+  const claw = stepAttack(createAttackState(), FRAME_SEC, true, CLAW.cooldownSec);
+  let attack = claw.attack;
+  let earlySwing = false;
+  const frames = Math.ceil(CLAW.cooldownSec / FRAME_SEC) - 2;
+  for (let i = 0; i < frames; i++) {
+    const s = stepAttack(attack, FRAME_SEC, true, SPIT_WEAPON.cooldownSec);
+    attack = s.attack;
+    if (s.swung) earlySwing = true;
+  }
+  check("changing weapon clears no cooldown: spit waits out the claw cooldown", !earlySwing);
+}
+
+// REQ-48: each weapon starts its own cooldown when it swings.
+{
+  const spit = findWeapon("spit");
+  const step = stepAttack(createAttackState(), FRAME_SEC, true, spit.cooldownSec);
+  check("REQ-48: a spit swing starts the spit cooldown", step.attack.cooldownSec === spit.cooldownSec, `cooldown `);
 }
 
 // Creature HP: it is defeated after the expected number of hits, and HP never goes below zero.

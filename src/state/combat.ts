@@ -1,18 +1,16 @@
-// Attack, defeat and respawn rules (PRD 07). Pure functions with no Phaser import, so they can be checked without a renderer.
-import { ATTACK_COOLDOWN_SEC, ATTACK_RANGE_PX } from "../config/combat";
+// Attack, defeat and respawn rules (PRD 07, PRD 14). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { GridSize, TileCoord } from "./obstacles";
 import { length, Vec2 } from "./movement";
 
+// The whelp's attack timing. It is shared by both weapons, so changing weapon does not clear the cooldown (PRD 14, REQ-48).
 export interface AttackState {
-  // Time until the whelp can swing again. Zero means it can swing now.
+  // Time until the whelp can attack again. Zero means it can attack now.
   cooldownSec: number;
 }
 
 export interface AttackStep {
   attack: AttackState;
-  // Damage to apply to the creature this frame. Zero when there is no swing, or the swing missed (out of range).
-  damage: number;
-  // True on the frame the whelp swings, whether or not it hits. Drives the swing effect only.
+  // True on the frame the whelp attacks, whether or not anything is hit. The scene decides what the attack does, by weapon kind.
   swung: boolean;
 }
 
@@ -20,9 +18,9 @@ export function createAttackState(): AttackState {
   return { cooldownSec: 0 };
 }
 
-// True when the creature's centre is within attack reach of the whelp's centre (REQ-20). The edge counts as in range.
-export function isInAttackRange(whelp: Vec2, creature: Vec2): boolean {
-  return length({ x: creature.x - whelp.x, y: creature.y - whelp.y }) <= ATTACK_RANGE_PX;
+// True when the creature's centre is within `reachPx` of the whelp's centre (REQ-20, REQ-45). The edge counts as in range.
+export function isInAttackRange(whelp: Vec2, creature: Vec2, reachPx: number): boolean {
+  return length({ x: creature.x - whelp.x, y: creature.y - whelp.y }) <= reachPx;
 }
 
 // Index of the nearest creature still alive, or -1 when none is. The attack hits this one, so with several creatures
@@ -43,20 +41,16 @@ export function nearestLiving(whelp: Vec2, creatures: ReadonlyArray<{ position: 
   return best;
 }
 
-// Advances the attack one frame (REQ-20). A swing happens while the attack button is held and the cooldown has run out.
-// Holding the button swings again each time the cooldown ends. A press during the cooldown is ignored, not queued:
-// it is only the held button that swings once the cooldown ends. A swing starts the cooldown even when it misses.
-// `attackDamage` is the whelp's Attack stat: the damage of one hit (PRD 11, REQ-35).
-export function stepAttack(a: AttackState, dtSec: number, held: boolean, targetInRange: boolean, attackDamage: number): AttackStep {
+// Advances the attack one frame (REQ-20). An attack happens while the attack button is held and the cooldown has run out.
+// Holding the button attacks again each time the cooldown ends. A press during the cooldown is ignored, not queued:
+// it is only the held button that attacks once the cooldown ends. An attack starts the cooldown even when it misses.
+// `weaponCooldownSec` is the cooldown of the weapon in hand (PRD 14, REQ-48).
+export function stepAttack(a: AttackState, dtSec: number, held: boolean, weaponCooldownSec: number): AttackStep {
   const cooldownSec = Math.max(0, a.cooldownSec - dtSec);
   if (!held || cooldownSec > 0) {
-    return { attack: { cooldownSec }, damage: 0, swung: false };
+    return { attack: { cooldownSec }, swung: false };
   }
-  return {
-    attack: { cooldownSec: ATTACK_COOLDOWN_SEC },
-    damage: targetInRange ? attackDamage : 0,
-    swung: true,
-  };
+  return { attack: { cooldownSec: weaponCooldownSec }, swung: true };
 }
 
 export type FrameOutcome = "none" | "whelp-defeated" | "creature-defeated";

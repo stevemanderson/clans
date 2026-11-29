@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import { ATTACK_RANGE_PX } from "../config/combat";
 import { CREATURE_SIZE, CREATURE_SPAWNS } from "../config/creature";
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE } from "../config/players";
@@ -12,6 +11,7 @@ import { Hud } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { MENU_TEXT_DEPTH, MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
+import { Projectile } from "../entities/Projectile";
 import { playSwingArc } from "../entities/SwingArc";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
@@ -26,6 +26,9 @@ import {
 } from "../state/creature";
 import { AimState, createAimState, mouseAimDir, nearestInAim, stepAim } from "../state/aim";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
+import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
+import { findWeapon, validateWeapons, weaponDamage } from "../state/weapons";
+import { WeaponDef } from "../config/weapons";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord, validateObstacles } from "../state/obstacles";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { stripHeight } from "../state/hud";
@@ -48,10 +51,18 @@ interface Player {
   aim: AimState;
 }
 
+// One spit projectile in flight, with the whelp that fired it, so a hit gives that whelp the kill credit (PRD 14).
+interface LiveProjectile {
+  state: ProjectileState;
+  shape: Projectile;
+  owner: Whelp;
+}
+
 // Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). The bottom status strip shows the first whelp's HP, level and XP (PRD 04).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
+// The whelp's weapon sets what an attack does (PRD 14): the claw swings at close range, and spit fires a projectile along the aim.
 // A defeated whelp respawns at the gate (PRD 07).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 // Each defeat also drops the loot item into the inventory. The menu action opens a pause menu that lists it and freezes play (PRD 09).
@@ -73,6 +84,8 @@ export class AcademyScene extends Phaser.Scene {
   private creatureEnv!: CreatureEnv;
   // Which whelp last hit each creature. The whelp that lands the final hit gets its XP (kill credit, PRD 13 interim).
   private hitBy: (Whelp | undefined)[] = [];
+  // Spit projectiles in flight. Cleared when a whelp is defeated and respawns (PRD 14).
+  private projectiles: LiveProjectile[] = [];
   private gridSize!: GridSize;
   private blockedTiles!: ReadonlySet<string>;
   private pickTarget!: () => Vec2;
@@ -104,12 +117,14 @@ export class AcademyScene extends Phaser.Scene {
     this.players = [];
     this.menuOwner = null;
     this.hitBy = [];
+    this.projectiles = [];
     this.joinMessageSec = 0;
 
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
     validateStatTable();
     validateEnemyTypes();
+    validateWeapons();
     const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
     const grid = { cols: MAP_COLS, rows: MAP_ROWS };
     validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
@@ -183,6 +198,7 @@ export class AcademyScene extends Phaser.Scene {
 
     this.handleJoins();
     this.movePlayers(dtSec);
+    this.stepProjectiles(dtSec);
     this.stepCreatures(dtSec);
     this.settleDefeats();
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
@@ -270,24 +286,81 @@ export class AcademyScene extends Phaser.Scene {
     }
   }
 
-  // The whelp swings first, so the creature's HP is down before the outcome is decided. The swing goes to the nearest living creature
-  // that is in reach and inside the aim cone (REQ-42). A swing with no such creature is a miss.
+  // The whelp's weapon decides what an attack does (PRD 14). A melee attack, the claw, hits the nearest living creature that is within
+  // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, spit, fires one projectile along the aim (REQ-46).
+  // The attack is decided first, so a creature's HP is down before the outcome is decided. A melee swing with no creature is a miss.
   private swing(p: Player, frame: DeviceFrame, dtSec: number): void {
-    const target = nearestInAim(p.whelp.position, p.aim.dir, this.creatureStates);
-    const swing = stepAttack(p.attack, dtSec, frame.down.has("attack"), target >= 0, p.whelp.stats.attack);
+    const weapon = findWeapon(p.whelp.stats.weapon);
+    const swing = stepAttack(p.attack, dtSec, frame.down.has("attack"), weapon.cooldownSec);
     p.attack = swing.attack;
-    if (swing.swung) {
-      const reachEnd = {
-        x: p.whelp.position.x + p.aim.dir.x * ATTACK_RANGE_PX,
-        y: p.whelp.position.y + p.aim.dir.y * ATTACK_RANGE_PX,
-      };
-      playSwingArc(this, p.whelp.position, reachEnd, this.hudCamera);
+    if (!swing.swung) {
+      return;
     }
-    if (swing.damage > 0) {
-      damageCreature(this.creatureStates[target], swing.damage);
+    if (weapon.kind === "ranged") {
+      this.fireProjectile(p, weapon);
+      return;
+    }
+
+    const target = nearestInAim(p.whelp.position, p.aim.dir, this.creatureStates, weapon.reachPx);
+    const reachEnd = {
+      x: p.whelp.position.x + p.aim.dir.x * weapon.reachPx,
+      y: p.whelp.position.y + p.aim.dir.y * weapon.reachPx,
+    };
+    playSwingArc(this, p.whelp.position, reachEnd, weapon.reachPx, this.hudCamera);
+    if (target >= 0) {
+      const wasAlive = this.creatureStates[target].hp > 0;
+      damageCreature(this.creatureStates[target], weaponDamage(p.whelp.stats.attack, weapon));
       this.creatures[target].flash();
-      this.hitBy[target] = p.whelp;
+      // Kill credit stays with the hit that brought the creature to 0 HP, not a later hit in the same frame.
+      if (wasAlive) {
+        this.hitBy[target] = p.whelp;
+      }
     }
+  }
+
+  // Launches one projectile from the whelp along the aim (REQ-46). Its damage is set now, from the Attack stat at the time of the swing.
+  private fireProjectile(p: Player, weapon: WeaponDef): void {
+    const state = createProjectile(p.whelp.position, p.aim.dir, weapon, weaponDamage(p.whelp.stats.attack, weapon));
+    const shape = new Projectile(this);
+    shape.show(state);
+    // Map-space object: the HUD camera must not draw it on the strip (see create).
+    this.hudCamera.ignore(shape.objects);
+    this.projectiles.push({ state, shape, owner: p.whelp });
+  }
+
+  // Each projectile in flight moves one frame. It is removed on a wall, on the first living creature it touches (that creature takes the
+  // hit, and the whelp that fired it gets the credit), at the map edge, or at the end of its reach (REQ-46).
+  // Called after the menu gate, so projectiles freeze while the pause menu is open (PRD 09).
+  private stepProjectiles(dtSec: number): void {
+    const alive: LiveProjectile[] = [];
+    for (const live of this.projectiles) {
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates);
+      if (step.hitIndex >= 0) {
+        const wasAlive = this.creatureStates[step.hitIndex].hp > 0;
+        damageCreature(this.creatureStates[step.hitIndex], live.state.damage);
+        this.creatures[step.hitIndex].flash();
+        // Kill credit stays with the hit that brought the creature to 0 HP, not a later hit in the same frame.
+        if (wasAlive) {
+          this.hitBy[step.hitIndex] = live.owner;
+        }
+      }
+      if (step.state) {
+        live.state = step.state;
+        live.shape.show(step.state);
+        alive.push(live);
+      } else {
+        live.shape.destroy();
+      }
+    }
+    this.projectiles = alive;
+  }
+
+  // Removes every projectile in flight, for a respawn (PRD 14: none linger after a respawn).
+  private clearProjectiles(): void {
+    for (const live of this.projectiles) {
+      live.shape.destroy();
+    }
+    this.projectiles = [];
   }
 
   // Each creature still alive at the start of the frame gets its turn, even if the swing just took it to 0 HP.
@@ -322,6 +395,7 @@ export class AcademyScene extends Phaser.Scene {
       }
       this.creatureStates = this.freshCreatureStates();
       this.hitBy = [];
+      this.clearProjectiles();
       return;
     }
 
