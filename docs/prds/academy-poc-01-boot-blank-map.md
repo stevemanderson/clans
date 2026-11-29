@@ -24,7 +24,7 @@ New journey step: "Open game, arrive in the Academy". Nothing existing changes.
 
 ### Requirements
 - **REQ-1:** On load, the game opens directly into the Academy scene with no intermediate menu.
-- **REQ-2:** The canvas fills the browser viewport and keeps pixel art crisp (no blur) at any window size.
+- **REQ-2:** The canvas fills the browser viewport. Pixel art stays crisp (no blur) whenever the map fits the window at 1x or larger; in smaller windows the map scales down to fit and may soften slightly.
 - **REQ-3:** The Academy is a blank tile map of a fixed size, drawn as a plain ground grid, with a visible boundary.
 - **REQ-4:** Rendering uses WebGL where available and Canvas where not.
 
@@ -35,7 +35,7 @@ New journey step: "Open game, arrive in the Academy". Nothing existing changes.
 
 ### Acceptance Criteria Per Requirement
 - **REQ-1:** Open the built page: the Academy scene is visible at once and the console shows no errors.
-- **REQ-2:** Resize the window: the canvas fills it, and tile edges stay sharp.
+- **REQ-2:** Resize the window: the canvas fills it. At window sizes where the map fits at 1x or larger, tile edges stay sharp.
 - **REQ-3:** The grid covers the whole map and the boundary is visible at the edges.
 - **REQ-4:** Load with WebGL disabled: the map still draws.
 

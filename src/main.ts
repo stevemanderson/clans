@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { SampleScene } from "./scenes/SampleScene";
+import { AcademyScene } from "./scenes/AcademyScene";
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -10,7 +10,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [SampleScene],
+  scene: [AcademyScene],
 });
 
 export default game;

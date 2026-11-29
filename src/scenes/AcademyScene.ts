@@ -1,0 +1,61 @@
+import Phaser from "phaser";
+import { MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+
+const GROUND_COLOR = 0x3d5a3a;
+const GRID_COLOR = 0x4f7249;
+const BOUNDARY_COLOR = 0xe8edf5;
+const BOUNDARY_THICKNESS = 2;
+
+// Blank Academy map: a flat ground grid inside a visible boundary. No characters, obstacles or HUD yet.
+export class AcademyScene extends Phaser.Scene {
+  constructor() {
+    super("AcademyScene");
+  }
+
+  create(): void {
+    this.drawMap();
+    this.fitCamera(this.scale.width, this.scale.height);
+
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      this.fitCamera(gameSize.width, gameSize.height);
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
+    });
+  }
+
+  private drawMap(): void {
+    const g = this.add.graphics();
+
+    g.fillStyle(GROUND_COLOR, 1);
+    g.fillRect(0, 0, MAP_WIDTH_PX, MAP_HEIGHT_PX);
+
+    // Grid lines are 1px filled rects on whole-pixel positions so they stay sharp.
+    g.fillStyle(GRID_COLOR, 1);
+    for (let col = 1; col < MAP_COLS; col++) {
+      g.fillRect(col * TILE_SIZE, 0, 1, MAP_HEIGHT_PX);
+    }
+    for (let row = 1; row < MAP_ROWS; row++) {
+      g.fillRect(0, row * TILE_SIZE, MAP_WIDTH_PX, 1);
+    }
+
+    g.fillStyle(BOUNDARY_COLOR, 1);
+    g.fillRect(0, 0, MAP_WIDTH_PX, BOUNDARY_THICKNESS);
+    g.fillRect(0, MAP_HEIGHT_PX - BOUNDARY_THICKNESS, MAP_WIDTH_PX, BOUNDARY_THICKNESS);
+    g.fillRect(0, 0, BOUNDARY_THICKNESS, MAP_HEIGHT_PX);
+    g.fillRect(MAP_WIDTH_PX - BOUNDARY_THICKNESS, 0, BOUNDARY_THICKNESS, MAP_HEIGHT_PX);
+  }
+
+  // Whole-number zoom when the map fits at 1x or more keeps pixels crisp.
+  // Below 1x the map is scaled down to fit the screen (may soften slightly).
+  private fitCamera(width: number, height: number): void {
+    const cam = this.cameras.main;
+    const fit = Math.min(width / MAP_WIDTH_PX, height / MAP_HEIGHT_PX);
+    const zoom = fit >= 1 ? Math.floor(fit) : fit;
+
+    cam.setSize(width, height);
+    cam.setZoom(zoom);
+    cam.centerOn(MAP_WIDTH_PX / 2, MAP_HEIGHT_PX / 2);
+  }
+}
