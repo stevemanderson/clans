@@ -5,7 +5,7 @@ import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL } from "../src/config/xp";
 import { WHELP_START_STATS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT } from "../src/config/stats";
 import { WHELP_PX_PER_SPEED_POINT } from "../src/config/whelp";
 import { createAttackState, stepAttack } from "../src/state/combat";
-import { findWeapon, weaponDamage } from "../src/state/weapons";
+import { findWeapon } from "../src/state/weapons";
 import { grantXp } from "../src/state/xp";
 import { contactDamageTaken, createWhelpStats, moveSpeedPx, spendPoint, takeDamage, validateMoveSpeed, validateStatTable } from "../src/state/whelpStats";
 import { findEnemyType } from "../src/state/enemy-types";
@@ -113,8 +113,8 @@ const FRAME_SEC = 1 / 60;
   grantXp(stats, LEVEL_XP_THRESHOLDS[2]);
   spendPoint(stats, "attack");
   const sword = findWeapon("sword");
-  const damage = weaponDamage(stats.attack, sword);
-  check("after one Attack point a sword hit deals the new damage", damage === WHELP_START_STATS.attack + WHELP_STAT_PER_POINT.attack, `damage ${damage}`);
+  const damage = stats.attack + sword.attackBonus;
+  check("after one Attack point a sword hit deals the new damage", damage === WHELP_START_STATS.attack + WHELP_STAT_PER_POINT.attack + sword.attackBonus, `damage ${damage}`);
   check("after one Attack point a swing still starts the cooldown", stepAttack(createAttackState(), FRAME_SEC, true, sword.cooldownSec).swung);
 }
 

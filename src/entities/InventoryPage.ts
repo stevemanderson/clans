@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, ITEM_OPTION_LABELS, ItemDef, ItemOption } from "../config/items";
+import { itemGearLines } from "../state/totals";
 import { equipFromBag, itemTypeOf } from "../state/inventory";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
@@ -294,9 +295,13 @@ export class InventoryPage implements MenuPage {
   // The submenu sits to the right of the item's cell. Each option is a row, and the picked row is marked.
   private drawSubmenu(anchor: Rect): void {
     const options = this.optionsHere();
-    const lines = options.length
+    // The item's gear lines (Attack, Range) come first. They are shown, not picked, so they take no cursor mark (PRD 17, REQ-71).
+    const stack = this.context.inventory.bag[this.cursor];
+    const gear = stack ? itemGearLines(stack.item) : [];
+    const optionLines = options.length
       ? options.map((o, i) => (i === this.optionRow ? CURSOR_MARK : NO_CURSOR_MARK) + ITEM_OPTION_LABELS[o])
       : [NO_OPTIONS_TEXT];
+    const lines = [...gear.map((g) => NO_CURSOR_MARK + g), ...optionLines];
     this.submenu.setText(lines.join("\n"));
 
     const pad = Math.round(this.fontPx * SUBMENU_PAD_EM);
@@ -309,7 +314,7 @@ export class InventoryPage implements MenuPage {
     this.submenu.setPosition(boxX + pad, boxY + pad);
 
     const lineH = this.submenu.height / lines.length;
-    this.optionRects = options.map((_, i) => ({ x: boxX, y: boxY + pad + i * lineH, width: boxW, height: lineH }));
+    this.optionRects = options.map((_, i) => ({ x: boxX, y: boxY + pad + (gear.length + i) * lineH, width: boxW, height: lineH }));
   }
 
   private applyVisibility(): void {

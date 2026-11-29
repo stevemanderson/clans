@@ -7,6 +7,8 @@ import { length, Vec2 } from "./movement";
 
 // Path sampling step, in pixels. Finer than a tile and than a creature, so a projectile cannot skip past what it touches.
 const SAMPLE_PX = 1;
+// Reach left below this is float rounding, not reach (see stepProjectile).
+const REACH_EPSILON_PX = 1e-9;
 // A creature is touched when the projectile's centre comes within the creature's half-size plus the projectile radius.
 const CREATURE_TOUCH_PX = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
 
@@ -17,7 +19,7 @@ export interface ProjectileState {
   speedPx: number;
   // Distance left before the projectile is removed at the end of its reach (REQ-46).
   reachLeftPx: number;
-  // Damage to the first creature it hits: the Attack stat plus the weapon's modifier (REQ-48).
+  // Damage to the first creature it hits: the whelp's Attack total when it was fired (PRD 17, REQ-68).
   damage: number;
 }
 
@@ -33,8 +35,9 @@ export interface ProjectileTarget {
   defeated: boolean;
 }
 
-// A projectile fired from `origin` along `dir` (a unit vector), with the weapon's speed and reach (REQ-46).
-export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, damage: number): ProjectileState {
+// A projectile fired from `origin` along `dir` (a unit vector), with the weapon's speed (REQ-46), the whelp's Range total in
+// pixels as its reach (PRD 17, REQ-69), and the whelp's Attack total as its damage (PRD 17, REQ-68).
+export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, damage: number, reachPx: number): ProjectileState {
   if (weapon.kind !== "ranged" || !weapon.projectileSpeedPx) {
     throw new Error(`Weapon ${weapon.name} is not a ranged weapon with a projectile speed. Fix config/weapons.ts.`);
   }
@@ -42,7 +45,7 @@ export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, dam
     position: { ...origin },
     dir: { ...dir },
     speedPx: weapon.projectileSpeedPx,
-    reachLeftPx: weapon.reachPx,
+    reachLeftPx: reachPx,
     damage,
   };
 }
@@ -67,7 +70,8 @@ export function stepProjectile(
   }
   const leftMap = end.x < 0 || end.y < 0 || end.x > MAP_WIDTH_PX || end.y > MAP_HEIGHT_PX;
   const reachLeftPx = p.reachLeftPx - move;
-  if (leftMap || reachLeftPx <= 0) {
+  // A reach left over only by float rounding counts as spent, so a reach that is an exact number of frames ends on that frame.
+  if (leftMap || reachLeftPx <= REACH_EPSILON_PX) {
     return { state: null, hitIndex: -1 };
   }
   return { state: { ...p, position: end, reachLeftPx }, hitIndex: -1 };

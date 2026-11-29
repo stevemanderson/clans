@@ -2,7 +2,7 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { AIM_CONE_HALF_ANGLE_DEG } from "../src/config/combat";
 import { createAimState, inAimCone, nearestInAim, stepAim } from "../src/state/aim";
-import { findWeapon } from "../src/state/weapons";
+import { findWeapon, rangePx } from "../src/state/weapons";
 import { Vec2 } from "../src/state/movement";
 
 let failures = 0;
@@ -19,7 +19,7 @@ const UP: Vec2 = { x: 0, y: -1 };
 const DOWN: Vec2 = { x: 0, y: 1 };
 const WHELP: Vec2 = { x: 100, y: 100 };
 // The sword is the melee weapon the aim picks for (PRD 14, REQ-45).
-const SWORD_REACH_PX = findWeapon("sword").reachPx;
+const SWORD_REACH_PX = rangePx(findWeapon("sword").range);
 
 function at(angleDeg: number, dist = 10): Vec2 {
   const r = (angleDeg * Math.PI) / 180;

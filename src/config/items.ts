@@ -42,6 +42,7 @@ export const ITEMS: readonly ItemDef[] = [
   { id: "whelp-scale", name: "Whelp scale", type: "material" },
   { id: "sword", name: "Sword", type: "one-hand-weapon", weaponId: "sword" },
   { id: "bow", name: "Bow", type: "two-hand-weapon", weaponId: "bow" },
+  { id: "pike", name: "Pike", type: "two-hand-weapon", weaponId: "pike" },
 ];
 
 // The item with this id. Throws when there is none, which validateItems rules out at startup.

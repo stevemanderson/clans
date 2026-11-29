@@ -1,0 +1,39 @@
+// The whelp's Attack and Range totals (PRD 17, REQ-66). Pure functions with no Phaser import, so they can be checked without a renderer.
+// Attack total: the base Attack stat (PRD 11) plus the equipped weapon's Attack bonus. Range total: the base Range plus the weapon's Range.
+import { ItemDef } from "../config/items";
+import { WHELP_BASE_RANGE } from "../config/stats";
+import { WEAPONS, WeaponDef } from "../config/weapons";
+import { equippedWeapon, Inventory } from "./inventory";
+import { findWeapon } from "./weapons";
+import { WhelpStats } from "./whelpStats";
+
+export interface WhelpTotals {
+  // Attack total: what each hit deals (REQ-68).
+  attack: number;
+  // The gear part of the Attack total, shown in brackets on the Stats tab (REQ-70).
+  attackBonus: number;
+  // Range total, in tiles (REQ-69).
+  range: number;
+  // The gear part of the Range total, shown in brackets on the Stats tab (REQ-70).
+  rangeBonus: number;
+}
+
+// The totals with the weapon in the whelp's weapon slot (REQ-66).
+export function whelpTotals(stats: WhelpStats, inv: Inventory, table: readonly WeaponDef[] = WEAPONS): WhelpTotals {
+  const weapon = equippedWeapon(inv, table);
+  return {
+    attack: stats.attack + weapon.attackBonus,
+    attackBonus: weapon.attackBonus,
+    range: WHELP_BASE_RANGE + weapon.range,
+    rangeBonus: weapon.range,
+  };
+}
+
+// The gear lines a bag item shows in its submenu, above its options (REQ-71). An item with no weapon shows none.
+export function itemGearLines(item: ItemDef, table: readonly WeaponDef[] = WEAPONS): string[] {
+  if (item.weaponId === undefined) {
+    return [];
+  }
+  const weapon = findWeapon(item.weaponId, table);
+  return [`Attack +${weapon.attackBonus}`, `Range ${weapon.range}`];
+}

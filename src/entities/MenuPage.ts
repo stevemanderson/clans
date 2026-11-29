@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Inventory } from "../state/inventory";
+import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
 
 // Above the map and the strip. The menu's panel draws at MENU_DEPTH, and pages draw their text above it.
@@ -12,6 +13,9 @@ export const MENU_TEXT_DEPTH = MENU_DEPTH + 1;
 export interface MenuContext {
   inventory: Inventory;
   stats: WhelpStats;
+  // The whelp's weapon totals when the menu opened. The Stats tab shows these, so a weapon equipped while the menu is open
+  // does not show until it closes (PRD 17, REQ-72).
+  gearAtOpen: WhelpTotals;
 }
 
 export interface MenuSize {

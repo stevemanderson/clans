@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { WHELP_STAT_LABELS, WHELP_STAT_ORDER } from "../config/stats";
+import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/stats";
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
@@ -11,11 +11,15 @@ const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";
 // Pads each label to the same width, so the values line up in the monospace font.
 const LABEL_WIDTH = 9;
-// One row per stat. The Weapon row went to the inventory page (PRD 16, REQ-62).
-const ROW_COUNT = WHELP_STAT_ORDER.length;
+// The Range row shows the whelp's Range total. It comes after the spendable stats and takes no points (PRD 17, REQ-66, REQ-70).
+const RANGE_LABEL = "Range";
+// One row per spendable stat, then the Range row. The Weapon row went to the inventory page (PRD 16, REQ-62).
+const SPENDABLE_COUNT = WHELP_STAT_ORDER.length;
+const ROW_COUNT = SPENDABLE_COUNT + 1;
 
-// The stats tab (PRD 11, REQ-34). Lists each stat with its value, then the unspent points.
-// Up and down pick a row. Confirm on a stat spends one point on it, and does nothing when there are no points.
+// The stats tab (PRD 11, REQ-34, PRD 17). Lists each stat with its value, then the unspent points.
+// Attack and Range show their totals, with the gear bonus in brackets (REQ-70), e.g. `Attack 5 (+3)`.
+// Up and down pick a row. Confirm on a stat spends one point on it, and does nothing when there are no points or the row is Range.
 // Cancel does nothing here, so it closes the menu (PRD 16, REQ-60).
 export class StatsPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
@@ -31,11 +35,21 @@ export class StatsPage implements MenuPage {
 
   measure(maxWidth: number, fontPx: number): MenuSize {
     const stats = this.context.stats;
+    // The weapon's part is the one fixed when the menu opened (REQ-72). The base Attack is live, so a spent point shows at once.
+    const gear = this.context.gearAtOpen;
+    const valueOf = (key: WhelpStatKey): string => {
+      if (key === "attack") {
+        return `${stats.attack + gear.attackBonus} (+${gear.attackBonus})`;
+      }
+      return `${stats[key]}`;
+    };
     const statLines = WHELP_STAT_ORDER.map((key, i) => {
       const mark = i === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
-      return `${mark}${WHELP_STAT_LABELS[key].padEnd(LABEL_WIDTH)}${stats[key]}`;
+      return `${mark}${WHELP_STAT_LABELS[key].padEnd(LABEL_WIDTH)}${valueOf(key)}`;
     });
-    const lines = [...statLines, "", `Points to spend: ${stats.unspentPoints}`];
+    const rangeMark = SPENDABLE_COUNT === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
+    const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
+    const lines = [...statLines, rangeLine, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }
@@ -61,7 +75,9 @@ export class StatsPage implements MenuPage {
   right(): void {}
 
   confirm(): void {
-    spendPoint(this.context.stats, WHELP_STAT_ORDER[this.row]);
+    if (this.row < SPENDABLE_COUNT) {
+      spendPoint(this.context.stats, WHELP_STAT_ORDER[this.row]);
+    }
   }
 
   cancel(): boolean {

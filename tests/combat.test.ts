@@ -1,7 +1,7 @@
 // Checks for the attack, defeat and respawn rules (PRD 07): cooldown, range, creature HP, the tie rule and respawn tiles.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
-import { findWeapon, weaponDamage } from "../src/state/weapons";
+import { findWeapon, rangePx } from "../src/state/weapons";
 import { findEnemyType } from "../src/state/enemy-types";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { WHELP_START_STATS } from "../src/config/stats";
@@ -20,9 +20,11 @@ function check(name: string, ok: boolean, detail = ""): void {
 }
 
 const FRAME_SEC = 1 / 60;
-// The whelp's starting Attack and Max HP (PRD 11). The sword is the starting weapon (PRD 14), so its damage is the Attack stat plus its modifier.
+// The whelp's starting Attack and Max HP (PRD 11). A hit deals the Attack total: the Attack stat plus the weapon's Attack bonus (PRD 17, REQ-68).
+// The sword's reach is its Range total in pixels (REQ-69).
 const SWORD = findWeapon("sword");
-const ATTACK_DAMAGE = weaponDamage(WHELP_START_STATS.attack, SWORD);
+const ATTACK_DAMAGE = WHELP_START_STATS.attack + SWORD.attackBonus;
+const SWORD_REACH_PX = rangePx(SWORD.range);
 const WHELP_START_MAX_HP = WHELP_START_STATS.maxHp;
 const grid = { cols: MAP_COLS, rows: MAP_ROWS };
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
@@ -82,8 +84,8 @@ check("no press means no swing", swingsFor(2, false, SWORD.cooldownSec) === 0);
 // Attack: range is inclusive at its edge, and measured centre to centre.
 {
   const whelp = { x: 100, y: 100 };
-  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + SWORD.reachPx, y: 100 }, SWORD.reachPx));
-  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + SWORD.reachPx + 0.5, y: 100 }, SWORD.reachPx));
+  check("a creature at the range edge is in reach", isInAttackRange(whelp, { x: 100 + SWORD_REACH_PX, y: 100 }, SWORD_REACH_PX));
+  check("a creature just outside the range is not", !isInAttackRange(whelp, { x: 100 + SWORD_REACH_PX + 0.5, y: 100 }, SWORD_REACH_PX));
 }
 
 // REQ-48: changing weapon clears no cooldown. The sword swings, then the bow is held: no swing until the sword cooldown runs out.

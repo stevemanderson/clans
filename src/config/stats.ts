@@ -22,6 +22,9 @@ export const WHELP_START_STATS: Readonly<Record<WhelpStatKey, number>> = {
   speed: 10,
 };
 
+// Base Range of the whelp, in tiles (PRD 17, REQ-66). It has no points to spend. Its Range total adds the equipped weapon's Range.
+export const WHELP_BASE_RANGE = 0;
+
 // How much one spent point raises each stat (REQ-32, REQ-49).
 export const WHELP_STAT_PER_POINT: Readonly<Record<WhelpStatKey, number>> = {
   maxHp: 2,

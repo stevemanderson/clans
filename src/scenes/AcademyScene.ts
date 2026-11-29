@@ -31,7 +31,8 @@ import {
 import { AimState, createAimState, mouseAimDir, nearestInAim, stepAim } from "../state/aim";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
 import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
-import { validateWeapons, weaponDamage } from "../state/weapons";
+import { rangePx, validateWeapons } from "../state/weapons";
+import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord, validateObstacles } from "../state/obstacles";
@@ -39,7 +40,7 @@ import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
-import { addItem, createInventory, equippedWeapon, validateItems } from "../state/inventory";
+import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf, whelpColor } from "../state/players";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
@@ -193,7 +194,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats() }; // Swapped for the opener's stats and inventory when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()) }; // Swapped for the opener's stats, inventory and gear when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.joinText = this.add
       .text(0, 0, JOIN_REFUSED_TEXT, { fontFamily: "monospace", color: "#e8edf5", backgroundColor: "#141826", padding: { x: 6, y: 4 } })
@@ -290,6 +291,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuOwner = owner;
     this.menuContext.stats = owner.whelp.stats;
     this.menuContext.inventory = owner.whelp.inventory;
+    this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory);
     this.menu.openMenu();
   }
 
@@ -345,7 +347,7 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // The whelp's weapon decides what an attack does (PRD 14). A melee attack, the claw, hits the nearest living creature that is within
-  // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, spit, fires one projectile along the aim (REQ-46).
+  // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, the bow, fires one projectile along the aim (REQ-46).
   // The attack is decided first, so a creature's HP is down before the outcome is decided. A melee swing with no creature is a miss.
   private swing(p: Player, frame: DeviceFrame, dtSec: number): void {
     const weapon = equippedWeapon(p.whelp.inventory);
@@ -359,22 +361,25 @@ export class AcademyScene extends Phaser.Scene {
       return;
     }
 
-    const target = nearestInAim(p.whelp.position, p.aim.dir, this.creatureStates, weapon.reachPx);
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory);
+    const reach = rangePx(totals.range);
+    const target = nearestInAim(p.whelp.position, p.aim.dir, this.creatureStates, reach);
     const reachEnd = {
-      x: p.whelp.position.x + p.aim.dir.x * weapon.reachPx,
-      y: p.whelp.position.y + p.aim.dir.y * weapon.reachPx,
+      x: p.whelp.position.x + p.aim.dir.x * reach,
+      y: p.whelp.position.y + p.aim.dir.y * reach,
     };
-    playSwingArc(this, p.whelp.position, reachEnd, weapon.reachPx, this.hudCamera);
+    playSwingArc(this, p.whelp.position, reachEnd, reach, this.hudCamera);
     if (target >= 0) {
-      damageCreature(this.creatureStates[target], weaponDamage(p.whelp.stats.attack, weapon));
+      damageCreature(this.creatureStates[target], totals.attack);
       this.creatures[target].flash();
       this.frameHits.push({ creature: target, by: p.whelp });
     }
   }
 
-  // Launches one projectile from the whelp along the aim (REQ-46). Its damage is set now, from the Attack stat at the time of the swing.
+  // Launches one projectile from the whelp along the aim (REQ-46). Its damage and reach are set now, from the totals at the time of the swing (PRD 17).
   private fireProjectile(p: Player, weapon: WeaponDef): void {
-    const state = createProjectile(p.whelp.position, p.aim.dir, weapon, weaponDamage(p.whelp.stats.attack, weapon));
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory);
+    const state = createProjectile(p.whelp.position, p.aim.dir, weapon, totals.attack, rangePx(totals.range));
     const shape = new Projectile(this);
     shape.show(state);
     // Map-space object: the HUD camera must not draw it on the strip (see create).
