@@ -1,4 +1,16 @@
 # PRDs — Clans
 
-Product requirements, one per feature, with numbered requirements (REQ-N). Newest first.
+Product requirements, one per feature, with numbered requirements (REQ-N). The Academy POC is built as a sequence of small PRDs in build order, each shipped and verified before the next starts.
 
+## Academy POC (build order)
+
+- [Academy POC](academy-poc.md) — overview: goal, scope and the nine-step build order for the first playable slice · draft
+- [01 Boot and blank map](academy-poc-01-boot-blank-map.md) — game loads into an empty, bounded Academy map · draft
+- [02 Player and placeholder whelp](academy-poc-02-player-placeholder-sprite.md) — one whelp sprite on the map, with starting stats · draft
+- [03 Player movement and input](academy-poc-03-player-movement.md) — eight-way movement on keyboard and gamepad, through input actions · draft
+- [04 HUD](academy-poc-04-hud.md) — bottom status strip with HP, level and XP · draft
+- [05 Training ground obstacles](academy-poc-05-training-ground-obstacles.md) — obstacles the whelp collides with · draft
+- [06 Wild creature](academy-poc-06-wild-creature.md) — roaming creature that engages and deals contact damage · draft
+- [07 Attack, defeat and respawn](academy-poc-07-attack-defeat-respawn.md) — attack with cooldown, creature defeat, whelp respawn · draft
+- [08 XP and levels](academy-poc-08-xp-levels.md) — XP from defeats, levels 1 to 3 · draft
+- [09 Loot and inventory](academy-poc-09-loot-inventory.md) — fixed loot drop and the pause-menu inventory · draft
