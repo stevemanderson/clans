@@ -3,6 +3,7 @@ import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_MOVE_SPEED, WHELP_SIZE } from "../config/whelp";
 import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { createWhelpStats, WhelpStats } from "../state/whelpStats";
+import { createInventory, Inventory } from "../state/inventory";
 import type { TileCoord } from "../state/obstacles";
 
 // Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
@@ -15,10 +16,12 @@ const EYE_COLOR = 0xffffff;
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
 
-// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01 and -04). Each whelp has its own stats, position and colour.
+// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01, -03 and -04). Each whelp has its own stats, inventory, position and colour.
 export class Whelp {
   readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats = createWhelpStats();
+  // This whelp's own items, filled by the loot it earns (same-screen-multiplayer-03, REQ-32).
+  readonly inventory: Inventory = createInventory();
   readonly sprite: Phaser.GameObjects.Image;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
@@ -42,6 +45,11 @@ export class Whelp {
   respawnAt(point: Vec2): void {
     this.position = { ...point };
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+  }
+
+  // A downed whelp is off the map until it respawns (REQ-35): its sprite is hidden, and it neither moves nor is drawn.
+  setDown(down: boolean): void {
+    this.sprite.setVisible(!down);
   }
 
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
