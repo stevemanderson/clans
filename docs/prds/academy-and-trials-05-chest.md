@@ -58,9 +58,13 @@ flowchart LR
 - None. Freezing play while the chest is open was agreed with Steve on 2026-11-30, to match the pause menu for now. Letting the others keep walking in the safe Academy can come later.
 
 ### Where to start
-- `src/entities/InventoryPage.ts:36-40` `CURSOR_POINTS`: one cursor across the bag and the slots. The chest page puts the chest grid where the slots are. Copy the page's cell layout and click handling, or factor out a shared cell-grid drawer.
+- `src/entities/InventoryPage.ts:37` `CURSOR_POINTS`: one cursor across the bag and the slots. The chest page puts the chest grid where the slots are. Copy the page's cell sizing (`:106`) and `click()` (`:195`), or factor out a shared cell-grid drawer.
 - `src/state/inventory.ts:45` `addItem()`: the stacking rule the move reuses. A new `moveStack()` sits beside it, with tests in `tests/inventory.test.ts`.
 - `src/config/items.ts:6-8` `BAG_COLS`/`BAG_ROWS`: put `CHEST_COLS`/`CHEST_ROWS` beside them.
-- `src/scenes/AcademyScene.ts:257` `updateMenu()` and `:280` `openMenu()`: the model for a page one device owns.
-- `src/state/party.ts` (slice 01): add the chest to each member.
-- `src/state/fixtures.ts` (slice 04): add the `chest` fixture kind.
+- `src/config/academy.ts:10` `interface DormRoom` and `:77` `ACADEMY_DORMS` (slice 03, bed from slice 04): add a chest tile to each dorm room, and add it to the obstacle list at `:93` as the bed is.
+- `src/state/maps.ts:43`: the bed checks (inside its own room, an open tile next to it). Run the same checks for the chest.
+- `src/config/training-ground.ts:4` `ObstacleKind` and `src/entities/Obstacles.ts:59` (the `bed` case): add `chest`, a blocking tile drawn by kind.
+- `src/state/fixtures.ts:8` `interface Fixture` (slice 04): add the `chest` kind. `src/scenes/AcademyScene.ts:191` builds the fixture list from the dorms, and `:343` `useFixture()` handles each kind: the chest opens the chest page.
+- `src/scenes/AcademyScene.ts:271` `updateMenu()`, `:294` `openMenu()` and `:302` `closeMenu()`: the model for a page one device owns. `update()` at `:247` freezes play while the menu is open; the chest page needs the same gate, and the menu press must not open while it is up.
+- `src/state/party.ts:10` `interface PartyMember` and `:22` `createPartyMember()` (slice 01): add the chest to each member.
+- `tests/fixtures.test.ts` and `tests/maps.test.ts`: the bed's tests, the model for the chest's. A new test file must also be added to the `test` script in `package.json`.
