@@ -1,9 +1,9 @@
 import Phaser from "phaser";
-import { CREATURE_SIZE, CREATURE_SPAWNS } from "../config/creature";
-import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { CREATURE_SIZE } from "../config/creature";
+import { MAP_BORDER_PX, TILE_SIZE } from "../config/map";
+import { MapDef, TRAINING_GROUND } from "../config/maps";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE } from "../config/players";
-import { TRAINING_GROUND_OBSTACLES } from "../config/training-ground";
-import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../config/whelp";
+import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
 import { ItemDef } from "../config/items";
@@ -27,7 +27,6 @@ import {
   damageCreature,
   isInContact,
   stepCreature,
-  validateCreatureSpawns,
 } from "../state/creature";
 import { AimState, createAimState, mouseAimDir, nearestInAim, stepAim } from "../state/aim";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
@@ -36,7 +35,8 @@ import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
 import { GroundLoot } from "../entities/GroundLoot";
-import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord, validateObstacles } from "../state/obstacles";
+import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
+import { mapSizePx, validateMap } from "../state/maps";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
@@ -108,6 +108,8 @@ export class AcademyScene extends Phaser.Scene {
   // Each joined whelp's progress, outside the scene (Academy and Trials 01, REQ-94). Set by init, from the lobby.
   // Starting the scene again with the same party keeps every whelp's level, XP, stats and bag.
   party!: Party;
+  // The map this run plays on (Academy and Trials 02, REQ-95). Set by init; defaults to the training ground.
+  map!: MapDef;
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
   // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
@@ -145,8 +147,10 @@ export class AcademyScene extends Phaser.Scene {
 
   // The lobby builds the party and passes it in. Started without one (the keyboard-only default), the Academy
   // makes a one-member party for the keyboard (Academy and Trials 01 edge cases).
-  init(data?: { party?: Party }): void {
+  // The lobby also picks the map to run (Academy and Trials 02, REQ-95); started without one, this plays the training ground.
+  init(data?: { party?: Party; map?: MapDef }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
+    this.map = data?.map ?? TRAINING_GROUND;
   }
 
   create(): void {
@@ -168,28 +172,28 @@ export class AcademyScene extends Phaser.Scene {
     validateEnemyTypes();
     validateWeapons();
     validateItems();
-    const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
-    const grid = { cols: MAP_COLS, rows: MAP_ROWS };
-    validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn);
-    const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
+    // The map definition drives size, obstacles, start and respawn tiles, and creature spawns (Academy and Trials 02, REQ-95).
+    validateMap(this.map);
+    const spawn = this.map.start;
+    const grid: GridSize = { cols: this.map.cols, rows: this.map.rows };
+    const blockedTiles = createBlockedTiles(this.map.obstacles);
     this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
     this.gridSize = grid;
     this.blockedTiles = blockedTiles;
 
-    // Each creature's spawn must be open, not the whelp's tile and not shared (PRD 06 edge cases). Roam targets are open tile centres.
-    validateCreatureSpawns(CREATURE_SPAWNS, grid, spawn, blockedTiles);
+    // Roam targets are open tile centres.
     const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
     const pickTarget = (): Vec2 => roamTiles[Math.floor(Math.random() * roamTiles.length)];
     this.pickTarget = pickTarget;
 
-    const map = this.drawMap();
-    this.obstacles = new Obstacles(this, TRAINING_GROUND_OBSTACLES);
+    const groundGraphics = this.drawMap();
+    this.obstacles = new Obstacles(this, this.map.obstacles);
     this.creatureStates = this.freshCreatureStates();
     this.creatureRespawn = this.creatureStates.map(() => null);
     this.creatures =this.creatureStates.map((state) => new Creature(this, state));
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
     this.creatureEnv = {
-      bounds: mapBounds(CREATURE_SIZE / 2),
+      bounds: mapBounds(CREATURE_SIZE / 2, grid.cols, grid.rows),
       isBlocked: (center: Vec2) => creatureHitsObstacle(center, blockedTiles),
       blockedTiles,
       pickTarget,
@@ -208,7 +212,7 @@ export class AcademyScene extends Phaser.Scene {
     this.cameras.main.ignore([...this.menu.objects, this.joinText]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
-    this.hudCamera.ignore([map, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
+    this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
 
     // One whelp per member of the party (same-screen-multiplayer-01). Each starts on the open tile nearest the spawn,
     // showing that member's progress (Academy and Trials 01, REQ-94).
@@ -315,7 +319,7 @@ export class AcademyScene extends Phaser.Scene {
       return;
     }
     const member = joinParty(this.party, device);
-    const whelp = this.addWhelp(this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }), member);
+    const whelp = this.addWhelp(this.freeTileNear(this.map.respawn), member);
     this.players.push(newPlayer(member, whelp));
   }
 
@@ -345,7 +349,11 @@ export class AcademyScene extends Phaser.Scene {
   // The whelp's weapon decides what an attack does (PRD 14). A melee attack, the claw, hits the nearest living creature that is within
   // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, the bow, fires one projectile along the aim (REQ-46).
   // The attack is decided first, so a creature's HP is down before the outcome is decided. A melee swing with no creature is a miss.
+  // A safe map has no creatures and no loot, so the attack input does nothing on it (Academy and Trials 02, scope).
   private swing(p: Player, frame: DeviceFrame, dtSec: number): void {
+    if (this.map.safe) {
+      return;
+    }
     const weapon = equippedWeapon(p.whelp.inventory);
     const swing = stepAttack(p.attack, dtSec, frame.down.has("attack"), weapon.cooldownSec);
     p.attack = swing.attack;
@@ -387,9 +395,10 @@ export class AcademyScene extends Phaser.Scene {
   // hit, and the whelp that fired it gets the credit), at the map edge, or at the end of its reach (REQ-46).
   // Called after the menu gate, so projectiles freeze while the pause menu is open (PRD 09).
   private stepProjectiles(dtSec: number): void {
+    const { width, height } = mapSizePx(this.map);
     const alive: LiveProjectile[] = [];
     for (const live of this.projectiles) {
-      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates);
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates, width, height);
       if (step.hitIndex >= 0) {
         damageCreature(this.creatureStates[step.hitIndex], live.state.damage);
         this.creatures[step.hitIndex].flash();
@@ -536,7 +545,7 @@ export class AcademyScene extends Phaser.Scene {
   // If a living creature is touching that spot, the whelp waits (its timer stays at zero) until the spot is clear, so it is not hit the moment it appears.
   // The wait only applies while another whelp is up: with every whelp down, creatures hold still, so a creature on the spot would never move away.
   private respawnWhelp(p: Player): void {
-    const tile = this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }, p.whelp);
+    const tile = this.freeTileNear(this.map.respawn, p.whelp);
     const spot = centreOf(tile);
     const someoneUp = this.players.some((q) => q.respawn === null);
     if (someoneUp && this.creatureStates.some((c) => !c.defeated && isInContact(spot, c.position))) {
@@ -561,7 +570,7 @@ export class AcademyScene extends Phaser.Scene {
   // join order (the lobby lists joined devices in that same order).
   private addWhelp(tile: TileCoord, member: PartyMember): Whelp {
     // The colour follows join order, and the strip's portrait takes the same colour (same-screen-multiplayer-04).
-    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory);
+    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory, this.gridSize);
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
@@ -574,7 +583,7 @@ export class AcademyScene extends Phaser.Scene {
   // Every creature at its spawn, at full HP, roaming.
   private freshCreatureStates(): CreatureState[] {
     this.hitBy = [];
-    return CREATURE_SPAWNS.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
+    return this.map.creatureSpawns.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
   }
 
   // The shared camera (REQ-31): zooms to fit every living whelp, eases to that zoom, and centres on them as the map allows.
@@ -586,7 +595,7 @@ export class AcademyScene extends Phaser.Scene {
     this.zoom = easeZoom(this.zoom, target, dtSec, snap);
     cam.setZoom(this.zoom);
     const view = { width: cam.width / this.zoom, height: cam.height / this.zoom };
-    const centre = sharedCentre(living, { width: MAP_WIDTH_PX, height: MAP_HEIGHT_PX }, view);
+    const centre = sharedCentre(living, mapSizePx(this.map), view);
     cam.centerOn(centre.x, centre.y);
   }
 
@@ -622,24 +631,25 @@ export class AcademyScene extends Phaser.Scene {
 
   private drawMap(): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
+    const { width, height } = mapSizePx(this.map);
 
     g.fillStyle(GROUND_COLOR, 1);
-    g.fillRect(0, 0, MAP_WIDTH_PX, MAP_HEIGHT_PX);
+    g.fillRect(0, 0, width, height);
 
     // Grid lines are 1px filled rects on whole-pixel positions so they stay sharp.
     g.fillStyle(GRID_COLOR, 1);
-    for (let col = 1; col < MAP_COLS; col++) {
-      g.fillRect(col * TILE_SIZE, 0, 1, MAP_HEIGHT_PX);
+    for (let col = 1; col < this.map.cols; col++) {
+      g.fillRect(col * TILE_SIZE, 0, 1, height);
     }
-    for (let row = 1; row < MAP_ROWS; row++) {
-      g.fillRect(0, row * TILE_SIZE, MAP_WIDTH_PX, 1);
+    for (let row = 1; row < this.map.rows; row++) {
+      g.fillRect(0, row * TILE_SIZE, width, 1);
     }
 
     g.fillStyle(BOUNDARY_COLOR, 1);
-    g.fillRect(0, 0, MAP_WIDTH_PX, MAP_BORDER_PX);
-    g.fillRect(0, MAP_HEIGHT_PX - MAP_BORDER_PX, MAP_WIDTH_PX, MAP_BORDER_PX);
-    g.fillRect(0, 0, MAP_BORDER_PX, MAP_HEIGHT_PX);
-    g.fillRect(MAP_WIDTH_PX - MAP_BORDER_PX, 0, MAP_BORDER_PX, MAP_HEIGHT_PX);
+    g.fillRect(0, 0, width, MAP_BORDER_PX);
+    g.fillRect(0, height - MAP_BORDER_PX, width, MAP_BORDER_PX);
+    g.fillRect(0, 0, MAP_BORDER_PX, height);
+    g.fillRect(width - MAP_BORDER_PX, 0, MAP_BORDER_PX, height);
     return g;
   }
 

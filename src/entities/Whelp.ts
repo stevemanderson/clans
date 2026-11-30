@@ -1,10 +1,10 @@
 import Phaser from "phaser";
-import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
+import { TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
-import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
+import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { Inventory } from "../state/inventory";
-import type { TileCoord } from "../state/obstacles";
+import type { GridSize, TileCoord } from "../state/obstacles";
 
 // Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
 // Swap this drawing (or the colours) to change the art; nothing else depends on it.
@@ -26,14 +26,17 @@ export class Whelp {
   readonly sprite: Phaser.GameObjects.Image;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
+  // Movement bounds for this whelp's map (Academy and Trials 02), set once from the grid it was made on.
+  private readonly bounds: Bounds;
 
-  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number, stats: WhelpStats, inventory: Inventory) {
-    if (tile.col < 0 || tile.col >= MAP_COLS || tile.row < 0 || tile.row >= MAP_ROWS) {
-      throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${MAP_COLS}x${MAP_ROWS} map. Fix config/whelp.ts or config/map.ts.`);
+  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number, stats: WhelpStats, inventory: Inventory, grid: GridSize) {
+    if (tile.col < 0 || tile.col >= grid.cols || tile.row < 0 || tile.row >= grid.rows) {
+      throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${grid.cols}x${grid.rows} map.`);
     }
 
     this.stats = stats;
     this.inventory = inventory;
+    this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
     const spriteKey = ensureSpriteTexture(scene, bodyColor);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
@@ -59,7 +62,7 @@ export class Whelp {
   // and at any position isBlocked reports (obstacles, PRD 05).
   move(dir: Vec2, dtSec: number, isBlocked: Blocked): void {
     // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
-    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats), dtSec, mapBounds(WHELP_SIZE / 2), isBlocked);
+    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats), dtSec, this.bounds, isBlocked);
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
   }
 }

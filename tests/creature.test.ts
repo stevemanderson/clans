@@ -2,8 +2,8 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { CREATURE_CONTACT_COOLDOWN_SEC, CREATURE_ENGAGE_RANGE_PX, CREATURE_SIZE, CREATURE_SPAWNS } from "../src/config/creature";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
-import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
-import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
+import { TILE_SIZE } from "../src/config/map";
+import { TRAINING_GROUND } from "../src/config/maps";
 import {
   createCreatureState,
   CreatureEnv,
@@ -46,8 +46,8 @@ function seeded(seed: number): () => number {
   };
 }
 
-const grid = { cols: MAP_COLS, rows: MAP_ROWS };
-const whelpSpawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
+const grid = { cols: TRAINING_GROUND.cols, rows: TRAINING_GROUND.rows };
+const whelpSpawn = TRAINING_GROUND.start;
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
 const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
 const FRAME_SEC = 1 / 60;
@@ -58,7 +58,7 @@ const spawnPx: Vec2 = { x: firstSpawn.col * TILE_SIZE + TILE_SIZE / 2, y: firstS
 
 function makeEnv(rand: () => number): CreatureEnv {
   return {
-    bounds: mapBounds(CREATURE_SIZE / 2),
+    bounds: mapBounds(CREATURE_SIZE / 2, grid.cols, grid.rows),
     isBlocked: (c: Vec2) => creatureHitsObstacle(c, blockedTiles),
     blockedTiles,
     pickTarget: () => roamTiles[Math.floor(rand() * roamTiles.length)],
@@ -68,26 +68,34 @@ function makeEnv(rand: () => number): CreatureEnv {
 // 1. Spawn checks (PRD 06 edge cases).
 check(
   "every configured creature spawn passes the startup check",
-  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles)) === null,
-  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles)) ?? "",
+  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) === null,
+  errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "",
 );
 check(
   "two creatures on the same spawn tile are refused",
-  (errorOf(() => validateCreatureSpawns([firstSpawn, firstSpawn], grid, whelpSpawn, blockedTiles)) ?? "").includes("listed twice"),
+  (errorOf(() => validateCreatureSpawns([firstSpawn, firstSpawn], grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "").includes(
+    "listed twice",
+  ),
 );
 check("there is at least one creature spawn", CREATURE_SPAWNS.length > 0, `count ${CREATURE_SPAWNS.length}`);
 check(
-  "a creature spawn on the whelp's tile is refused",
-  (errorOf(() => validateCreatureSpawn(whelpSpawn, grid, whelpSpawn, blockedTiles)) ?? "").includes("whelp's spawn tile"),
+  "a creature spawn on the start tile is refused",
+  (errorOf(() => validateCreatureSpawn(whelpSpawn, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "").includes("the start tile"),
 );
 const wallTile = TRAINING_GROUND_OBSTACLES[0];
 check(
   "a creature spawn inside an obstacle is refused",
-  (errorOf(() => validateCreatureSpawn({ col: wallTile.col, row: wallTile.row }, grid, whelpSpawn, blockedTiles)) ?? "").includes("on an obstacle"),
+  (errorOf(() => validateCreatureSpawn({ col: wallTile.col, row: wallTile.row }, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "").includes(
+    "on an obstacle",
+  ),
 );
 check(
   "a creature spawn outside the map is refused",
-  (errorOf(() => validateCreatureSpawn({ col: MAP_COLS, row: 0 }, grid, whelpSpawn, blockedTiles)) ?? "").includes("outside"),
+  (errorOf(() => validateCreatureSpawn({ col: grid.cols, row: 0 }, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "").includes("outside"),
+);
+check(
+  "a creature spawn error names the map",
+  (errorOf(() => validateCreatureSpawn(whelpSpawn, grid, whelpSpawn, blockedTiles, TRAINING_GROUND.name)) ?? "").startsWith(TRAINING_GROUND.name),
 );
 
 // 2. Roaming for a minute: stays in bounds, never inside an obstacle, and actually moves (REQ-17).
@@ -156,7 +164,7 @@ check(
 {
   const wallX = 100;
   const env: CreatureEnv = {
-    bounds: mapBounds(CREATURE_SIZE / 2),
+    bounds: mapBounds(CREATURE_SIZE / 2, grid.cols, grid.rows),
     isBlocked: (c: Vec2) => c.x + CREATURE_SIZE / 2 > wallX,
     blockedTiles: new Set<string>(),
     pickTarget: () => ({ x: 30, y: 50 }), // Roam target to the west, away from the wall.

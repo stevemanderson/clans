@@ -2,9 +2,8 @@
 // Run with `npm test`. Pure state and config only, so no Phaser is loaded.
 import { ENEMY_TYPES, EnemyType } from "../src/config/enemy-types";
 import { CREATURE_SPAWNS } from "../src/config/creature";
-import { MAP_COLS, MAP_ROWS } from "../src/config/map";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
-import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
+import { TRAINING_GROUND } from "../src/config/maps";
 import { createCreatureState, validateCreatureSpawns } from "../src/state/creature";
 import { bestiaryLines, findEnemyType, validateEnemyTypes } from "../src/state/enemy-types";
 import { createBlockedTiles } from "../src/state/obstacles";
@@ -27,8 +26,8 @@ function errorOf(fn: () => void): string | null {
   }
 }
 
-const grid = { cols: MAP_COLS, rows: MAP_ROWS };
-const whelpSpawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
+const grid = { cols: TRAINING_GROUND.cols, rows: TRAINING_GROUND.rows };
+const whelpSpawn = TRAINING_GROUND.start;
 const blocked = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
 const noop = (): { x: number; y: number } => ({ x: 0, y: 0 });
 
@@ -53,13 +52,13 @@ const noop = (): { x: number; y: number } => ({ x: 0, y: 0 });
   check("the unknown type error names the type", (message ?? "").includes('"ghoul"'), message ?? "no error");
 
   const bad = [{ col: 30, row: 8, type: "ghoul" }];
-  const spawnMessage = errorOf(() => validateCreatureSpawns(bad, grid, whelpSpawn, blocked));
+  const spawnMessage = errorOf(() => validateCreatureSpawns(bad, grid, whelpSpawn, blocked, TRAINING_GROUND.name));
   check("a spawn with an unknown type fails the startup check", spawnMessage !== null);
   check("the startup error names the unknown type", (spawnMessage ?? "").includes('"ghoul"'), spawnMessage ?? "no error");
 
   check(
     "every configured creature spawn names a known type and passes the startup check",
-    errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blocked)) === null,
+    errorOf(() => validateCreatureSpawns(CREATURE_SPAWNS, grid, whelpSpawn, blocked, TRAINING_GROUND.name)) === null,
   );
 }
 

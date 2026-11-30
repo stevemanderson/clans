@@ -22,30 +22,27 @@ export function createBlockedTiles(placements: readonly ObstaclePlacement[]): Re
 }
 
 // Checks the layout and throws on the first problem, so a bad map fails at startup, not as a silent overlap (PRD 05 edge cases).
-// Also checks that every open tile can be reached from the spawn point, so there are no walled-off pockets.
-export function validateObstacles(placements: readonly ObstaclePlacement[], grid: GridSize, spawn: TileCoord): void {
+// Also checks that every open tile can be reached from the start tile, so there are no walled-off pockets.
+// The error names `mapName` rather than a config file, since several maps share this check (Academy and Trials 02).
+export function validateObstacles(placements: readonly ObstaclePlacement[], grid: GridSize, start: TileCoord, mapName: string): void {
   const blocked = new Set<string>();
   for (const p of placements) {
     if (p.col < 0 || p.col >= grid.cols || p.row < 0 || p.row >= grid.rows) {
-      throw new Error(
-        `Obstacle ${p.kind} at (${p.col}, ${p.row}) is outside the ${grid.cols}x${grid.rows} map. Fix config/training-ground.ts.`,
-      );
+      throw new Error(`${mapName}: obstacle ${p.kind} at (${p.col}, ${p.row}) is outside the ${grid.cols}x${grid.rows} map.`);
     }
     const key = tileKey(p.col, p.row);
     if (blocked.has(key)) {
-      throw new Error(`Two obstacles on tile (${p.col}, ${p.row}). Fix config/training-ground.ts.`);
+      throw new Error(`${mapName}: obstacle at (${p.col}, ${p.row}) listed twice.`);
     }
     blocked.add(key);
-    if (p.col === spawn.col && p.row === spawn.row) {
-      throw new Error(
-        `Obstacle ${p.kind} is on the whelp's spawn tile (${spawn.col}, ${spawn.row}). Move it in config/training-ground.ts.`,
-      );
+    if (p.col === start.col && p.row === start.row) {
+      throw new Error(`${mapName}: obstacle ${p.kind} is on the start tile (${start.col}, ${start.row}).`);
     }
   }
 
-  // Flood fill over open tiles from the spawn point. Any open tile it misses is walled off.
-  const reached = new Set<string>([tileKey(spawn.col, spawn.row)]);
-  const queue: TileCoord[] = [spawn];
+  // Flood fill over open tiles from the start tile. Any open tile it misses is walled off.
+  const reached = new Set<string>([tileKey(start.col, start.row)]);
+  const queue: TileCoord[] = [start];
   while (queue.length > 0) {
     const { col, row } = queue.shift()!;
     for (const [dc, dr] of [
@@ -68,9 +65,7 @@ export function validateObstacles(placements: readonly ObstaclePlacement[], grid
     for (let col = 0; col < grid.cols; col++) {
       const key = tileKey(col, row);
       if (!blocked.has(key) && !reached.has(key)) {
-        throw new Error(
-          `Tile (${col}, ${row}) cannot be reached from the spawn point. Move an obstacle in config/training-ground.ts so it opens a path.`,
-        );
+        throw new Error(`${mapName}: tile (${col}, ${row}) cannot be reached from the start tile.`);
       }
     }
   }

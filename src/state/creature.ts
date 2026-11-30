@@ -57,20 +57,22 @@ export interface CreatureStep {
 }
 
 // Checks the creature's spawn tile at startup, so a bad spawn fails at startup and not as a creature inside an obstacle (PRD 06 edge cases).
+// The error names `mapName` rather than a config file, since several maps share this check (Academy and Trials 02).
 export function validateCreatureSpawn(
   spawn: TileCoord,
   grid: GridSize,
-  whelpSpawn: TileCoord,
+  start: TileCoord,
   blocked: ReadonlySet<string>,
+  mapName: string,
 ): void {
   if (spawn.col < 0 || spawn.col >= grid.cols || spawn.row < 0 || spawn.row >= grid.rows) {
-    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is outside the ${grid.cols}x${grid.rows} map. Fix config/creature.ts.`);
+    throw new Error(`${mapName}: creature spawn (${spawn.col}, ${spawn.row}) is outside the ${grid.cols}x${grid.rows} map.`);
   }
-  if (spawn.col === whelpSpawn.col && spawn.row === whelpSpawn.row) {
-    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is the whelp's spawn tile. Move it in config/creature.ts.`);
+  if (spawn.col === start.col && spawn.row === start.row) {
+    throw new Error(`${mapName}: creature spawn (${spawn.col}, ${spawn.row}) is the start tile.`);
   }
   if (blocked.has(`${spawn.col},${spawn.row}`)) {
-    throw new Error(`Creature spawn (${spawn.col}, ${spawn.row}) is on an obstacle. Move it in config/creature.ts.`);
+    throw new Error(`${mapName}: creature spawn (${spawn.col}, ${spawn.row}) is on an obstacle.`);
   }
 }
 
@@ -79,16 +81,17 @@ export function validateCreatureSpawn(
 export function validateCreatureSpawns(
   spawns: ReadonlyArray<TileCoord & { type: string }>,
   grid: GridSize,
-  whelpSpawn: TileCoord,
+  start: TileCoord,
   blocked: ReadonlySet<string>,
+  mapName: string,
 ): void {
   const seen = new Set<string>();
   for (const spawn of spawns) {
-    validateCreatureSpawn(spawn, grid, whelpSpawn, blocked);
+    validateCreatureSpawn(spawn, grid, start, blocked, mapName);
     findEnemyType(spawn.type);
     const key = `${spawn.col},${spawn.row}`;
     if (seen.has(key)) {
-      throw new Error(`Creature spawn (${key}) is listed twice. Remove the duplicate in config/creature.ts.`);
+      throw new Error(`${mapName}: creature spawn (${key}) is listed twice.`);
     }
     seen.add(key);
   }

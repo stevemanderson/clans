@@ -1,5 +1,5 @@
 // Movement rules for the whelp (PRD 03) and creatures (PRD 06). Pure functions with no Phaser import.
-import { MAP_BORDER_PX, MAP_HEIGHT_PX, MAP_WIDTH_PX } from "../config/map";
+import { MAP_BORDER_PX, TILE_SIZE } from "../config/map";
 
 export interface Vec2 {
   x: number;
@@ -48,13 +48,14 @@ export function nextPosition(
   return slideAxis(afterX, "y", from.y + y * step, bounds.minY, bounds.maxY, isBlocked);
 }
 
-// Where the centre of a square of half-size `half` can go: inside the map border, so the whole square stays visible.
-export function mapBounds(half: number): Bounds {
+// Where the centre of a square of half-size `half` can go on a map `cols` by `rows` tiles: inside the map
+// border, so the whole square stays visible. The map size comes from its definition (Academy and Trials 02).
+export function mapBounds(half: number, cols: number, rows: number): Bounds {
   return {
     minX: MAP_BORDER_PX + half,
     minY: MAP_BORDER_PX + half,
-    maxX: MAP_WIDTH_PX - MAP_BORDER_PX - half,
-    maxY: MAP_HEIGHT_PX - MAP_BORDER_PX - half,
+    maxX: cols * TILE_SIZE - MAP_BORDER_PX - half,
+    maxY: rows * TILE_SIZE - MAP_BORDER_PX - half,
   };
 }
 

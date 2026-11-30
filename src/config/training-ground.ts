@@ -3,7 +3,7 @@
 
 export type ObstacleKind = "wall" | "tree" | "rock";
 
-// One obstacle occupies one whole tile, in tile coordinates (see config/map.ts for the grid size).
+// One obstacle occupies one whole tile, in tile coordinates (see config/maps.ts for the training ground's grid size).
 export interface ObstaclePlacement {
   kind: ObstacleKind;
   col: number;
