@@ -52,8 +52,9 @@ Changes the Trial run step of **Academy and Trials: the core loop**: monsters do
 - None.
 
 ### Where to start
-- `src/config/trials.ts` (slice 07): grow the list into the full table. `src/config/enemy-types.ts:19` with `src/state/enemy-types.ts:14` `validateEnemyTypes()` is the model for a table and its startup check.
-- `src/state/creature.ts:79` `validateCreatureSpawns()` and `src/state/obstacles.ts:26` `validateObstacles()`: reuse them per Trial.
-- `src/state/inventory.ts:144` `validateItems()`: the check for reward items.
-- `src/scenes/AcademyScene.ts:509` `respawnCreatures()`: skip it in a Trial. `:532` `respawnWhelp()` uses the gate. Use the map's start tile.
-- New `src/state/trials.ts` with `tests/trials.test.ts`.
+- `src/config/trials.ts` (slice 07): `TrialDef` holds `id`, `name`, `description` and `map`. Grow it into the full table. The map's `creatureSpawns` are the monster spawns, and its `start` is the start tile. `src/config/maps.ts:45` `TRAINING_GROUND` moves into the entry. `src/config/enemy-types.ts` with `src/state/enemy-types.ts:14` `validateEnemyTypes()` is the model for a table and its startup check.
+- `src/state/trials.ts` already exists (slice 07) with `validateTrials()` (empty list, duplicate id, no name or description). Extend it rather than starting a new file. Reuse `src/state/maps.ts:94` `validateMap()`, which already runs `validateObstacles()` and `validateCreatureSpawns()` (`src/state/creature.ts:81`) and names the map. Make sure each error also names the Trial.
+- `src/state/inventory.ts:171` `validateItems()`: the check for reward items.
+- `src/scenes/AcademyScene.ts:488` `startTrial()` restarts the scene with `{ party, map: trial.map }`, so each run already gets fresh creatures from `freshCreatureStates()` (`:789`). Pass the Trial itself so the scene knows it is in one. `:221` calls `validateTrials()` at startup.
+- `src/scenes/AcademyScene.ts:729` `respawnCreatures()`: skip it in a Trial. `:752` `respawnWhelp()` uses `this.map.respawn` (the gate). In a Trial, use the start tile.
+- Tests: the slice 07 Trials checks live in `tests/phase.test.ts:75`. Move them into a new `tests/trials.test.ts` with this slice's cases.
