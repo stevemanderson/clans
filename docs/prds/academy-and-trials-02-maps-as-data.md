@@ -49,6 +49,7 @@ None. The training ground behaves as it does now.
 - `src/config/map.ts`: `MAP_COLS`, `MAP_ROWS`, `ACADEMY_GATE_*`. The tile size stays a constant, and the rest moves into the definition.
 - `src/config/training-ground.ts` and `src/config/creature.ts:7` `CREATURE_SPAWNS`: the training ground's definition is built from these. A new `src/config/maps.ts` holds the type and the training ground entry.
 - `src/state/movement.ts:52` `mapBounds()` reads the constants. Give it the map size.
-- `src/entities/Whelp.ts:30` checks the spawn against `MAP_COLS`/`MAP_ROWS`, and `:57` calls `mapBounds`.
-- `src/scenes/AcademyScene.ts:168-193` (the checks and setup in `create()`), `:583` (camera clamp), `:617` `drawMap()`.
+- `src/entities/Whelp.ts:31` checks the spawn against `MAP_COLS`/`MAP_ROWS`, and `:62` calls `mapBounds`.
+- `src/scenes/AcademyScene.ts:172-192` (the checks and setup in `create()`), `:589` (camera clamp: `sharedCentre` with `MAP_WIDTH_PX`/`MAP_HEIGHT_PX`), `:623` `drawMap()`.
+- `src/scenes/AcademyScene.ts:318` (mid-game join) and `:539` (respawn) place whelps near `ACADEMY_GATE_*`. Both read the respawn tile from the definition.
 - `src/state/obstacles.ts:26` `validateObstacles()` and `src/state/creature.ts:79` `validateCreatureSpawns()`: their messages name the config file. Pass the map's name instead.
