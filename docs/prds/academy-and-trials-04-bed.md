@@ -51,7 +51,8 @@ flowchart LR
 - **Sleeping feedback:** "Rested" is a placeholder for a real sleep effect.
 
 ### Where to start
-- `src/config/maps.ts` (from slice 02, Academy entry from slice 03): add a bed per dorm room.
+- `src/config/academy.ts:10` `interface DormRoom` and `:73` `ACADEMY_DORMS` (slice 03): add a bed to each dorm room. The `ACADEMY` entry in `src/config/maps.ts:67` reads them.
+- `src/state/maps.ts:25`: the per-dorm checks in `validateMap()`. Add the bed checks (inside its own room, tiles next to it reachable) here, naming the map and the dorm as the spawn check does.
 - `src/config/training-ground.ts:4` `ObstacleKind` and `src/entities/Obstacles.ts`: the model for a blocking tile drawn by kind. Add `bed`.
 - `src/state/whelpStats.ts:102` `restoreFullHp()`: the heal.
 - `src/scenes/AcademyScene.ts:318` `movePlayers()`: read each device's `confirm` press here, as `swing()` reads `attack`.
