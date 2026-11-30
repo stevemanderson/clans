@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS } from "../config/players";
 import { InputActions } from "../input/InputActions";
+import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
 import { createParty } from "../state/party";
 
@@ -63,10 +64,11 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     // Any joined device's start begins the game with everyone who has joined. The Academy gets the party, built
-    // here in join order, so each whelp's progress lives outside the scene from the start (Academy and Trials 01, REQ-94).
+    // here in join order, so each whelp's progress lives outside the scene from the start (Academy and Trials 01,
+    // REQ-94), and starts in the Academy's dorm rooms, not the training ground (Academy and Trials 03, REQ-76).
     const starter = this.joined.find((e) => this.actions.frame(e.device)?.pressed.has("menu"));
     if (starter && canStart(this.joined.length)) {
-      this.scene.start("AcademyScene", { party: createParty(this.joined.map((e) => e.device)) });
+      this.scene.start("AcademyScene", { party: createParty(this.joined.map((e) => e.device)), map: ACADEMY });
       return;
     }
 

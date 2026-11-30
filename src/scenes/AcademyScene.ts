@@ -1,8 +1,8 @@
 import Phaser from "phaser";
 import { CREATURE_SIZE } from "../config/creature";
 import { MAP_BORDER_PX, TILE_SIZE } from "../config/map";
-import { MapDef, TRAINING_GROUND } from "../config/maps";
-import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE } from "../config/players";
+import { ACADEMY, MapDef, TRAINING_GROUND } from "../config/maps";
+import { KEYBOARD_DEVICE, WHELP_COLORS } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
@@ -12,7 +12,7 @@ import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/cr
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
-import { MENU_TEXT_DEPTH, MenuContext } from "../entities/MenuPage";
+import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
 import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
@@ -36,14 +36,14 @@ import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
-import { mapSizePx, validateMap } from "../state/maps";
+import { allInZone, mapSizePx, validateMap } from "../state/maps";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
-import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
-import { createParty, joinParty, Party, PartyMember } from "../state/party";
+import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { createParty, Party, PartyMember } from "../state/party";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
@@ -53,7 +53,9 @@ import { Blocked, mapBounds, Vec2 } from "../state/movement";
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
-const JOIN_TEXT_DEPTH = MENU_TEXT_DEPTH + 1;
+// Placeholder floor colour for a door tile (Academy and Trials 03, scope): the front door and the temporary
+// door to and from the training ground. Real art is later work.
+const DOOR_COLOR = 0xd9c25a;
 
 // One joined player: the device that drives a whelp, that whelp's own attack and aim (same-screen-multiplayer-01, REQ-30),
 // and its respawn timer, which is set while the whelp is down (same-screen-multiplayer-03, REQ-35).
@@ -81,7 +83,10 @@ interface GroundDrop {
   shape: GroundLoot;
 }
 
-// Academy map: a flat ground grid inside a visible boundary, with obstacles from the training ground definition (PRD 05).
+// The world scene for any map (Academy and Trials 02): a flat ground grid inside a visible boundary, with the map definition's obstacles (PRD 05).
+// After the lobby, every whelp starts in the Academy, its own safe dorm room, not the training ground (Academy and Trials 03, REQ-74, REQ-76).
+// A safe map's attack input does nothing and it has no creatures or loot. Until the front door starts a Trial (a later slice), a temporary
+// door in the Academy and a temporary exit in the training ground move the whole joined group between them, keeping its progress (REQ-96).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). Each joined whelp has its own bottom status strip showing its HP, level and XP (PRD 04, PRD 02).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
@@ -92,9 +97,9 @@ interface GroundDrop {
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
 // Each level reached grants a stat point, spent on the Stats tab. Attack sets the damage of each swing, and Defence reduces contact damage (PRD 11).
 // Each creature takes its stats from its enemy type in config/enemy-types.ts, and the Bestiary tab lists those types (PRD 12).
-// Same-screen multiplayer (slice 01): the lobby (LobbyScene) joins the devices, and each joined device starts with a whelp. A device that
-// joins later, with its confirm input, gets a whelp at the gate, up to four whelps. Each whelp is driven only by its own device (REQ-28 to REQ-30).
-// A joystick that is unplugged freezes its whelp until the same joystick comes back (REQ-37). The menu opens from any joined device,
+// Same-screen multiplayer (slice 01): the lobby (LobbyScene) joins the devices, and each joined device starts with a whelp, up to four.
+// Joining only happens in the lobby; there is no mid-game join (Academy and Trials 03, REQ-77). Each whelp is driven only by its own
+// device (REQ-30). A joystick that is unplugged freezes its whelp until the same joystick comes back (REQ-37). The menu opens from any joined device,
 // and the device that opened it drives the tabs (REQ-36).
 // The shared camera zooms in close on a lone whelp, and zooms out just far enough to keep every living whelp in view as several spread (same-screen-multiplayer-02, REQ-31).
 // Each joined whelp has its own status strip (REQ-34).
@@ -138,8 +143,6 @@ export class AcademyScene extends Phaser.Scene {
   private menu!: PauseMenu;
   // The player whose device opened the menu, or null while the menu is closed.
   private menuOwner: Player | null = null;
-  private joinText!: Phaser.GameObjects.Text;
-  private joinMessageSec = 0;
 
   constructor() {
     super("AcademyScene");
@@ -163,7 +166,6 @@ export class AcademyScene extends Phaser.Scene {
     this.projectiles = [];
     this.groundLoot = [];
     this.frameHits = [];
-    this.joinMessageSec = 0;
 
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
@@ -204,21 +206,19 @@ export class AcademyScene extends Phaser.Scene {
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
     this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()) }; // Swapped for the opener's stats, inventory and gear when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
-    this.joinText = this.add
-      .text(0, 0, JOIN_REFUSED_TEXT, { fontFamily: "monospace", color: "#e8edf5", backgroundColor: "#141826", padding: { x: 6, y: 4 } })
-      .setDepth(JOIN_TEXT_DEPTH)
-      .setVisible(false);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
-    this.cameras.main.ignore([...this.menu.objects, this.joinText]);
+    this.cameras.main.ignore(this.menu.objects);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
     this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
 
-    // One whelp per member of the party (same-screen-multiplayer-01). Each starts on the open tile nearest the spawn,
-    // showing that member's progress (Academy and Trials 01, REQ-94).
-    for (const member of this.party) {
-      this.players.push(newPlayer(member, this.addWhelp(this.freeTileNear(spawn), member)));
-    }
+    // One whelp per member of the party (same-screen-multiplayer-01), showing that member's progress (Academy and
+    // Trials 01, REQ-94). On a map with dorm rooms, each whelp appears on its own room's spawn tile, by join
+    // order (Academy and Trials 03, REQ-76); otherwise, on the open tile nearest the map's start tile.
+    this.party.forEach((member, i) => {
+      const tile = this.map.dorms ? this.map.dorms.find((d) => d.owner === i)!.spawn : this.freeTileNear(spawn);
+      this.players.push(newPlayer(member, this.addWhelp(tile, member)));
+    });
     this.layout(this.scale.width, this.scale.height);
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
@@ -234,17 +234,14 @@ export class AcademyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = delta / 1000;
     this.actions.update();
-    this.joinMessageSec = Math.max(0, this.joinMessageSec - dtSec);
 
-    // While the menu is open, nothing else runs: no whelp moves, nobody joins, and every creature holds still (PRD 09, REQ-27).
+    // While the menu is open, nothing else runs: no whelp moves, and every creature holds still (PRD 09, REQ-27).
     // The menu gets the opener's presses, so its tabs and page respond only to that device (REQ-36).
     if (this.updateMenu()) {
-      this.showJoinText();
       return;
     }
 
     this.frameHits = [];
-    this.handleJoins();
     this.movePlayers(dtSec);
     this.pickUpLoot();
     this.stepProjectiles(dtSec);
@@ -253,10 +250,12 @@ export class AcademyScene extends Phaser.Scene {
     this.settleDefeats(dtSec);
     this.respawnCreatures(dtSec);
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
+    if (this.checkDoor()) {
+      return;
+    }
 
     this.updateHud();
     this.followWhelps(dtSec);
-    this.showJoinText();
   }
 
   // One menu at a time. A joined device's menu press opens it when it is closed, and that device owns it. Only the owner's menu press
@@ -298,29 +297,20 @@ export class AcademyScene extends Phaser.Scene {
     this.menu.closeMenu();
   }
 
-  // A device that has not joined joins in the game with its confirm input (REQ-28).
-  private handleJoins(): void {
-    for (const device of this.actions.devices()) {
-      const frame = this.actions.frame(device);
-      if (!frame || this.players.some((p) => p.device === device)) {
-        continue;
-      }
-      if (frame.pressed.has("confirm")) {
-        this.joinNewWhelp(device);
-      }
+  // Every joined whelp standing on the map's door tiles, with nobody down, moves the whole group to the other
+  // map, carrying the party as-is (Academy and Trials 03, REQ-96). A whelp that is down cannot stand on a door
+  // (it is off the map), so the group waits for it to respawn. True when the transition fired, so the caller
+  // skips the rest of this frame's update.
+  private checkDoor(): boolean {
+    if (!this.map.doorTiles || this.players.length === 0 || this.players.some((p) => p.respawn !== null)) {
+      return false;
     }
-  }
-
-  // Makes a whelp at the gate for this device, or refuses the join with a message when four whelps are in (REQ-29).
-  // Adds a member to the party, outside the scene, so a mid-game join's progress also outlives the scene (REQ-94).
-  private joinNewWhelp(device: DeviceId): void {
-    if (!canJoin(this.whelps.length)) {
-      this.joinMessageSec = JOIN_MESSAGE_SEC;
-      return;
+    const positions = this.players.map((p) => tileOf(p.whelp.position));
+    if (!allInZone(positions, this.map.doorTiles)) {
+      return false;
     }
-    const member = joinParty(this.party, device);
-    const whelp = this.addWhelp(this.freeTileNear(this.map.respawn), member);
-    this.players.push(newPlayer(member, whelp));
+    this.scene.start("AcademyScene", { party: this.party, map: this.map.safe ? TRAINING_GROUND : ACADEMY });
+    return true;
   }
 
   // Each joined whelp moves, aims and swings from its own device (REQ-30). A device that is not connected leaves its whelp where it is (REQ-37).
@@ -604,10 +594,6 @@ export class AcademyScene extends Phaser.Scene {
     this.hudStrips.forEach((strip, i) => strip.update(this.whelps[i].stats));
   }
 
-  private showJoinText(): void {
-    this.joinText.setVisible(this.joinMessageSec > 0 && this.menuOwner === null);
-  }
-
   // Sizes the map area above the strip, then the strips in the band below it, for the current screen size.
   private layout(width: number, height: number): void {
     const strip = stripHeight(height);
@@ -615,8 +601,6 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera.setViewport(0, 0, width, height);
     this.layoutHud(width, height);
     this.menu.layout(width, height);
-    const fontPx = Math.max(12, Math.round(Math.min(width, height) * 0.04));
-    this.joinText.setFontSize(fontPx).setOrigin(0.5, 0).setPosition(Math.round(width / 2), 8);
     if (this.whelps.length > 0) {
       this.followWhelps(0, true);
     }
@@ -635,6 +619,19 @@ export class AcademyScene extends Phaser.Scene {
 
     g.fillStyle(GROUND_COLOR, 1);
     g.fillRect(0, 0, width, height);
+
+    // Each dorm room's floor gets a tint in its owner's join colour, and every door tile a marker colour:
+    // placeholder floor colours standing in for real Academy art (Academy and Trials 03, scope).
+    for (const dorm of this.map.dorms ?? []) {
+      g.fillStyle(WHELP_COLORS[dorm.owner % WHELP_COLORS.length], 0.25);
+      for (const tile of dorm.tiles) {
+        g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+      }
+    }
+    g.fillStyle(DOOR_COLOR, 0.6);
+    for (const tile of [...(this.map.frontDoor ?? []), ...(this.map.doorTiles ?? [])]) {
+      g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
 
     // Grid lines are 1px filled rects on whole-pixel positions so they stay sharp.
     g.fillStyle(GRID_COLOR, 1);
