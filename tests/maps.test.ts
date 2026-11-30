@@ -1,7 +1,7 @@
 // Checks for map definitions (Academy and Trials 02, REQ-95): the training ground definition and the startup
 // checks every map shares. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { MapDef, TRAINING_GROUND } from "../src/config/maps";
-import { validateMap } from "../src/state/maps";
+import { ACADEMY, MapDef, TRAINING_GROUND } from "../src/config/maps";
+import { allInZone, validateMap } from "../src/state/maps";
 
 let failures = 0;
 
@@ -82,6 +82,43 @@ check(
 {
   const safe: MapDef = { ...SMALL_MAP, creatureSpawns: [], safe: true };
   check("a safe map with no creatures passes its checks", errorOf(() => validateMap(safe)) === null);
+}
+
+// Academy checks (Academy and Trials 03, REQ-74..77, REQ-96).
+check("the academy definition passes its own checks", errorOf(() => validateMap(ACADEMY)) === null);
+check("the academy is safe", ACADEMY.safe);
+check("the academy has four dorm rooms", (ACADEMY.dorms ?? []).length === 4, `${(ACADEMY.dorms ?? []).length}`);
+check("each dorm's owner is its join index", (ACADEMY.dorms ?? []).every((d, i) => d.owner === i));
+check("the training ground has a temporary exit", (TRAINING_GROUND.doorTiles ?? []).length > 0);
+
+// REQ-75: sealing a dorm's only doorway makes its floor unreachable, and the error names the map.
+{
+  const dorm3Gap = [
+    { col: 3, row: 12 },
+    { col: 4, row: 12 },
+  ];
+  const sealed: MapDef = { ...ACADEMY, obstacles: [...ACADEMY.obstacles, ...dorm3Gap.map((t) => ({ kind: "wall" as const, ...t }))] };
+  const message = errorOf(() => validateMap(sealed));
+  check("sealing a dorm's doorway throws", message !== null, message ?? "no error");
+  check("the error names the academy", (message ?? "").includes(ACADEMY.name), message ?? "no error");
+}
+
+// REQ-75: walling over the front door itself throws, distinct from the general reachability check (the general
+// check would not catch this, since a walled tile is no longer an "unreachable open tile" to find).
+{
+  const frontDoorTile = (ACADEMY.frontDoor ?? [])[0];
+  const walled: MapDef = { ...ACADEMY, obstacles: [...ACADEMY.obstacles, { kind: "wall" as const, ...frontDoorTile }] };
+  const message = errorOf(() => validateMap(walled));
+  check("walling over the front door throws", message !== null, message ?? "no error");
+  check("the error names the academy", (message ?? "").includes(ACADEMY.name), message ?? "no error");
+}
+
+// REQ-96: a door only fires once every joined whelp, with nobody missing, stands on it.
+{
+  const zone = TRAINING_GROUND.doorTiles!;
+  check("everyone on the door tiles is ready to move", allInZone(zone, zone));
+  check("one whelp off the door tiles is not ready", !allInZone([zone[0], { col: 0, row: 0 }], zone));
+  check("nobody standing anywhere is not ready", !allInZone([], zone));
 }
 
 if (failures > 0) {

@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy and Trials 03: Academy hub map](2026-11-30-academy-and-trials-03-academy-hub-map.md) — the safe Academy map with four dorm rooms (owned by join order) and a front door that does nothing yet; a temporary door and exit move the whole group to and from the training ground; the mid-game join is removed · state, config, scene, map, validation, test
 - [Academy and Trials 02: maps as data](2026-11-30-academy-and-trials-02-maps-as-data.md) — the scene runs any map definition (size, obstacles, start/respawn tiles, creature spawns, safe flag); the training ground is the first instance, built from its existing constants · state, config, map, validation, test
 - [Academy and Trials 01: party outlives the scene](2026-11-30-academy-and-trials-01-party-state.md) — whelp stats and inventory moved out of the Whelp entity into a party record outside the scene, so a scene restart with the same party keeps all of it · state, party, phaser, entity, test
 - [Standard controls](2026-11-29-controls-standard.md) — every binding is one table in src/config/input.ts, with gamepad models as profile rows; the reference doc is generated from it and a test fails when it is stale; aim is the mouse on the keyboard device · config, input, menu, controls, docs, test

@@ -2,7 +2,7 @@
 // a whelp's progress outside any scene. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { padDevice, whelpColor } from "../src/state/players";
 import { KEYBOARD_DEVICE } from "../src/config/players";
-import { createParty, findMember, joinParty } from "../src/state/party";
+import { createParty, findMember } from "../src/state/party";
 import { itemDef } from "../src/config/items";
 import { addItem } from "../src/state/inventory";
 import { grantXp } from "../src/state/xp";
@@ -45,15 +45,6 @@ function check(name: string, ok: boolean, detail = ""): void {
   const other = findMember(party, padDevice(0))!;
   check("a different device's member is untouched", other.stats.xp === 0 && other.stats.level === 1);
   check("an unjoined device has no member", findMember(party, padDevice(1)) === undefined);
-}
-
-// REQ-28, REQ-94: a mid-game join adds a member to the party, at the end, with the next join colour.
-{
-  const party = createParty([KEYBOARD_DEVICE]);
-  const joined = joinParty(party, padDevice(0));
-  check("the party grows by one", party.length === 2);
-  check("the new member is the one returned", party[1] === joined);
-  check("its colour follows its place in the party", joined.color === whelpColor(1));
 }
 
 // Edge case: the game started without the lobby gets a one-member party for the keyboard.

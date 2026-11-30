@@ -37,11 +37,3 @@ export function createParty(devices: readonly DeviceId[]): Party {
 export function findMember(party: Party, device: DeviceId): PartyMember | undefined {
   return party.find((m) => m.device === device);
 }
-
-// Adds a member to the party for a device that joins mid-game (REQ-28), after the lobby. Its colour follows its
-// place at the end of the party. Returns the new member.
-export function joinParty(party: Party, device: DeviceId): PartyMember {
-  const member = createPartyMember(device, party.length);
-  party.push(member);
-  return member;
-}

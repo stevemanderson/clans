@@ -8,8 +8,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Academy and Trials
 
-- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-94, REQ-95 built
-- [03 Academy hub map](academy-and-trials-03-academy-hub-map.md) — safe Academy with four dorm rooms and the front door; temporary doors to the training ground; lobby-only join · draft
+- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-94, REQ-95, REQ-74..77, REQ-96 built
 - [04 Bed](academy-and-trials-04-bed.md) — the use action next to a fixture; your own bed fully heals · draft
 - [05 Chest](academy-and-trials-05-chest.md) — a 12x12 per-player chest page, moving stacks between chest and bag · draft
 - [06 Ready area](academy-and-trials-06-ready-area.md) — a ready area at the front door, shown on each HUD strip · draft
@@ -26,3 +25,4 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 - [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, and standard controls · completed
 - [Academy and Trials 01: Party outlives the scene](academy-and-trials-01-party-state.md) — Each whelp's level, XP, stats and bag live on the Whelp entity inside AcademyScene, and create() builds them fresh.
 - [Academy and Trials 02: Maps as data](academy-and-trials-02-maps-as-data.md) — The game's one map is built from module constants: MAP_COLS and MAP_ROWS, the gate tile, TRAINING_GROUND_OBSTACLES and CREATURE_SPAWNS.
+- [Academy and Trials 03: Academy hub map](academy-and-trials-03-academy-hub-map.md) — The game starts in the training ground, fighting.

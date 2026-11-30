@@ -1,5 +1,7 @@
 // Map definitions (Academy and Trials 02, REQ-95): one scene runs any map, built from this data.
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
+import { ACADEMY_COLS, ACADEMY_DOOR_TILES, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_ROWS } from "./academy";
+import type { DormRoom } from "./academy";
 import { CREATURE_SPAWNS } from "./creature";
 import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
 import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
@@ -27,6 +29,15 @@ export interface MapDef {
   respawn: MapTile;
   creatureSpawns: readonly MapCreatureSpawn[];
   safe: boolean;
+  // Four dorm rooms, one per joinable whelp, by join order (Academy and Trials 03, REQ-76). Only the Academy has these.
+  dorms?: readonly DormRoom[];
+  // The marked opening in the outer wall (REQ-75). It does nothing yet (slice 06 adds its ready area).
+  frontDoor?: readonly MapTile[];
+  // A few tiles that move the whole joined group to the other map, once every joined whelp is up and standing on
+  // them (REQ-96): the Academy's door to the training ground, or the training ground's exit back to the dorm
+  // rooms. Temporary: removed once the front door itself starts a Trial (slice 07) and a completed Trial returns
+  // the group on its own (slice 10).
+  doorTiles?: readonly MapTile[];
 }
 
 // The training ground (PRD 01 and 05), as one definition. Built from the constants it has always used;
@@ -43,4 +54,26 @@ export const TRAINING_GROUND: MapDef = {
   respawn: { col: 20, row: 26 },
   creatureSpawns: CREATURE_SPAWNS,
   safe: false,
+  // The temporary exit back to the Academy's dorm rooms (Academy and Trials 03, REQ-96), clear of obstacles.
+  doorTiles: [
+    { col: 19, row: 3 },
+    { col: 20, row: 3 },
+  ],
+};
+
+// The Academy (Academy and Trials 03, REQ-74..77, REQ-96): a safe hub with four dorm rooms and a front door,
+// placeholder layout (src/config/academy.ts). Each joined whelp starts, and returns from the training ground,
+// on its own dorm room's spawn tile.
+export const ACADEMY: MapDef = {
+  name: "academy",
+  cols: ACADEMY_COLS,
+  rows: ACADEMY_ROWS,
+  obstacles: ACADEMY_OBSTACLES,
+  start: ACADEMY_DORMS[0].spawn,
+  respawn: ACADEMY_DORMS[0].spawn,
+  creatureSpawns: [],
+  safe: true,
+  dorms: ACADEMY_DORMS,
+  frontDoor: ACADEMY_FRONT_DOOR,
+  doorTiles: ACADEMY_DOOR_TILES,
 };
