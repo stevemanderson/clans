@@ -63,6 +63,7 @@ stateDiagram-v2
 ### Where to start
 - `src/entities/PauseMenu.ts:33`: the model for a screen-space panel drawn by the HUD camera. A new `src/entities/TrialSelect.ts` follows it.
 - `src/state/menu.ts:19` `menuPresses()` and `:50` `stepRow()`: the presses and cursor rules to reuse, read for every joined device rather than one owner.
-- `src/scenes/AcademyScene.ts:226` `update()`: the menu gate at `:233` is where the phase check goes.
-- `src/state/ready.ts` (slice 06): add the re-enter rule.
+- `src/scenes/AcademyScene.ts:255` `update()`: the pause menu gate at `:290` (`menuOwner`) is where the phase check goes. The ready check for the HUD strips is at `:671`.
+- `src/state/ready.ts:7` `isReady()` (slice 06): add the re-enter rule beside it.
+- The temporary door to remove: `src/config/academy.ts:106`, and its handling described at `src/scenes/AcademyScene.ts:96`.
 - New `src/state/phase.ts` and `src/config/trials.ts`, with `tests/phase.test.ts`.
