@@ -29,3 +29,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [01 Party outlives the scene](academy-and-trials-01-party-state.md) — whelp progress held in one party record outside the scene, so it survives a map change · completed
 - [02 Maps as data](academy-and-trials-02-maps-as-data.md) — one scene runs any map definition; the training ground becomes the first · completed
 - [03 Academy hub map](academy-and-trials-03-academy-hub-map.md) — safe Academy with four dorm rooms and the front door; temporary doors to and from the training ground; lobby-only join · completed
+- [04 Bed](academy-and-trials-04-bed.md) — the use action next to a fixture; your own bed fully heals · completed

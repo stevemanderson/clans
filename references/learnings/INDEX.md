@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy and Trials 04: Bed](2026-11-30-academy-and-trials-04-bed.md) — each dorm room gets a bed; the confirm input next to a fixture (any of its eight neighbours) uses the nearest one, healing only its owner to full HP; adjacency and ownership are pure functions reused by the chest · state, config, scene, entity, phaser, validation, test
 - [Academy and Trials 03: Academy hub map](2026-11-30-academy-and-trials-03-academy-hub-map.md) — the safe Academy map with four dorm rooms (owned by join order) and a front door that does nothing yet; a temporary door and exit move the whole group to and from the training ground; the mid-game join is removed · state, config, scene, map, validation, test
 - [Academy and Trials 02: maps as data](2026-11-30-academy-and-trials-02-maps-as-data.md) — the scene runs any map definition (size, obstacles, start/respawn tiles, creature spawns, safe flag); the training ground is the first instance, built from its existing constants · state, config, map, validation, test
 - [Academy and Trials 01: party outlives the scene](2026-11-30-academy-and-trials-01-party-state.md) — whelp stats and inventory moved out of the Whelp entity into a party record outside the scene, so a scene restart with the same party keeps all of it · state, party, phaser, entity, test

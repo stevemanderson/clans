@@ -113,6 +113,55 @@ check("the training ground has a temporary exit", (TRAINING_GROUND.doorTiles ?? 
   check("the error names the academy", (message ?? "").includes(ACADEMY.name), message ?? "no error");
 }
 
+// REQ-78: each Academy dorm's bed is inside its own room, and reachable.
+check("every academy dorm has a bed", (ACADEMY.dorms ?? []).every((d) => d.bed));
+
+// REQ-78: a bed outside its own dorm's floor tiles throws.
+{
+  const bad: MapDef = {
+    name: "test map",
+    cols: 8,
+    rows: 8,
+    obstacles: [{ kind: "bed", col: 4, row: 4 }],
+    start: { col: 0, row: 0 },
+    respawn: { col: 0, row: 0 },
+    creatureSpawns: [],
+    safe: true,
+    dorms: [{ owner: 0, tiles: [{ col: 1, row: 1 }], spawn: { col: 1, row: 1 }, bed: { col: 4, row: 4 } }],
+  };
+  const message = errorOf(() => validateMap(bad));
+  check("a bed outside its own room throws", message !== null, message ?? "no error");
+  check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
+}
+
+// REQ-78: a bed walled in on all eight sides has nowhere for its owner to stand, and throws.
+{
+  const bad: MapDef = {
+    name: "test map",
+    cols: 8,
+    rows: 8,
+    obstacles: [
+      { kind: "bed", col: 4, row: 4 },
+      { kind: "wall", col: 3, row: 3 },
+      { kind: "wall", col: 4, row: 3 },
+      { kind: "wall", col: 5, row: 3 },
+      { kind: "wall", col: 3, row: 4 },
+      { kind: "wall", col: 5, row: 4 },
+      { kind: "wall", col: 3, row: 5 },
+      { kind: "wall", col: 4, row: 5 },
+      { kind: "wall", col: 5, row: 5 },
+    ],
+    start: { col: 0, row: 0 },
+    respawn: { col: 0, row: 0 },
+    creatureSpawns: [],
+    safe: true,
+    dorms: [{ owner: 0, tiles: [{ col: 4, row: 4 }], spawn: { col: 0, row: 0 }, bed: { col: 4, row: 4 } }],
+  };
+  const message = errorOf(() => validateMap(bad));
+  check("a bed caged on all eight sides throws", message !== null, message ?? "no error");
+  check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
+}
+
 // REQ-96: a door only fires once every joined whelp, with nobody missing, stands on it.
 {
   const zone = TRAINING_GROUND.doorTiles!;

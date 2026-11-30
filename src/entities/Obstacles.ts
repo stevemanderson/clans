@@ -11,6 +11,9 @@ const TREE_HIGHLIGHT = 0x4f8f4c;
 const ROCK_BODY = 0x8a8a8f;
 const ROCK_TOP = 0xa9a9af;
 const ROCK_SHADOW = 0x55555a;
+const BED_FRAME = 0x6b4423;
+const BED_SHEET = 0xd7dce6;
+const BED_PILLOW = 0xf4f1e6;
 
 // Above the ground (depth 0), below the whelp (depth 10).
 const OBSTACLE_DEPTH = 5;
@@ -53,6 +56,9 @@ function ensureTexture(scene: Phaser.Scene, kind: ObstacleKind): void {
     case "rock":
       drawRock(g);
       break;
+    case "bed":
+      drawBed(g);
+      break;
   }
   g.generateTexture(key, TILE_SIZE, TILE_SIZE);
   g.destroy();
@@ -90,4 +96,14 @@ function drawRock(g: Phaser.GameObjects.Graphics): void {
   g.fillRect(3, 5, 6, 2);
   g.fillStyle(ROCK_SHADOW, 1);
   g.fillRect(2, 12, 12, 2);
+}
+
+// A low frame with a sheet and a pillow at the head (Academy and Trials 04, placeholder art).
+function drawBed(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(BED_FRAME, 1);
+  g.fillRect(1, 2, 14, 12);
+  g.fillStyle(BED_SHEET, 1);
+  g.fillRect(2, 6, 12, 7);
+  g.fillStyle(BED_PILLOW, 1);
+  g.fillRect(2, 3, 12, 3);
 }

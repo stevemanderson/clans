@@ -16,6 +16,7 @@ import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
 import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
+import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
@@ -37,6 +38,7 @@ import { WeaponDef } from "../config/weapons";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
 import { allInZone, mapSizePx, validateMap } from "../state/maps";
+import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
@@ -61,6 +63,8 @@ const DOOR_COLOR = 0xd9c25a;
 // and its respawn timer, which is set while the whelp is down (same-screen-multiplayer-03, REQ-35).
 interface Player {
   device: DeviceId;
+  // Join order (Academy and Trials 04, REQ-78): which dorm's fixtures, such as its bed, are this whelp's own.
+  owner: number;
   whelp: Whelp;
   attack: AttackState;
   aim: AimState;
@@ -131,6 +135,8 @@ export class AcademyScene extends Phaser.Scene {
   private gridSize!: GridSize;
   private blockedTiles!: ReadonlySet<string>;
   private pickTarget!: () => Vec2;
+  // Every usable fixture on this map, such as each dorm's bed (Academy and Trials 04, REQ-78). Empty on a map with no dorms.
+  private fixtures: Fixture[] = [];
   obstacles!: Obstacles;
   actions!: InputActions;
   // One status strip per joined whelp, in join order (REQ-34).
@@ -182,6 +188,7 @@ export class AcademyScene extends Phaser.Scene {
     this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
     this.gridSize = grid;
     this.blockedTiles = blockedTiles;
+    this.fixtures = (this.map.dorms ?? []).map((dorm) => ({ kind: "bed" as const, owner: dorm.owner, tile: dorm.bed }));
 
     // Roam targets are open tile centres.
     const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
@@ -217,7 +224,7 @@ export class AcademyScene extends Phaser.Scene {
     // order (Academy and Trials 03, REQ-76); otherwise, on the open tile nearest the map's start tile.
     this.party.forEach((member, i) => {
       const tile = this.map.dorms ? this.map.dorms.find((d) => d.owner === i)!.spawn : this.freeTileNear(spawn);
-      this.players.push(newPlayer(member, this.addWhelp(tile, member)));
+      this.players.push(newPlayer(i, member, this.addWhelp(tile, member)));
     });
     this.layout(this.scale.width, this.scale.height);
 
@@ -313,8 +320,9 @@ export class AcademyScene extends Phaser.Scene {
     return true;
   }
 
-  // Each joined whelp moves, aims and swings from its own device (REQ-30). A device that is not connected leaves its whelp where it is (REQ-37).
-  // A whelp that is down does nothing until it respawns (REQ-35). The hits of the frame are credited once all whelps have acted (REQ-32).
+  // Each joined whelp moves, aims, swings and uses a fixture from its own device (REQ-30). A device that is not
+  // connected leaves its whelp where it is (REQ-37). A whelp that is down does nothing until it respawns
+  // (REQ-35). The hits of the frame are credited once all whelps have acted (REQ-32).
   private movePlayers(dtSec: number): void {
     for (const p of this.players) {
       const frame = this.actions.frame(p.device);
@@ -325,6 +333,24 @@ export class AcademyScene extends Phaser.Scene {
       const mouseDir = frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null;
       p.aim = stepAim(p.aim, frame.stickAim, mouseDir, frame.move);
       this.swing(p, frame, dtSec);
+      this.useFixture(p, frame);
+    }
+  }
+
+  // The use action (Academy and Trials 04, REQ-78): on a confirm press, a whelp next to a fixture (any of the
+  // eight tiles around it) uses the nearest one, if it owns it. Using a fixture that is not this whelp's own
+  // does nothing. A bed heals its owner to full HP and shows "Rested" feedback, even already at full HP.
+  private useFixture(p: Player, frame: DeviceFrame): void {
+    if (!frame.pressed.has("confirm")) {
+      return;
+    }
+    const fixture = nearestFixture(tileOf(p.whelp.position), this.fixtures);
+    if (!fixture || !ownsFixture(p.owner, fixture)) {
+      return;
+    }
+    if (fixture.kind === "bed") {
+      restoreFullHp(p.whelp.stats);
+      playRestedText(this, p.whelp.position, this.hudCamera);
     }
   }
 
@@ -657,8 +683,8 @@ export class AcademyScene extends Phaser.Scene {
   }
 }
 
-function newPlayer(member: PartyMember, whelp: Whelp): Player {
-  return { device: member.device, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
+function newPlayer(owner: number, member: PartyMember, whelp: Whelp): Player {
+  return { device: member.device, owner, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
 }
 
 // The world point at the centre of a tile.
