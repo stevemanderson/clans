@@ -113,8 +113,13 @@ check("the training ground has a temporary exit", (TRAINING_GROUND.doorTiles ?? 
   check("the error names the academy", (message ?? "").includes(ACADEMY.name), message ?? "no error");
 }
 
-// REQ-78: each Academy dorm's bed is inside its own room, and reachable.
+// REQ-78, REQ-79: each Academy dorm's bed and chest are inside its own room, and reachable.
 check("every academy dorm has a bed", (ACADEMY.dorms ?? []).every((d) => d.bed));
+check("every academy dorm has a chest", (ACADEMY.dorms ?? []).every((d) => d.chest));
+check(
+  "a dorm's bed and chest are different tiles",
+  (ACADEMY.dorms ?? []).every((d) => d.bed.col !== d.chest.col || d.bed.row !== d.chest.row),
+);
 
 // REQ-78: a bed outside its own dorm's floor tiles throws.
 {
@@ -127,7 +132,7 @@ check("every academy dorm has a bed", (ACADEMY.dorms ?? []).every((d) => d.bed))
     respawn: { col: 0, row: 0 },
     creatureSpawns: [],
     safe: true,
-    dorms: [{ owner: 0, tiles: [{ col: 1, row: 1 }], spawn: { col: 1, row: 1 }, bed: { col: 4, row: 4 } }],
+    dorms: [{ owner: 0, tiles: [{ col: 1, row: 1 }], spawn: { col: 1, row: 1 }, bed: { col: 4, row: 4 }, chest: { col: 1, row: 1 } }],
   };
   const message = errorOf(() => validateMap(bad));
   check("a bed outside its own room throws", message !== null, message ?? "no error");
@@ -155,10 +160,64 @@ check("every academy dorm has a bed", (ACADEMY.dorms ?? []).every((d) => d.bed))
     respawn: { col: 0, row: 0 },
     creatureSpawns: [],
     safe: true,
-    dorms: [{ owner: 0, tiles: [{ col: 4, row: 4 }], spawn: { col: 0, row: 0 }, bed: { col: 4, row: 4 } }],
+    dorms: [{ owner: 0, tiles: [{ col: 4, row: 4 }], spawn: { col: 0, row: 0 }, bed: { col: 4, row: 4 }, chest: { col: 4, row: 4 } }],
   };
   const message = errorOf(() => validateMap(bad));
   check("a bed caged on all eight sides throws", message !== null, message ?? "no error");
+  check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
+}
+
+// REQ-79: a chest outside its own dorm's floor tiles throws, the same check as the bed's.
+{
+  const bad: MapDef = {
+    name: "test map",
+    cols: 8,
+    rows: 8,
+    obstacles: [{ kind: "chest", col: 4, row: 4 }],
+    start: { col: 0, row: 0 },
+    respawn: { col: 0, row: 0 },
+    creatureSpawns: [],
+    safe: true,
+    dorms: [{ owner: 0, tiles: [{ col: 1, row: 1 }], spawn: { col: 1, row: 1 }, bed: { col: 1, row: 1 }, chest: { col: 4, row: 4 } }],
+  };
+  const message = errorOf(() => validateMap(bad));
+  check("a chest outside its own room throws", (message ?? "").includes("chest"), message ?? "no error");
+  check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
+}
+
+// REQ-79: a chest walled in on all eight sides has nowhere for its owner to stand, and throws.
+{
+  const bad: MapDef = {
+    name: "test map",
+    cols: 8,
+    rows: 8,
+    obstacles: [
+      { kind: "chest", col: 4, row: 4 },
+      { kind: "wall", col: 3, row: 3 },
+      { kind: "wall", col: 4, row: 3 },
+      { kind: "wall", col: 5, row: 3 },
+      { kind: "wall", col: 3, row: 4 },
+      { kind: "wall", col: 5, row: 4 },
+      { kind: "wall", col: 3, row: 5 },
+      { kind: "wall", col: 4, row: 5 },
+      { kind: "wall", col: 5, row: 5 },
+    ],
+    start: { col: 0, row: 0 },
+    respawn: { col: 0, row: 0 },
+    creatureSpawns: [],
+    safe: true,
+    dorms: [
+      {
+        owner: 0,
+        tiles: [{ col: 0, row: 0 }, { col: 4, row: 4 }],
+        spawn: { col: 0, row: 0 },
+        bed: { col: 0, row: 0 },
+        chest: { col: 4, row: 4 },
+      },
+    ],
+  };
+  const message = errorOf(() => validateMap(bad));
+  check("a chest caged on all eight sides throws", (message ?? "").includes("chest"), message ?? "no error");
   check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
 }
 

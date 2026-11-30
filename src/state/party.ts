@@ -2,7 +2,7 @@
 // whelp's progress — stats (level, XP, HP, stat points) and inventory (bag and equipment) — and its device and colour.
 // Plain functions with no Phaser import, so a scene can start again with the same party and keep everything in it.
 import { DeviceId, whelpColor } from "./players";
-import { createStartingInventory, Inventory } from "./inventory";
+import { BagStack, createChest, createStartingInventory, Inventory } from "./inventory";
 import { createWhelpStats, WhelpStats } from "./whelpStats";
 
 // One joined player's progress, outside the scene. Position, aim, attack cooldown and respawn timer stay in the
@@ -13,6 +13,8 @@ export interface PartyMember {
   color: number;
   stats: WhelpStats;
   inventory: Inventory;
+  // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
+  chest: (BagStack | null)[];
 }
 
 // One member per joined device, in join order. The first to join is the starting whelp.
@@ -25,6 +27,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number): PartyMem
     color: whelpColor(joinIndex),
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
+    chest: createChest(),
   };
 }
 

@@ -3,7 +3,7 @@ import { TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
-import { Inventory } from "../state/inventory";
+import { BagStack, Inventory } from "../state/inventory";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
 // Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
@@ -23,19 +23,30 @@ export class Whelp {
   readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats;
   readonly inventory: Inventory;
+  // This whelp's room chest (Academy and Trials 05, REQ-79), the same reference as its owner's party.chest.
+  readonly chest: (BagStack | null)[];
   readonly sprite: Phaser.GameObjects.Image;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
   // Movement bounds for this whelp's map (Academy and Trials 02), set once from the grid it was made on.
   private readonly bounds: Bounds;
 
-  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number, stats: WhelpStats, inventory: Inventory, grid: GridSize) {
+  constructor(
+    scene: Phaser.Scene,
+    tile: TileCoord,
+    bodyColor: number,
+    stats: WhelpStats,
+    inventory: Inventory,
+    chest: (BagStack | null)[],
+    grid: GridSize,
+  ) {
     if (tile.col < 0 || tile.col >= grid.cols || tile.row < 0 || tile.row >= grid.rows) {
       throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${grid.cols}x${grid.rows} map.`);
     }
 
     this.stats = stats;
     this.inventory = inventory;
+    this.chest = chest;
     this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
     const spriteKey = ensureSpriteTexture(scene, bodyColor);
 

@@ -51,6 +51,15 @@ check("the owner's own bed is owned", ownsFixture(0, BED_0));
 check("another player's bed is not owned", !ownsFixture(1, BED_0));
 check("an unowned room's bed (no matching owner) is not owned", !ownsFixture(2, BED_1));
 
+// REQ-79: a chest fixture is ownership-checked the same way as a bed, and both can sit next to each other.
+{
+  const chest: Fixture = { kind: "chest", owner: 0, tile: { col: 6, row: 5 } };
+  check("the owner's own chest is owned", ownsFixture(0, chest));
+  check("another player's chest is not owned", !ownsFixture(1, chest));
+  const near = nearestFixture({ col: 5, row: 4 }, [BED_0, chest]);
+  check("the nearer of a bed and a chest wins", near === BED_0);
+}
+
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);
   process.exit(1);

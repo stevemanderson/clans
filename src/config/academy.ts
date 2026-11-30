@@ -16,6 +16,9 @@ export interface DormRoom {
   // Where that room's bed sits (Academy and Trials 04, REQ-78): the owning whelp's confirm input next to it
   // (any of the eight tiles around it) restores full HP. It blocks movement, like any obstacle.
   bed: MapTile;
+  // Where that room's chest sits (Academy and Trials 05, REQ-79): the owning whelp's confirm input next to it
+  // opens the chest page. It blocks movement, like any obstacle.
+  chest: MapTile;
 }
 
 // Every wall tile of a rectangle's perimeter, skipping any tile in `gaps` (a doorway).
@@ -74,16 +77,17 @@ const DORM4_GAP: readonly MapTile[] = [
 // Four dorm rooms, one per joinable whelp, by join order (REQ-76): two along the top, two along the bottom,
 // each opening onto the central hallway that leads to the front door.
 export const ACADEMY_DORMS: readonly DormRoom[] = [
-  { owner: 0, tiles: floor(2, 5, 2, 4), spawn: { col: 3, row: 3 }, bed: { col: 5, row: 3 } },
-  { owner: 1, tiles: floor(18, 21, 2, 4), spawn: { col: 19, row: 3 }, bed: { col: 21, row: 3 } },
-  { owner: 2, tiles: floor(2, 5, 13, 15), spawn: { col: 3, row: 14 }, bed: { col: 5, row: 14 } },
-  { owner: 3, tiles: floor(18, 21, 13, 15), spawn: { col: 19, row: 14 }, bed: { col: 21, row: 14 } },
+  { owner: 0, tiles: floor(2, 5, 2, 4), spawn: { col: 3, row: 3 }, bed: { col: 5, row: 3 }, chest: { col: 2, row: 3 } },
+  { owner: 1, tiles: floor(18, 21, 2, 4), spawn: { col: 19, row: 3 }, bed: { col: 21, row: 3 }, chest: { col: 18, row: 3 } },
+  { owner: 2, tiles: floor(2, 5, 13, 15), spawn: { col: 3, row: 14 }, bed: { col: 5, row: 14 }, chest: { col: 2, row: 14 } },
+  { owner: 3, tiles: floor(18, 21, 13, 15), spawn: { col: 19, row: 14 }, bed: { col: 21, row: 14 }, chest: { col: 18, row: 14 } },
 ];
 
 // Walls: the outer boundary (with the front door gap) and each dorm room's ring (with its doorway gap), plus
-// each dorm's bed (Academy and Trials 04, REQ-78), which blocks movement like any other obstacle.
-// Checked at startup by validateMap() in state/maps.ts: every dorm and the front door reachable, neither a
-// dorm's spawn tile nor a door tile walled over, and each bed inside its own room with an open tile next to it.
+// each dorm's bed (Academy and Trials 04, REQ-78) and chest (Academy and Trials 05, REQ-79), which block
+// movement like any other obstacle. Checked at startup by validateMap() in state/maps.ts: every dorm and the
+// front door reachable, neither a dorm's spawn tile nor a door tile walled over, and each bed and chest inside
+// its own room with an open tile next to it.
 export const ACADEMY_OBSTACLES: readonly ObstaclePlacement[] = [
   ...wallRing(0, ACADEMY_COLS - 1, 0, ACADEMY_ROWS - 1, ACADEMY_FRONT_DOOR),
   ...wallRing(1, 6, 1, 5, DORM1_GAP),
@@ -91,6 +95,7 @@ export const ACADEMY_OBSTACLES: readonly ObstaclePlacement[] = [
   ...wallRing(1, 6, 12, 16, DORM3_GAP),
   ...wallRing(17, 22, 12, 16, DORM4_GAP),
   ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "bed", col: dorm.bed.col, row: dorm.bed.row })),
+  ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "chest", col: dorm.chest.col, row: dorm.chest.row })),
 ];
 
 // The temporary door to the training ground (REQ-96), a couple of tiles in the hallway just inside the front
