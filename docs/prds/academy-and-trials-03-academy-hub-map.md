@@ -66,8 +66,9 @@ flowchart TD
 - **Layout:** placeholder, to be redrawn by Steve (overview open question).
 
 ### Where to start
-- `src/config/maps.ts` (from slice 02): add the Academy definition, with its dorm rooms (an owner index and a rectangle or tile list each), the front door tiles, the temporary door tiles and `safe: true`.
-- `src/state/obstacles.ts:26` `validateObstacles()`: its flood fill is the model for the dorm reachability check.
-- `src/scenes/LobbyScene.ts:63`: start the scene with the Academy map instead of the training ground.
-- `src/scenes/AcademyScene.ts:211-213`: whelps start on their dorm rooms' tiles, not near the start tile. Delete `handleJoins` (`:294`) and `joinNewWhelp` (`:307`), with the join-refused text, which the lobby keeps.
+- `src/config/maps.ts`: `interface MapDef` and the `TRAINING_GROUND` entry (slice 02). Add the Academy definition alongside it, with its dorm rooms (an owner index and a rectangle or tile list each), the front door tiles, the temporary door tiles and `safe: true`. Give the training ground its temporary exit tiles.
+- `src/state/maps.ts:19` `validateMap()`: add the dorm and front door reachability check here. The flood fill in `src/state/obstacles.ts:27` `validateObstacles()` is the model. Error messages name the map, as slice 02's do.
+- `src/scenes/LobbyScene.ts:69`: `this.scene.start("AcademyScene", { party: ... })`. Pass `map` as the Academy definition as well.
+- `src/scenes/AcademyScene.ts:151` `init({ party, map })` already takes a map, so a door restarts the scene with the same party and the other map.
+- `src/scenes/AcademyScene.ts:218-221`: whelps start on their dorm rooms' tiles, not near the start tile. Delete `handleJoins` (`:302`, called at `:247`) and `joinNewWhelp` (`:316`), with `joinText` (`:141`, `:207`, `:608`, `:619`), which the lobby keeps.
 - `src/state/players.ts:42` `gateSpawnTile()`: reuse it to place each whelp on a free tile in its own room.
