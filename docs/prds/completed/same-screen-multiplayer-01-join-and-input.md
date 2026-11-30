@@ -13,7 +13,7 @@ The game opens on a lobby where up to four devices join. Any joined device start
 - **Designer (Steve):** can check the lobby, join and input rules with two devices before the camera and HUD work.
 
 ### Product Fit
-The first slice of the series in `same-screen-multiplayer.md`. It makes several people able to play one world, which the stack reference lists as part of the game.
+The first slice of the series in `completed/same-screen-multiplayer.md`. It makes several people able to play one world, which the stack reference lists as part of the game.
 
 ### User Journeys Affected
 Adds **Academy: join a second player** (new), and extends **Academy: first encounter** for the lobby before play starts and for a player who arrives after the first whelp is in play.

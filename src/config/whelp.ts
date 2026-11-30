@@ -1,6 +1,6 @@
 // Player whelp constants (PRD 02). No Phaser import, so state code can read them too.
 
-// Stage label. Placeholder: the design document has the real names (see academy-poc.md, Open Questions).
+// Stage label. Placeholder: the design document has the real names (see completed/academy-poc.md, Open Questions).
 export const WHELP_LABEL = "Whelp";
 
 // Spawn point in tile coordinates. Must lie inside the map (MAP_COLS by MAP_ROWS, from config/map.ts).

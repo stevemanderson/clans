@@ -13,7 +13,7 @@ Each whelp has its own HP, level, XP, stat points, inventory and loot. Creatures
 - **Designer (Steve) and playtesters:** judge whether the shared creatures and separate growth feel fair.
 
 ### Product Fit
-Final slice of the series in `same-screen-multiplayer.md`. Own growth is the decision that stops joining a friend from diluting anyone's progress.
+Final slice of the series in `completed/same-screen-multiplayer.md`. Own growth is the decision that stops joining a friend from diluting anyone's progress.
 
 ### User Journeys Affected
 Extends **Academy: join a second player** (defeat and reward steps) and the existing **Academy: first encounter** for each whelp.

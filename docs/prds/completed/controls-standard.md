@@ -14,7 +14,7 @@ Every device (keyboard with mouse, a standard gamepad, a gamepad with a model ov
 - **Developer:** reads game and menu logic against action names only, never key names or button indices.
 
 ### Product Fit
-The Academy POC requires that every action is reachable from the keyboard alone, and the gamepad is an addition (`academy-poc.md`). The stack reference describes the game as a top-down RPG with same-screen multiplayer, where each device drives its own whelp (`same-screen-multiplayer.md`). A single control set per action fits both. It also keeps the Academy's controls honest for the next territories, which the same layer must serve.
+The Academy POC requires that every action is reachable from the keyboard alone, and the gamepad is an addition (`completed/academy-poc.md`). The stack reference describes the game as a top-down RPG with same-screen multiplayer, where each device drives its own whelp (`completed/same-screen-multiplayer.md`). A single control set per action fits both. It also keeps the Academy's controls honest for the next territories, which the same layer must serve.
 
 ### User Journeys Affected
 This changes no player-facing step. It changes how the pause menu takes a mouse click (the tab row) and which table defines the controls. The flowchart shows the menu's input path after the change.

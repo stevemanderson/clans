@@ -2,6 +2,8 @@
 
 Finished PRDs, each with its code built, in build order within each series.
 
+- [Academy POC](academy-poc.md) — overview: goal, scope and the nine-step build order for the first playable slice · completed
+- [Same-screen multiplayer](same-screen-multiplayer.md) — series overview: up to four devices, each with its own whelp, on one shared screen · completed
 - [01 Boot and blank map](academy-poc-01-boot-blank-map.md) — game loads into an empty, bounded Academy map · completed
 - [02 Player and placeholder whelp](academy-poc-02-player-placeholder-sprite.md) — one whelp sprite on the map, with starting stats · completed
 - [03 Player movement and input](academy-poc-03-player-movement.md) — eight-way movement on keyboard and gamepad, through input actions · completed

@@ -13,7 +13,7 @@ One camera keeps every living whelp in view as they spread across the map. Each 
 - **Designer (Steve) and playtesters:** judge whether the zoomed-out view stays readable with four whelps.
 
 ### Product Fit
-Second slice of the series in `same-screen-multiplayer.md`. Shared-screen play needs the whole party visible, which the stack reference's "one shared screen" implies.
+Second slice of the series in `completed/same-screen-multiplayer.md`. Shared-screen play needs the whole party visible, which the stack reference's "one shared screen" implies.
 
 ### User Journeys Affected
 Extends **Academy: join a second player**: the step "Shared camera fits every whelp" is new.

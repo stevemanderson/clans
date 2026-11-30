@@ -22,4 +22,4 @@
 - No automated test framework exists in the project yet. Verification was typecheck, build and a manual browser check.
 - A zero-size window (for example, minimised) makes `fitCamera` compute zoom 0 and call `setZoom(0)`. This is untested and unguarded.
 
-**Links:** PRD `docs/prds/academy-poc-01-boot-blank-map.md`; overview `docs/prds/academy-poc.md`; stack reference `references/documents/stack.md`.
+**Links:** PRD `docs/prds/academy-poc-01-boot-blank-map.md`; overview `docs/prds/completed/academy-poc.md`; stack reference `references/documents/stack.md`.

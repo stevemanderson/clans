@@ -4,13 +4,8 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Academy POC (build order)
 
-- [Academy POC](academy-poc.md) — overview: goal, scope and the nine-step build order for the first playable slice · draft
 - [12b Bestiary unseen types](academy-poc-12b-bestiary-unseen.md) — enemy types show as "???" in the Bestiary until the whelp has defeated one · draft
-
-## Same-screen multiplayer
-
-- [Same-screen multiplayer](same-screen-multiplayer.md) — series overview: up to four devices, each with its own whelp, on one shared screen · draft
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC from 01 to 17, same-screen multiplayer 01 to 04 and standard controls · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, and standard controls · completed

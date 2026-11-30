@@ -1,6 +1,6 @@
 # PRD: Same-screen multiplayer
 
-Status: draft. 2026-11-29
+Status: completed. 2026-11-30
 
 ### Problem
 The Academy is built for one player with one whelp. The design calls for same-screen multiplayer, and the POC overview lists it as a later slice, but nothing lets a second player join with a second controller or the keyboard.
@@ -60,9 +60,9 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Join and per-device input](completed/same-screen-multiplayer-01-join-and-input.md) | Joining, up to four devices, each whelp driven by its own device |
-| 02 | [Shared camera and HUD strips](completed/same-screen-multiplayer-02-shared-camera-and-hud.md) | One camera for all whelps, one HUD strip per whelp |
-| 03 | [Per-whelp progression and respawn](completed/same-screen-multiplayer-03-per-whelp-progression.md) | Own XP, loot and respawn for each whelp; shared creatures |
+| 01 | [Join and per-device input](same-screen-multiplayer-01-join-and-input.md) | Joining, up to four devices, each whelp driven by its own device |
+| 02 | [Shared camera and HUD strips](same-screen-multiplayer-02-shared-camera-and-hud.md) | One camera for all whelps, one HUD strip per whelp |
+| 03 | [Per-whelp progression and respawn](same-screen-multiplayer-03-per-whelp-progression.md) | Own XP, loot and respawn for each whelp; shared creatures |
 
 ### Requirements
 Carried by the three slice PRDs above:
