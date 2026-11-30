@@ -1,6 +1,7 @@
 // Checks for the attack, defeat and respawn rules (PRD 07): cooldown, range, creature HP, the tie rule and respawn tiles.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { ACADEMY_GATE_COL, ACADEMY_GATE_ROW, MAP_COLS, MAP_ROWS, TILE_SIZE } from "../src/config/map";
+import { TILE_SIZE } from "../src/config/map";
+import { TRAINING_GROUND } from "../src/config/maps";
 import { findWeapon, rangePx } from "../src/state/weapons";
 import { findEnemyType } from "../src/state/enemy-types";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
@@ -26,9 +27,9 @@ const SWORD = findWeapon("sword");
 const ATTACK_DAMAGE = WHELP_START_STATS.attack + SWORD.attackBonus;
 const SWORD_REACH_PX = rangePx(SWORD.range);
 const WHELP_START_MAX_HP = WHELP_START_STATS.maxHp;
-const grid = { cols: MAP_COLS, rows: MAP_ROWS };
+const grid = { cols: TRAINING_GROUND.cols, rows: TRAINING_GROUND.rows };
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
-const gate = { col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW };
+const gate = TRAINING_GROUND.respawn;
 
 // Runs the attack for `seconds` of frames with the button held or not, counting the swings. The weapon's cooldown sets the rate.
 function swingsFor(seconds: number, held: boolean, cooldownSec: number): number {
@@ -131,7 +132,7 @@ check("both above 0 is no outcome", frameOutcome(4, 3) === "none");
 
 // Defeated creature: it stays put and never hits, even with the whelp in contact (REQ-21).
 {
-  const env = { bounds: { minX: 0, minY: 0, maxX: MAP_COLS * TILE_SIZE, maxY: MAP_ROWS * TILE_SIZE }, isBlocked: () => false, blockedTiles, pickTarget: () => ({ x: 0, y: 0 }) };
+  const env = { bounds: { minX: 0, minY: 0, maxX: grid.cols * TILE_SIZE, maxY: grid.rows * TILE_SIZE }, isBlocked: () => false, blockedTiles, pickTarget: () => ({ x: 0, y: 0 }) };
   const creature = { ...createCreatureState({ x: 100, y: 100 }, BLOB, env.pickTarget), hp: 0, defeated: true };
   let state = creature;
   let hits = 0;

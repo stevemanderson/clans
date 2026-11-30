@@ -1,6 +1,6 @@
 // Projectile rules for ranged weapons (PRD 14, spit). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { CREATURE_SIZE } from "../config/creature";
-import { MAP_HEIGHT_PX, MAP_WIDTH_PX, TILE_SIZE } from "../config/map";
+import { TILE_SIZE } from "../config/map";
 import { PROJECTILE_RADIUS_PX, WeaponDef } from "../config/weapons";
 import { boxHitsBlockedTile } from "./obstacles";
 import { length, Vec2 } from "./movement";
@@ -52,11 +52,14 @@ export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, dam
 
 // Advances one projectile one frame. It is removed when it touches an obstacle, when it touches a living creature (that creature is
 // the hit), when it leaves the map (the map edge), or when its reach runs out (REQ-46). A defeated creature is passed through.
+// The map size comes from its definition (Academy and Trials 02).
 export function stepProjectile(
   p: ProjectileState,
   dtSec: number,
   blocked: ReadonlySet<string>,
   targets: ReadonlyArray<ProjectileTarget>,
+  mapWidthPx: number,
+  mapHeightPx: number,
 ): ProjectileStep {
   const move = Math.min(p.speedPx * dtSec, p.reachLeftPx);
   const end: Vec2 = { x: p.position.x + p.dir.x * move, y: p.position.y + p.dir.y * move };
@@ -68,7 +71,7 @@ export function stepProjectile(
   if (touch.kind === "creature") {
     return { state: null, hitIndex: touch.index };
   }
-  const leftMap = end.x < 0 || end.y < 0 || end.x > MAP_WIDTH_PX || end.y > MAP_HEIGHT_PX;
+  const leftMap = end.x < 0 || end.y < 0 || end.x > mapWidthPx || end.y > mapHeightPx;
   const reachLeftPx = p.reachLeftPx - move;
   // A reach left over only by float rounding counts as spent, so a reach that is an exact number of frames ends on that frame.
   if (leftMap || reachLeftPx <= REACH_EPSILON_PX) {

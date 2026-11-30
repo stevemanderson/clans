@@ -1,6 +1,6 @@
 // Checks for the bow projectile rules (PRD 14, REQ-46): flight along the aim, what stops it, and the damage it carries.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { MAP_HEIGHT_PX, MAP_WIDTH_PX, TILE_SIZE } from "../src/config/map";
+import { TILE_SIZE } from "../src/config/map";
 import { CREATURE_SIZE } from "../src/config/creature";
 import { PROJECTILE_RADIUS_PX } from "../src/config/weapons";
 import { findWeapon, rangePx } from "../src/state/weapons";
@@ -23,6 +23,9 @@ const LEFT: Vec2 = { x: -1, y: 0 };
 const FRAME_SEC = 1 / 60;
 const NO_BLOCKS = new Set<string>();
 const NO_TARGETS: { position: Vec2; defeated: boolean }[] = [];
+// A map size for these checks, from a definition (Academy and Trials 02); only its edges matter here.
+const MAP_WIDTH_PX = 1280;
+const MAP_HEIGHT_PX = 960;
 
 // A projectile fired from (x, y) along `dir`, with the bow's speed, its reach and a damage of 2.
 function fire(x: number, y: number, dir: Vec2): ProjectileState {
@@ -41,7 +44,7 @@ function runUntilGone(
   let hitIndex = -1;
   let frames = 0;
   while (state && frames < maxFrames) {
-    const step = stepProjectile(state, FRAME_SEC, blocked, targets);
+    const step = stepProjectile(state, FRAME_SEC, blocked, targets, MAP_WIDTH_PX, MAP_HEIGHT_PX);
     frames++;
     if (step.hitIndex >= 0) hitIndex = step.hitIndex;
     if (step.state) last = step.state;
@@ -53,7 +56,7 @@ function runUntilGone(
 // REQ-46: bow fires a projectile that flies along the aim at the configured speed.
 {
   const p = fire(100, 100, RIGHT);
-  const step = stepProjectile(p, 0.1, NO_BLOCKS, NO_TARGETS);
+  const step = stepProjectile(p, 0.1, NO_BLOCKS, NO_TARGETS, MAP_WIDTH_PX, MAP_HEIGHT_PX);
   check("REQ-46: a projectile moves along the aim at the configured speed", step.state !== null && Math.abs(step.state.position.x - (100 + BOW.projectileSpeedPx! * 0.1)) < 1e-9);
   check("REQ-46: a projectile stays on the aim line", step.state !== null && step.state.position.y === 100);
 }
@@ -77,7 +80,7 @@ function runUntilGone(
 // REQ-46: a projectile that meets a creature hits it, and is removed.
 {
   const creature = { position: { x: 60, y: 100 }, defeated: false };
-  const step = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [creature]);
+  const step = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [creature], MAP_WIDTH_PX, MAP_HEIGHT_PX);
   check("REQ-46: a projectile that touches a creature hits it", step.hitIndex === 0, `hit index ${step.hitIndex}`);
   check("REQ-46: a projectile that hits is removed", step.state === null);
 }
@@ -86,7 +89,7 @@ function runUntilGone(
 {
   const near = { position: { x: 50, y: 100 }, defeated: false };
   const far = { position: { x: 70, y: 100 }, defeated: false };
-  const step = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [far, near]);
+  const step = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [far, near], MAP_WIDTH_PX, MAP_HEIGHT_PX);
   check("REQ-46: the first creature touched takes the hit", step.hitIndex === 1, `hit index ${step.hitIndex}`);
 }
 
@@ -100,8 +103,22 @@ function runUntilGone(
 // Touch radius: a creature counts when the projectile comes within its half-size plus the radius, and not beyond that.
 {
   const touchOffset = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
-  const touching = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [{ position: { x: 50, y: 100 + touchOffset - 0.5 }, defeated: false }]);
-  const missing = stepProjectile(fire(20, 100, RIGHT), 0.5, NO_BLOCKS, [{ position: { x: 50, y: 100 + touchOffset + 1 }, defeated: false }]);
+  const touching = stepProjectile(
+    fire(20, 100, RIGHT),
+    0.5,
+    NO_BLOCKS,
+    [{ position: { x: 50, y: 100 + touchOffset - 0.5 }, defeated: false }],
+    MAP_WIDTH_PX,
+    MAP_HEIGHT_PX,
+  );
+  const missing = stepProjectile(
+    fire(20, 100, RIGHT),
+    0.5,
+    NO_BLOCKS,
+    [{ position: { x: 50, y: 100 + touchOffset + 1 }, defeated: false }],
+    MAP_WIDTH_PX,
+    MAP_HEIGHT_PX,
+  );
   check("a creature just within the touch radius is hit", touching.hitIndex === 0);
   check("a creature just outside the touch radius is passed", missing.hitIndex === -1);
 }
@@ -127,14 +144,14 @@ function runUntilGone(
 {
   const result = runUntilGone(fire(4, MAP_HEIGHT_PX / 2, LEFT), NO_BLOCKS, []);
   check("a projectile leaving the map is removed at the edge", result.frames < 600 && result.last.position.x >= 0);
-  const offRight = stepProjectile(fire(MAP_WIDTH_PX - 1, 100, RIGHT), 0.5, NO_BLOCKS, []);
+  const offRight = stepProjectile(fire(MAP_WIDTH_PX - 1, 100, RIGHT), 0.5, NO_BLOCKS, [], MAP_WIDTH_PX, MAP_HEIGHT_PX);
   check("a projectile at the right edge is removed when it would leave", offRight.state === null);
 }
 
 // Damage: the projectile carries the damage it was fired with, and keeps it while it flies.
 {
   const p = fire(20, 100, RIGHT);
-  const step = stepProjectile(p, FRAME_SEC, NO_BLOCKS, NO_TARGETS);
+  const step = stepProjectile(p, FRAME_SEC, NO_BLOCKS, NO_TARGETS, MAP_WIDTH_PX, MAP_HEIGHT_PX);
   check("the projectile keeps its damage while it flies", step.state !== null && step.state.damage === 2);
 }
 

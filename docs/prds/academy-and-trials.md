@@ -1,6 +1,6 @@
 # PRD: Academy and Trials
 
-Status: partial: REQ-94 built, REQ-74..98 (all but REQ-94) not started. 2026-11-30
+Status: partial: REQ-94, REQ-95 built, REQ-74..98 (all but REQ-94 and REQ-95) not started. 2026-11-30
 
 ### Problem
 The game is one map, the training ground, where whelps fight the same respawning creatures forever. There is no home to come back to and no run with a start, a goal and an end, so the main gameplay loop doesn't exist yet.
@@ -83,7 +83,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | # | PRD | Adds |
 |---|---|---|
 | 01 | [Party outlives the scene](completed/academy-and-trials-01-party-state.md) | Each whelp's XP, stats and bag are held outside the scene, so they survive a change of map. Nothing changes on screen — completed |
-| 02 | [Maps as data](academy-and-trials-02-maps-as-data.md) | One scene loads a map definition (size, obstacles, start tile, creature spawns, safe or not). The training ground becomes one such map |
+| 02 | [Maps as data](completed/academy-and-trials-02-maps-as-data.md) | One scene loads a map definition (size, obstacles, start tile, creature spawns, safe or not). The training ground becomes one such map — completed |
 | 03 | [Academy hub map](academy-and-trials-03-academy-hub-map.md) | The safe Academy map with four dorm rooms and the front door. Whelps start in their own dorm rooms. Temporary doors to the training ground and back. No mid-game join |
 | 04 | [Bed](academy-and-trials-04-bed.md) | The use action next to a fixture. Your own bed fully heals |
 | 05 | [Chest](academy-and-trials-05-chest.md) | A per-player chest page, with items moving between the chest and the bag |

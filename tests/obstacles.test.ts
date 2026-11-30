@@ -1,9 +1,11 @@
 // Checks for the training ground obstacles (PRD 05): the build-time layout checks and the whelp's collision.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
-import { MAP_BORDER_PX, MAP_COLS, MAP_HEIGHT_PX, MAP_ROWS, MAP_WIDTH_PX, TILE_SIZE } from "../src/config/map";
-import { WHELP_SIZE, WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "../src/config/whelp";
+import { MAP_BORDER_PX, TILE_SIZE } from "../src/config/map";
+import { TRAINING_GROUND } from "../src/config/maps";
+import { WHELP_SIZE } from "../src/config/whelp";
 import { boxHitsBlockedTile, createBlockedTiles, validateObstacles } from "../src/state/obstacles";
+import { mapSizePx } from "../src/state/maps";
 import { nextPosition, Vec2 } from "../src/state/movement";
 import { createWhelpStats, moveSpeedPx } from "../src/state/whelpStats";
 
@@ -24,16 +26,17 @@ function errorOf(fn: () => void): string | null {
   }
 }
 
-const grid = { cols: MAP_COLS, rows: MAP_ROWS };
-const spawn = { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW };
+const grid = { cols: TRAINING_GROUND.cols, rows: TRAINING_GROUND.rows };
+const spawn = TRAINING_GROUND.start;
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
 const half = WHELP_SIZE / 2;
 const blocks = (c: Vec2): boolean => boxHitsBlockedTile(c, half, TILE_SIZE, blockedTiles);
+const { width: mapWidthPx, height: mapHeightPx } = mapSizePx(TRAINING_GROUND);
 const bounds = {
   minX: MAP_BORDER_PX + half,
   minY: MAP_BORDER_PX + half,
-  maxX: MAP_WIDTH_PX - MAP_BORDER_PX - half,
-  maxY: MAP_HEIGHT_PX - MAP_BORDER_PX - half,
+  maxX: mapWidthPx - MAP_BORDER_PX - half,
+  maxY: mapHeightPx - MAP_BORDER_PX - half,
 };
 const FRAME_SEC = 1 / 60;
 
@@ -49,16 +52,16 @@ function walk(start: Vec2, dir: Vec2, frames: number): Vec2 {
 const spawnPx = { x: spawn.col * TILE_SIZE + TILE_SIZE / 2, y: spawn.row * TILE_SIZE + TILE_SIZE / 2 };
 
 // Layout validation (build-time errors, PRD 05 edge cases)
-check("real layout validates", errorOf(() => validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn)) === null);
+check("real layout validates", errorOf(() => validateObstacles(TRAINING_GROUND_OBSTACLES, grid, spawn, TRAINING_GROUND.name)) === null);
 check(
-  "obstacle on the spawn tile is a build error",
-  (errorOf(() => validateObstacles([{ kind: "rock", col: spawn.col, row: spawn.row }], grid, spawn)) ?? "").includes(
-    "spawn tile",
+  "obstacle on the start tile is a build error",
+  (errorOf(() => validateObstacles([{ kind: "rock", col: spawn.col, row: spawn.row }], grid, spawn, TRAINING_GROUND.name)) ?? "").includes(
+    "start tile",
   ),
 );
 check(
   "obstacle outside the map is a build error",
-  (errorOf(() => validateObstacles([{ kind: "wall", col: MAP_COLS, row: 0 }], grid, spawn)) ?? "").includes("outside"),
+  (errorOf(() => validateObstacles([{ kind: "wall", col: grid.cols, row: 0 }], grid, spawn, TRAINING_GROUND.name)) ?? "").includes("outside"),
 );
 check(
   "two obstacles on one tile is a build error",
@@ -70,8 +73,9 @@ check(
       ],
       grid,
       spawn,
+      TRAINING_GROUND.name,
     ),
-  ) ?? "").includes("Two obstacles"),
+  ) ?? "").includes("listed twice"),
 );
 const walledPocket = [
   { kind: "wall" as const, col: 5, row: 4 },
@@ -81,7 +85,13 @@ const walledPocket = [
 ];
 check(
   "walled-off open tile is a build error",
-  (errorOf(() => validateObstacles(walledPocket, grid, spawn)) ?? "").includes("cannot be reached"),
+  (errorOf(() => validateObstacles(walledPocket, grid, spawn, TRAINING_GROUND.name)) ?? "").includes("cannot be reached"),
+);
+check(
+  "a build error names the map",
+  (errorOf(() => validateObstacles([{ kind: "rock", col: spawn.col, row: spawn.row }], grid, spawn, TRAINING_GROUND.name)) ?? "").startsWith(
+    TRAINING_GROUND.name,
+  ),
 );
 
 // Collision

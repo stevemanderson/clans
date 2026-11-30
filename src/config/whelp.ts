@@ -3,8 +3,8 @@
 // Stage label. Placeholder: the design document has the real names (see completed/academy-poc.md, Open Questions).
 export const WHELP_LABEL = "Whelp";
 
-// Spawn point in tile coordinates. Must lie inside the map (MAP_COLS by MAP_ROWS, from config/map.ts).
-// Placeholder position, to be tuned in playtesting. Centre of the 40 by 30 map.
+// Spawn point in tile coordinates: the training ground's start tile (config/maps.ts, Academy and Trials 02).
+// Placeholder position, to be tuned in playtesting. Centre of the 40 by 30 map it was first placed on.
 export const WHELP_SPAWN_COL = 20;
 export const WHELP_SPAWN_ROW = 15;
 
