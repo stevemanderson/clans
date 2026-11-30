@@ -14,6 +14,10 @@ const SLOT_TEXT_COLOR = "#1a1020";
 const FONT_FAMILY = "monospace";
 // Monospace characters are about 0.6 of the font size wide, so this sizes text to fit its column.
 const CHAR_WIDTH_EM = 0.62;
+// The ready mark (Academy and Trials 06, REQ-80): a placeholder badge in the strip's corner, the word READY.
+const READY_LABEL = "READY";
+const READY_BG_COLOR = 0x4caf50;
+const READY_TEXT_COLOR = "#0b140b";
 
 // One whelp's status strip (PRD 04, REQ-34): device slot number, HP bar and numbers, level and XP bar.
 // Each joined whelp has one. The strips share the bottom band, each in its own slot (`layout`).
@@ -27,10 +31,12 @@ export class HudStrip {
   private readonly slotText: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly levelXpText: Phaser.GameObjects.Text;
+  private readonly readyText: Phaser.GameObjects.Text;
   private slot: HudSlot = { x: 0, width: 0 };
   private top = 0;
   private height = 0;
   private compact = false;
+  private ready = false;
   private model: HudModel | null = null;
   private stats: WhelpStats | null = null;
 
@@ -41,7 +47,12 @@ export class HudStrip {
     this.slotText = scene.add.text(0, 0, String(slotNumber), { fontFamily: FONT_FAMILY, color: SLOT_TEXT_COLOR }).setOrigin(0.5).setDepth(1);
     this.hpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
     this.levelXpText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1);
-    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText];
+    this.readyText = scene.add
+      .text(0, 0, READY_LABEL, { fontFamily: FONT_FAMILY, color: READY_TEXT_COLOR })
+      .setOrigin(1, 0)
+      .setDepth(2)
+      .setVisible(false);
+    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText, this.readyText];
   }
 
   // Places the strip in its slot of the band, for the current screen size. Called on create, on resize and when a whelp joins.
@@ -54,16 +65,18 @@ export class HudStrip {
       // The text format depends on the slot width, so rebuild the values now rather than leave the old format up for a frame.
       this.compact = compact;
       if (this.stats) {
-        this.model = hudModel(this.stats, compact);
+        this.model = hudModel(this.stats, compact, this.ready);
       }
     }
     this.redraw();
   }
 
-  // Shows the whelp's values for this frame. Redraws only when a value changed.
-  update(stats: WhelpStats): void {
+  // Shows the whelp's values for this frame, including whether it stands in the ready area (REQ-80).
+  // Redraws only when a value changed.
+  update(stats: WhelpStats, ready: boolean): void {
     this.stats = stats;
-    const next = hudModel(stats, this.compact);
+    this.ready = ready;
+    const next = hudModel(stats, this.compact, ready);
     if (this.model && sameModel(this.model, next)) {
       return;
     }
@@ -92,6 +105,19 @@ export class HudStrip {
     }
 
     const pad = Math.max(2, Math.round(Math.min(h, width) * 0.1));
+
+    // The ready mark (REQ-80): a badge in the strip's top-right corner, sized to fit even the compact slot.
+    if (m.ready) {
+      const fontPx = Math.max(7, Math.min(Math.round(h * 0.18), Math.floor((width - pad * 2) / (READY_LABEL.length * CHAR_WIDTH_EM))));
+      this.readyText.setFontSize(fontPx).setText(READY_LABEL).setVisible(true);
+      const bw = Math.ceil(this.readyText.width) + 4;
+      const bh = Math.ceil(this.readyText.height) + 2;
+      g.fillStyle(READY_BG_COLOR, 1);
+      g.fillRect(x + width - pad - bw, top + pad, bw, bh);
+      this.readyText.setPosition(x + width - pad - 2, top + pad + 1);
+    } else {
+      this.readyText.setVisible(false);
+    }
     let left: number;
     let hpLine: string;
     if (this.compact) {
@@ -167,6 +193,7 @@ function sameModel(a: HudModel, b: HudModel): boolean {
     a.hpText === b.hpText &&
     a.hpFraction === b.hpFraction &&
     a.levelXpText === b.levelXpText &&
-    a.xpFraction === b.xpFraction
+    a.xpFraction === b.xpFraction &&
+    a.ready === b.ready
   );
 }

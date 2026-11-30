@@ -40,12 +40,14 @@ export interface HudModel {
   // The level and XP together, e.g. "Lv 2  XP 30 / 60", or "Lv 3  XP MAX" at the cap (PRD 08, REQ-25).
   levelXpText: string;
   xpFraction: number;
+  // Whether this whelp's strip shows the ready mark (Academy and Trials 06, REQ-80): placeholder, the word READY.
+  ready: boolean;
 }
 
 // Derives a whelp's HUD values from its state. Read every frame, so a change shows the same frame.
 // At the cap the XP bar is full and the text reads MAX in place of the next threshold (PRD 08).
 // `compact` gives the short text for a narrow slot (PRD 02): "HP 12/20" and "Lv2 30/60".
-export function hudModel(stats: WhelpStats, compact = false): HudModel {
+export function hudModel(stats: WhelpStats, compact = false, ready = false): HudModel {
   const next = xpToNextLevel(stats.level);
   const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
   const hpFraction = fraction(stats.hp, stats.maxHp);
@@ -55,6 +57,7 @@ export function hudModel(stats: WhelpStats, compact = false): HudModel {
       hpFraction,
       levelXpText: compact ? `Lv${stats.level} MAX` : `Lv ${stats.level}  XP MAX`,
       xpFraction: 1,
+      ready,
     };
   }
   return {
@@ -62,6 +65,7 @@ export function hudModel(stats: WhelpStats, compact = false): HudModel {
     hpFraction,
     levelXpText: compact ? `Lv${stats.level} ${stats.xp}/${next}` : `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
     xpFraction: fraction(stats.xp, next),
+    ready,
   };
 }
 

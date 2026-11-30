@@ -116,6 +116,12 @@ const near = (a: number, b: number, eps = 1e-9): boolean => Math.abs(a - b) < ep
   check("full text shows HP, level and XP", full.hpText === `HP ${max / 2} / ${max}` && full.levelXpText.includes("Lv 2") && full.levelXpText.includes("3 /"), `${full.hpText} | ${full.levelXpText}`);
   check("compact text shows HP, level and XP", short.hpText === `HP ${max / 2}/${max}` && short.levelXpText.startsWith("Lv2"), `${short.hpText} | ${short.levelXpText}`);
   check("the HP bar tracks HP", near(short.hpFraction, (max / 2) / max));
+
+  // The ready mark (Academy and Trials 06, REQ-80): on while the whelp stands in the ready area, off otherwise.
+  const ready = hudModel(stats, false, true);
+  const notReady = hudModel(stats, false, false);
+  check("the ready model shows ready", ready.ready);
+  check("the not-ready model shows not ready", !notReady.ready);
 }
 
 console.log(failures === 0 ? "All camera checks passed" : `${failures} check(s) failed`);

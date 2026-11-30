@@ -46,6 +46,7 @@ import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { isReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
@@ -59,6 +60,8 @@ const BOUNDARY_COLOR = 0xe8edf5;
 // Placeholder floor colour for a door tile (Academy and Trials 03, scope): the front door and the temporary
 // door to and from the training ground. Real art is later work.
 const DOOR_COLOR = 0xd9c25a;
+// The ready area's placeholder floor mark (Academy and Trials 06, REQ-80): real art is later work.
+const READY_AREA_COLOR = 0x4caf50;
 
 // One joined player: the device that drives a whelp, that whelp's own attack and aim (same-screen-multiplayer-01, REQ-30),
 // and its respawn timer, which is set while the whelp is down (same-screen-multiplayer-03, REQ-35).
@@ -661,9 +664,13 @@ export class AcademyScene extends Phaser.Scene {
     cam.centerOn(centre.x, centre.y);
   }
 
-  // Each joined whelp's strip shows that whelp's own values (REQ-34).
+  // Each joined whelp's strip shows that whelp's own values (REQ-34), and whether it stands in the ready
+  // area (Academy and Trials 06, REQ-80).
   private updateHud(): void {
-    this.hudStrips.forEach((strip, i) => strip.update(this.whelps[i].stats));
+    this.hudStrips.forEach((strip, i) => {
+      const ready = isReady(tileOf(this.players[i].whelp.position), this.map.readyArea);
+      strip.update(this.whelps[i].stats, ready);
+    });
   }
 
   // Sizes the map area above the strip, then the strips in the band below it, for the current screen size.
@@ -703,6 +710,10 @@ export class AcademyScene extends Phaser.Scene {
     }
     g.fillStyle(DOOR_COLOR, 0.6);
     for (const tile of [...(this.map.frontDoor ?? []), ...(this.map.doorTiles ?? [])]) {
+      g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
+    g.fillStyle(READY_AREA_COLOR, 0.35);
+    for (const tile of this.map.readyArea ?? []) {
       g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
 
