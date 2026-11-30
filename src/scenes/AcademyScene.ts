@@ -42,7 +42,8 @@ import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
-import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf, whelpColor } from "../state/players";
+import { canJoin, DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { createParty, joinParty, Party, PartyMember } from "../state/party";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
@@ -104,8 +105,9 @@ export class AcademyScene extends Phaser.Scene {
   // Every whelp on the map, in the order they came in. The first is the starting whelp.
   whelps: Whelp[] = [];
   private players: Player[] = [];
-  // The devices that joined in the lobby. Each gets a whelp when the game starts. Set by init, from the lobby.
-  private startDevices: DeviceId[] = [KEYBOARD_DEVICE];
+  // Each joined whelp's progress, outside the scene (Academy and Trials 01, REQ-94). Set by init, from the lobby.
+  // Starting the scene again with the same party keeps every whelp's level, XP, stats and bag.
+  party!: Party;
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
   // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
@@ -141,9 +143,10 @@ export class AcademyScene extends Phaser.Scene {
     super("AcademyScene");
   }
 
-  // The lobby passes the joined devices. Started without a list, the Academy has the keyboard alone.
-  init(data?: { devices?: DeviceId[] }): void {
-    this.startDevices = data?.devices?.length ? data.devices : [KEYBOARD_DEVICE];
+  // The lobby builds the party and passes it in. Started without one (the keyboard-only default), the Academy
+  // makes a one-member party for the keyboard (Academy and Trials 01 edge cases).
+  init(data?: { party?: Party }): void {
+    this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
   }
 
   create(): void {
@@ -207,9 +210,10 @@ export class AcademyScene extends Phaser.Scene {
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
     this.hudCamera.ignore([map, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
 
-    // One whelp per device that joined in the lobby (same-screen-multiplayer-01). Each starts on the open tile nearest the spawn.
-    for (const device of this.startDevices) {
-      this.players.push(newPlayer(device, this.addWhelp(this.freeTileNear(spawn))));
+    // One whelp per member of the party (same-screen-multiplayer-01). Each starts on the open tile nearest the spawn,
+    // showing that member's progress (Academy and Trials 01, REQ-94).
+    for (const member of this.party) {
+      this.players.push(newPlayer(member, this.addWhelp(this.freeTileNear(spawn), member)));
     }
     this.layout(this.scale.width, this.scale.height);
 
@@ -304,13 +308,15 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Makes a whelp at the gate for this device, or refuses the join with a message when four whelps are in (REQ-29).
+  // Adds a member to the party, outside the scene, so a mid-game join's progress also outlives the scene (REQ-94).
   private joinNewWhelp(device: DeviceId): void {
     if (!canJoin(this.whelps.length)) {
       this.joinMessageSec = JOIN_MESSAGE_SEC;
       return;
     }
-    const whelp = this.addWhelp(this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }));
-    this.players.push(newPlayer(device, whelp));
+    const member = joinParty(this.party, device);
+    const whelp = this.addWhelp(this.freeTileNear({ col: ACADEMY_GATE_COL, row: ACADEMY_GATE_ROW }), member);
+    this.players.push(newPlayer(member, whelp));
   }
 
   // Each joined whelp moves, aims and swings from its own device (REQ-30). A device that is not connected leaves its whelp where it is (REQ-37).
@@ -550,13 +556,13 @@ export class AcademyScene extends Phaser.Scene {
     return gateSpawnTile(from, this.gridSize, this.blockedTiles, others);
   }
 
-  // Makes a whelp on a tile, with its own HUD strip (REQ-34). Its sprite is kept off the HUD camera, which draws only the strips.
-  // The strip's slot number is its place in join order (the lobby lists joined devices in that same order).
-  private addWhelp(tile: TileCoord): Whelp {
+  // Makes a whelp on a tile, showing a party member's stats and inventory, with its own HUD strip (REQ-34, REQ-94).
+  // Its sprite is kept off the HUD camera, which draws only the strips. The strip's slot number is its place in
+  // join order (the lobby lists joined devices in that same order).
+  private addWhelp(tile: TileCoord, member: PartyMember): Whelp {
     // The colour follows join order, and the strip's portrait takes the same colour (same-screen-multiplayer-04).
-    const color = whelpColor(this.whelps.length);
-    const whelp = new Whelp(this, tile, color);
-    const strip = new HudStrip(this, this.whelps.length + 1, color);
+    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory);
+    const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
     this.hudCamera.ignore(whelp.sprite);
@@ -644,8 +650,8 @@ export class AcademyScene extends Phaser.Scene {
   }
 }
 
-function newPlayer(device: DeviceId, whelp: Whelp): Player {
-  return { device, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
+function newPlayer(member: PartyMember, whelp: Whelp): Player {
+  return { device: member.device, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
 }
 
 // The world point at the centre of a tile.

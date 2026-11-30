@@ -26,3 +26,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [03 Per-whelp progression and respawn](same-screen-multiplayer-03-per-whelp-progression.md) — own XP, loot and respawn for each whelp; creatures shared · completed
 - [04 Player colors](same-screen-multiplayer-04-player-colors.md) — each joined whelp and its HUD portrait get a color from a palette, by join order · completed
 - [Standard controls](controls-standard.md) — one control table for every device, controller model profiles as data, and a generated control reference · completed
+- [01 Party outlives the scene](academy-and-trials-01-party-state.md) — whelp progress held in one party record outside the scene, so it survives a map change · completed

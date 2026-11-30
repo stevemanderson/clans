@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS } from "../config/players";
 import { InputActions } from "../input/InputActions";
 import { canJoin, canStart, DeviceId } from "../state/players";
+import { createParty } from "../state/party";
 
 // One joined device in the lobby. Its label is what the slot shows.
 interface Entry {
@@ -61,10 +62,11 @@ export class LobbyScene extends Phaser.Scene {
       }
     }
 
-    // Any joined device's start begins the game with everyone who has joined. The Academy gets the device list.
+    // Any joined device's start begins the game with everyone who has joined. The Academy gets the party, built
+    // here in join order, so each whelp's progress lives outside the scene from the start (Academy and Trials 01, REQ-94).
     const starter = this.joined.find((e) => this.actions.frame(e.device)?.pressed.has("menu"));
     if (starter && canStart(this.joined.length)) {
-      this.scene.start("AcademyScene", { devices: this.joined.map((e) => e.device) });
+      this.scene.start("AcademyScene", { party: createParty(this.joined.map((e) => e.device)) });
       return;
     }
 

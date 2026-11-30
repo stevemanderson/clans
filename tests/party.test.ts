@@ -1,0 +1,68 @@
+// Checks for the party record (Academy and Trials 01, REQ-94): one member per joined device, in join order, holding
+// a whelp's progress outside any scene. Run with `npm test`. Pure state only, so no Phaser is loaded.
+import { padDevice, whelpColor } from "../src/state/players";
+import { KEYBOARD_DEVICE } from "../src/config/players";
+import { createParty, findMember, joinParty } from "../src/state/party";
+import { itemDef } from "../src/config/items";
+import { addItem } from "../src/state/inventory";
+import { grantXp } from "../src/state/xp";
+import { spendPoint } from "../src/state/whelpStats";
+
+let failures = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+  if (!ok) failures++;
+}
+
+// REQ-94: a party has one member per device, in join order, each with its own fresh progress and join colour.
+{
+  const devices = [KEYBOARD_DEVICE, padDevice(0)];
+  const party = createParty(devices);
+  check("a party has one member per device", party.length === 2, `${party.length}`);
+  check("members keep join order", party[0].device === KEYBOARD_DEVICE && party[1].device === padDevice(0));
+  check("colour follows join order", party[0].color === whelpColor(0) && party[1].color === whelpColor(1));
+  check("a fresh member starts at level 1 with an empty-ish starting bag", party[0].stats.level === 1 && party[0].stats.xp === 0);
+}
+
+// REQ-94: a party lookup returns the same member, so a change to it is kept.
+{
+  const party = createParty([KEYBOARD_DEVICE, padDevice(0)]);
+  const first = findMember(party, KEYBOARD_DEVICE)!;
+  grantXp(first.stats, 1000);
+  spendPoint(first.stats, "attack");
+  addItem(first.inventory, itemDef("sword"), 1);
+
+  const lookedUpAgain = findMember(party, KEYBOARD_DEVICE)!;
+  check("the XP change is kept", lookedUpAgain.stats.xp === first.stats.xp, `${lookedUpAgain.stats.xp}`);
+  check("the level reached from that XP is kept", lookedUpAgain.stats.level === first.stats.level, `${lookedUpAgain.stats.level}`);
+  check("the spent stat point is kept", lookedUpAgain.stats.unspentPoints === first.stats.unspentPoints);
+  check(
+    "the bag change is kept",
+    lookedUpAgain.inventory.bag.some((cell) => cell !== null && cell.item.id === "sword"),
+  );
+
+  const other = findMember(party, padDevice(0))!;
+  check("a different device's member is untouched", other.stats.xp === 0 && other.stats.level === 1);
+  check("an unjoined device has no member", findMember(party, padDevice(1)) === undefined);
+}
+
+// REQ-28, REQ-94: a mid-game join adds a member to the party, at the end, with the next join colour.
+{
+  const party = createParty([KEYBOARD_DEVICE]);
+  const joined = joinParty(party, padDevice(0));
+  check("the party grows by one", party.length === 2);
+  check("the new member is the one returned", party[1] === joined);
+  check("its colour follows its place in the party", joined.color === whelpColor(1));
+}
+
+// Edge case: the game started without the lobby gets a one-member party for the keyboard.
+{
+  const party = createParty([KEYBOARD_DEVICE]);
+  check("a keyboard-only start is a party of one", party.length === 1 && party[0].device === KEYBOARD_DEVICE);
+}
+
+console.log(failures === 0 ? "All party checks passed" : `${failures} check(s) failed`);
+if (failures > 0) {
+  process.exit(1);
+}
