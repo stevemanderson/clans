@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 08: Countdown
 
-Status: draft. 2026-11-30
+Status: completed. 2026-11-30
 
 ### Problem
 One player's confirm starts a Trial at once. The others get no warning and no chance to say "not that one".

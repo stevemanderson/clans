@@ -1,6 +1,6 @@
 # PRD: Academy and Trials
 
-Status: partial: REQ-74..82, REQ-94..96 built, REQ-83..93, REQ-97, REQ-98 not started. 2026-11-30
+Status: partial: REQ-74..83, REQ-94..96 built, REQ-84..93, REQ-97, REQ-98 not started. 2026-11-30
 
 ### Problem
 The game is one map, the training ground, where whelps fight the same respawning creatures forever. There is no home to come back to and no run with a start, a goal and an end, so the main gameplay loop doesn't exist yet.
@@ -89,7 +89,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | 05 | [Chest](completed/academy-and-trials-05-chest.md) | A per-player chest page, with items moving between the chest and the bag — completed |
 | 06 | [Ready area](completed/academy-and-trials-06-ready-area.md) | The ready area at the front door, and the ready mark on the HUD strip — completed |
 | 07 | [Trial select menu](academy-and-trials-07-trial-select.md) | The group phase, the shared Trial select menu and its cancel. A pick starts the training ground at once |
-| 08 | [Countdown](academy-and-trials-08-countdown.md) | The 3-2-1 countdown between the pick and the Trial, with cancel |
+| 08 | [Countdown](completed/academy-and-trials-08-countdown.md) | The 3-2-1 countdown between the pick and the Trial, with cancel — completed |
 | 09 | [Trials from config](academy-and-trials-09-trials-config.md) | The Trial table and its startup checks. Monsters don't respawn, and whelps respawn at the start tile |
 | 10 | [Goals and the boss](academy-and-trials-10-goals-and-boss.md) | The boss, the second sample Trial, both goal types with progress on screen, completion and the completed mark |
 | 11 | [Timer and wipe](academy-and-trials-11-timer-and-wipe.md) | The Trial timer, and failure when every whelp is down at once |

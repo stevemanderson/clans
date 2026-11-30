@@ -1,7 +1,9 @@
-// Checks for the group phase and the Trial select menu's shared cursor (Academy and Trials 07, REQ-81, REQ-82).
-// Run with `npm test`. Pure state and config only, so no Phaser is loaded.
+// Checks for the group phase, the Trial select menu's shared cursor (Academy and Trials 07, REQ-81, REQ-82)
+// and the Countdown phase's timer (Academy and Trials 08, REQ-83). Run with `npm test`. Pure state and config
+// only, so no Phaser is loaded.
+import { COUNTDOWN_SEC } from "../src/config/countdown";
 import { TRIALS } from "../src/config/trials";
-import { allWhelpsReady, stepTrialSelect, TrialSelectPresses } from "../src/state/phase";
+import { allWhelpsReady, CountdownPresses, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../src/state/phase";
 import { validateTrials } from "../src/state/trials";
 
 let failures = 0;
@@ -94,6 +96,46 @@ check("the Trials list passes its own startup check", errorOf(() => validateTria
   check("a Trial with no description throws", message !== null, message ?? "no error");
 }
 check("an empty Trials list throws", errorOf(() => validateTrials([])) !== null);
+
+// REQ-83: the Countdown phase's timer counts down from COUNTDOWN_SEC by the frame time, the way tickRespawn
+// counts down a respawn timer, and ends (`due`) once, the same frame the timer runs out.
+const NO_CANCEL: readonly CountdownPresses[] = [{ cancel: false }];
+{
+  check("the countdown config is three seconds", COUNTDOWN_SEC === 3, `${COUNTDOWN_SEC}`);
+
+  let left = COUNTDOWN_SEC;
+  let step = stepCountdown(left, 1, NO_CANCEL);
+  left = step.secondsLeft;
+  check("after one second, two seconds are left (shows 2 next)", left === 2, `left ${left}`);
+  check("not due with time left", !step.due);
+
+  step = stepCountdown(left, 1, NO_CANCEL);
+  left = step.secondsLeft;
+  check("after two seconds, one second is left (shows 1 next)", left === 1, `left ${left}`);
+  check("not due with time left", !step.due);
+
+  step = stepCountdown(left, 1, NO_CANCEL);
+  left = step.secondsLeft;
+  check("after three seconds, the countdown ends", left === 0, `left ${left}`);
+  check("due on the frame it runs out", step.due);
+  check("nobody canceled", step.canceledDevice === null);
+}
+
+// REQ-83 edge case: the timer never goes below zero (tickRespawn's clamp).
+check("the timer stops at zero", stepCountdown(0.5, 1, NO_CANCEL).secondsLeft === 0);
+
+// REQ-83: any joined device's cancel wins over the timer, even on the frame that would otherwise end it, and
+// leaves the timer where it was so the caller can hand it back to Trial select unchanged.
+{
+  const step = stepCountdown(2, 1, [{ cancel: false }, { cancel: true }]);
+  check("a cancel from any device is reported", step.canceledDevice === 1, `canceled ${step.canceledDevice}`);
+  check("a cancel is never due", !step.due);
+  check("a cancel leaves the timer where it was", step.secondsLeft === 2, `left ${step.secondsLeft}`);
+}
+{
+  const step = stepCountdown(0.5, 1, [{ cancel: true }]);
+  check("a cancel on the frame that would otherwise end the countdown still cancels, not ends", step.canceledDevice === 0 && !step.due);
+}
 
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);

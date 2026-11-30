@@ -49,7 +49,8 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
-import { allWhelpsReady, GroupPhase, stepTrialSelect, TrialSelectPresses } from "../state/phase";
+import { allWhelpsReady, CountdownPresses, GroupPhase, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
+import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
 import { validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
@@ -170,6 +171,10 @@ export class AcademyScene extends Phaser.Scene {
   private trialSelect!: TrialSelect;
   // The one cursor every joined device moves together (REQ-82).
   private trialSelectCursor = 0;
+  // The Countdown phase's timer and picked Trial (Academy and Trials 08, REQ-83), ticked by the frame time
+  // like a respawn timer. Set by openCountdown() and only meaningful while phase is "countdown".
+  private countdownSecondsLeft = 0;
+  private countdownTrial: TrialDef | null = null;
   // Each joined whelp's readiness, with the re-enter rule applied (Academy and Trials 06, REQ-80; Academy and
   // Trials 07, REQ-82), parallel to `players`. Stepped once per frame in computeReady().
   private readyStates: ReadyState[] = [];
@@ -201,6 +206,8 @@ export class AcademyScene extends Phaser.Scene {
     // Academy to start; a Trial's map starts straight into "trial" (Academy and Trials 07, REQ-81).
     this.phase = this.map.safe ? "academy" : "trial";
     this.trialSelectCursor = 0;
+    this.countdownSecondsLeft = 0;
+    this.countdownTrial = null;
     this.readyStates = [];
     this.readyFlags = [];
 
@@ -286,6 +293,12 @@ export class AcademyScene extends Phaser.Scene {
     // (Academy and Trials 07, REQ-81, edge cases).
     if (this.phase === "trialSelect") {
       this.updateTrialSelect();
+      return;
+    }
+    // The Countdown phase (Academy and Trials 08, REQ-83) also freezes play; a cancel returns to Trial select
+    // rather than the Academy, so it is kept separate from the trialSelect branch above.
+    if (this.phase === "countdown") {
+      this.updateCountdown(dtSec);
       return;
     }
 
@@ -417,7 +430,7 @@ export class AcademyScene extends Phaser.Scene {
 
   // Every joined device drives the one shared cursor and the pick (Academy and Trials 07, REQ-82). A cancel
   // closes the menu and that device's whelp must leave and re-enter the ready area before it is ready again.
-  // A pick starts that Trial at once, by restarting the scene on its map (REQ-81).
+  // A pick opens the Countdown phase on that Trial, rather than starting it at once (Academy and Trials 08, REQ-83).
   private updateTrialSelect(): void {
     const presses: TrialSelectPresses[] = this.players.map((p) => {
       const mp = menuPresses(this.actions.frame(p.device));
@@ -434,8 +447,40 @@ export class AcademyScene extends Phaser.Scene {
       return;
     }
     if (step.pickedDevice !== null) {
-      this.startTrial(TRIALS[this.trialSelectCursor]);
+      this.openCountdown(TRIALS[this.trialSelectCursor]);
     }
+  }
+
+  // A pick starts the Countdown phase on that Trial, with the cursor staying put on the picked row (Academy
+  // and Trials 08, REQ-83). The list stays open underneath; TrialSelect draws the countdown over it.
+  private openCountdown(trial: TrialDef): void {
+    this.phase = "countdown";
+    this.countdownTrial = trial;
+    this.countdownSecondsLeft = COUNTDOWN_SEC;
+    this.trialSelect.showCountdown(trial.name, this.countdownSecondsLeft);
+  }
+
+  // Every joined device's cancel wins over the timer (REQ-83 edge cases): it returns to Trial select, not the
+  // Academy, and changes nobody's ready flag — only a second cancel, from the menu itself, does that (slice
+  // 07's closeTrialSelect()). When the timer runs out, the picked Trial starts with every joined whelp, even
+  // one whose device went away mid-countdown (menuPresses() reads a disconnected device as no presses).
+  private updateCountdown(dtSec: number): void {
+    const presses: CountdownPresses[] = this.players.map((p) => ({ cancel: menuPresses(this.actions.frame(p.device)).cancel }));
+    const step = stepCountdown(this.countdownSecondsLeft, dtSec, presses);
+    this.countdownSecondsLeft = step.secondsLeft;
+
+    if (step.canceledDevice !== null) {
+      this.phase = "trialSelect";
+      this.countdownTrial = null;
+      this.trialSelect.hideCountdown();
+      this.trialSelect.render(this.trialSelectCursor);
+      return;
+    }
+    if (step.due) {
+      this.startTrial(this.countdownTrial!);
+      return;
+    }
+    this.trialSelect.showCountdown(this.countdownTrial!.name, this.countdownSecondsLeft);
   }
 
   // Moves the group to the picked Trial's map, carrying the party as-is (REQ-81). Each whelp lands on a free
