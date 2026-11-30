@@ -8,8 +8,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Academy and Trials
 
-- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-94, REQ-95, REQ-74..80, REQ-96 built
-- [07 Trial select menu](academy-and-trials-07-trial-select.md) — the group phase and a shared Trial select menu that opens when every whelp is ready · draft
+- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-74..82, REQ-94..96 built
 - [08 Countdown](academy-and-trials-08-countdown.md) — a cancellable 3-2-1 between the pick and the Trial · draft
 - [09 Trials from config](academy-and-trials-09-trials-config.md) — the Trial table and its startup checks; no monster respawn; whelps respawn at the start tile · draft
 - [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · draft
@@ -19,7 +18,8 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 04 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 07 · completed
 - [Academy and Trials 04: Bed](academy-and-trials-04-bed.md) — A whelp that comes back from the training ground hurt stays hurt.
 - [Academy and Trials 05: Chest](academy-and-trials-05-chest.md) — The bag is 6 by 6 cells and fills with loot.
 - [Academy and Trials 06: Ready area](academy-and-trials-06-ready-area.md) — The front door is only a gap in the wall.
+- [Academy and Trials 07: Trial select menu](academy-and-trials-07-trial-select.md) — When the whole group is in the ready area, nothing happens.

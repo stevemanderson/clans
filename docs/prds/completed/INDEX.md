@@ -32,3 +32,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [04 Bed](academy-and-trials-04-bed.md) — the use action next to a fixture; your own bed fully heals · completed
 - [05 Chest](academy-and-trials-05-chest.md) — the chest page: a 12x12 per-player chest, moving stacks between chest and bag · completed
 - [06 Ready area](academy-and-trials-06-ready-area.md) — a ready area at the front door, shown on each HUD strip · completed
+- [07 Trial select menu](academy-and-trials-07-trial-select.md) — the group phase and a shared Trial select menu, driven by every joined device, that opens when every whelp is ready · completed

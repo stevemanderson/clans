@@ -1,7 +1,7 @@
-// Checks for the ready-area rule (Academy and Trials 06, REQ-80). Run with `npm test`. Pure state only, so no
-// Phaser is loaded.
+// Checks for the ready-area rule (Academy and Trials 06, REQ-80) and the re-enter rule it gained in Academy
+// and Trials 07 (REQ-82). Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { ACADEMY } from "../src/config/maps";
-import { isReady } from "../src/state/ready";
+import { createReadyState, isReady, markMustReenter, stepReady } from "../src/state/ready";
 
 let failures = 0;
 
@@ -32,6 +32,26 @@ check("an empty ready area holds nobody", !isReady({ col: 10, row: 10 }, []));
     area.some((t) => t.col === frontDoorCol),
     `front door col ${frontDoorCol}`,
   );
+}
+
+// The re-enter rule (Academy and Trials 07, REQ-82 edge case): a cancel out of Trial select blocks readiness
+// until the whelp steps out of the ready area and back in.
+{
+  const fresh = createReadyState();
+  check("a fresh state reads whatever isReady says", stepReady(fresh, true).ready === true);
+  check("a fresh state reads not ready when isReady says so", stepReady(fresh, false).ready === false);
+
+  const canceled = markMustReenter();
+  const stillIn = stepReady(canceled, true);
+  check("standing in the area right after a cancel is still not ready", stillIn.ready === false);
+  check("the must-reenter flag stays set while still in the area", stillIn.state.mustReenter);
+
+  const steppedOut = stepReady(stillIn.state, false);
+  check("stepping out after a cancel is not ready either", steppedOut.ready === false);
+  check("stepping out clears the must-reenter flag", !steppedOut.state.mustReenter);
+
+  const steppedBackIn = stepReady(steppedOut.state, true);
+  check("stepping back in after leaving reads ready again", steppedBackIn.ready === true);
 }
 
 if (failures > 0) {

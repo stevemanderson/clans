@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy and Trials 07: Trial select menu](2026-11-30-academy-and-trials-07-trial-select.md) — a group phase every whelp shares; the Trial select menu opens when every whelp is ready, driven by every joined device over one shared cursor; the Academy's temporary door is gone · state, config, scene, entity, phaser, validation, test
 - [Academy and Trials 06: Ready area](2026-11-30-academy-and-trials-06-ready-area.md) — the front door gets a ready area; a whelp is ready while its centre tile sits in it, each HUD strip shows a placeholder READY badge while its own whelp is ready · state, config, scene, entity, phaser, validation, test
 - [Academy and Trials 05: Chest](2026-11-30-academy-and-trials-05-chest.md) — each dorm room gets a chest, owned by that room's player; using it opens a chest page with a 12 by 12 chest grid and the 6 by 6 bag side by side, one cursor across both; confirm moves the whole stack, topping up a matching stack then the first empty cell; the chest page freezes play like the pause menu, and only one of the two can be open · state, config, scene, entity, phaser, validation, test
 - [Academy and Trials 04: Bed](2026-11-30-academy-and-trials-04-bed.md) — each dorm room gets a bed; the confirm input next to a fixture (any of its eight neighbours) uses the nearest one, healing only its owner to full HP; adjacency and ownership are pure functions reused by the chest · state, config, scene, entity, phaser, validation, test

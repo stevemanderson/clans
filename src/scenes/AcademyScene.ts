@@ -15,6 +15,7 @@ import { Obstacles } from "../entities/Obstacles";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
+import { TrialSelect } from "../entities/TrialSelect";
 import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
 import { playRestedText } from "../entities/RestedText";
@@ -46,8 +47,11 @@ import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
-import { isReady } from "../state/ready";
+import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
+import { allWhelpsReady, GroupPhase, stepTrialSelect, TrialSelectPresses } from "../state/phase";
+import { TrialDef, TRIALS } from "../config/trials";
+import { validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
@@ -57,8 +61,8 @@ import { Blocked, mapBounds, Vec2 } from "../state/movement";
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
-// Placeholder floor colour for a door tile (Academy and Trials 03, scope): the front door and the temporary
-// door to and from the training ground. Real art is later work.
+// Placeholder floor colour for a door tile (Academy and Trials 03, scope): the front door and the training
+// ground's temporary exit back to the dorm rooms. Real art is later work.
 const DOOR_COLOR = 0xd9c25a;
 // The ready area's placeholder floor mark (Academy and Trials 06, REQ-80): real art is later work.
 const READY_AREA_COLOR = 0x4caf50;
@@ -93,8 +97,10 @@ interface GroundDrop {
 
 // The world scene for any map (Academy and Trials 02): a flat ground grid inside a visible boundary, with the map definition's obstacles (PRD 05).
 // After the lobby, every whelp starts in the Academy, its own safe dorm room, not the training ground (Academy and Trials 03, REQ-74, REQ-76).
-// A safe map's attack input does nothing and it has no creatures or loot. Until the front door starts a Trial (a later slice), a temporary
-// door in the Academy and a temporary exit in the training ground move the whole joined group between them, keeping its progress (REQ-96).
+// A safe map's attack input does nothing and it has no creatures or loot. Once every joined whelp stands in the Academy's ready area, the
+// front door opens the Trial select menu, driven by every joined device together; a pick starts that Trial at once (Academy and Trials 07,
+// REQ-81, REQ-82). The training ground's temporary exit still moves the whole joined group back to the Academy, keeping its progress
+// (REQ-96); it stays until a completed Trial returns the group on its own (a later slice).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). Each joined whelp has its own bottom status strip showing its HP, level and XP (PRD 04, PRD 02).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
@@ -157,6 +163,17 @@ export class AcademyScene extends Phaser.Scene {
   private chest!: ChestPage;
   // The player whose device opened a chest (Academy and Trials 05, REQ-79), or null while none is open.
   private chestOwner: Player | null = null;
+  // The group phase (Academy and Trials 07, REQ-81, REQ-82): every joined whelp is always in the same phase.
+  // Set from the map on create; moves to "trialSelect" when every joined whelp is ready, and to "trial" by
+  // restarting the scene on the picked Trial's map.
+  private phase: GroupPhase = "academy";
+  private trialSelect!: TrialSelect;
+  // The one cursor every joined device moves together (REQ-82).
+  private trialSelectCursor = 0;
+  // Each joined whelp's readiness, with the re-enter rule applied (Academy and Trials 06, REQ-80; Academy and
+  // Trials 07, REQ-82), parallel to `players`. Stepped once per frame in computeReady().
+  private readyStates: ReadyState[] = [];
+  private readyFlags: boolean[] = [];
 
   constructor() {
     super("AcademyScene");
@@ -181,6 +198,11 @@ export class AcademyScene extends Phaser.Scene {
     this.projectiles = [];
     this.groundLoot = [];
     this.frameHits = [];
+    // Academy to start; a Trial's map starts straight into "trial" (Academy and Trials 07, REQ-81).
+    this.phase = this.map.safe ? "academy" : "trial";
+    this.trialSelectCursor = 0;
+    this.readyStates = [];
+    this.readyFlags = [];
 
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
@@ -189,6 +211,7 @@ export class AcademyScene extends Phaser.Scene {
     validateEnemyTypes();
     validateWeapons();
     validateItems();
+    validateTrials();
     // The map definition drives size, obstacles, start and respawn tiles, and creature spawns (Academy and Trials 02, REQ-95).
     validateMap(this.map);
     const spawn = this.map.start;
@@ -227,8 +250,9 @@ export class AcademyScene extends Phaser.Scene {
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
+    this.trialSelect = new TrialSelect(this, TRIALS);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
-    this.cameras.main.ignore([...this.menu.objects, ...this.chest.objects]);
+    this.cameras.main.ignore([...this.menu.objects, ...this.chest.objects, ...this.trialSelect.objects]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
     this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
@@ -240,6 +264,8 @@ export class AcademyScene extends Phaser.Scene {
       const tile = this.map.dorms ? this.map.dorms.find((d) => d.owner === i)!.spawn : this.freeTileNear(spawn);
       this.players.push(newPlayer(i, member, this.addWhelp(tile, member)));
     });
+    this.readyStates = this.players.map(() => createReadyState());
+    this.readyFlags = this.players.map(() => false);
     this.layout(this.scale.width, this.scale.height);
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
@@ -255,6 +281,13 @@ export class AcademyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = delta / 1000;
     this.actions.update();
+
+    // While the Trial select menu is open, nothing else runs, and neither the pause menu nor a chest can open
+    // (Academy and Trials 07, REQ-81, edge cases).
+    if (this.phase === "trialSelect") {
+      this.updateTrialSelect();
+      return;
+    }
 
     // While the menu or a chest is open, nothing else runs: no whelp moves, and every creature holds still
     // (PRD 09, REQ-27; Academy and Trials 05, REQ-79). Each gets the opener's presses, so it responds only to
@@ -275,6 +308,14 @@ export class AcademyScene extends Phaser.Scene {
     this.settleDefeats(dtSec);
     this.respawnCreatures(dtSec);
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
+
+    // Every joined whelp ready opens the Trial select menu and freezes play, the same frame it happens, the
+    // same way checkDoor() fires the moment the group reaches a door (Academy and Trials 07, REQ-81).
+    this.readyFlags = this.computeReady();
+    if (this.phase === "academy" && allWhelpsReady(this.readyFlags)) {
+      this.openTrialSelect();
+      return;
+    }
     if (this.checkDoor()) {
       return;
     }
@@ -347,6 +388,60 @@ export class AcademyScene extends Phaser.Scene {
   private closeChest(): void {
     this.chestOwner = null;
     this.chest.closeChest();
+  }
+
+  // Each joined whelp's readiness this frame, with the re-enter rule applied (Academy and Trials 06, REQ-80;
+  // Academy and Trials 07, REQ-82 edge case): a whelp whose device just canceled out of Trial select does not
+  // read ready again until it leaves the ready area and steps back in.
+  private computeReady(): boolean[] {
+    return this.players.map((p, i) => {
+      const raw = isReady(tileOf(p.whelp.position), this.map.readyArea);
+      const step = stepReady(this.readyStates[i], raw);
+      this.readyStates[i] = step.state;
+      return step.ready;
+    });
+  }
+
+  // Opens the Trial select menu on the first Trial, freezing play (Academy and Trials 07, REQ-81).
+  private openTrialSelect(): void {
+    this.phase = "trialSelect";
+    this.trialSelectCursor = 0;
+    this.trialSelect.openMenu();
+    this.trialSelect.render(this.trialSelectCursor);
+  }
+
+  private closeTrialSelect(): void {
+    this.phase = "academy";
+    this.trialSelect.closeMenu();
+  }
+
+  // Every joined device drives the one shared cursor and the pick (Academy and Trials 07, REQ-82). A cancel
+  // closes the menu and that device's whelp must leave and re-enter the ready area before it is ready again.
+  // A pick starts that Trial at once, by restarting the scene on its map (REQ-81).
+  private updateTrialSelect(): void {
+    const presses: TrialSelectPresses[] = this.players.map((p) => {
+      const mp = menuPresses(this.actions.frame(p.device));
+      const clickRow = mp.click ? this.trialSelect.rowAt(mp.click.x, mp.click.y) : -1;
+      return { up: mp.up, down: mp.down, confirm: mp.confirm, cancel: mp.cancel, clickRow: clickRow >= 0 ? clickRow : null };
+    });
+    const step = stepTrialSelect(this.trialSelectCursor, TRIALS.length, presses);
+    this.trialSelectCursor = step.cursor;
+    this.trialSelect.render(this.trialSelectCursor);
+
+    if (step.canceledDevice !== null) {
+      this.readyStates[step.canceledDevice] = markMustReenter();
+      this.closeTrialSelect();
+      return;
+    }
+    if (step.pickedDevice !== null) {
+      this.startTrial(TRIALS[this.trialSelectCursor]);
+    }
+  }
+
+  // Moves the group to the picked Trial's map, carrying the party as-is (REQ-81). Each whelp lands on a free
+  // tile near the map's start tile (create(), the same placement a map with no dorms already uses).
+  private startTrial(trial: TrialDef): void {
+    this.scene.start("AcademyScene", { party: this.party, map: trial.map });
   }
 
   // Every joined whelp standing on the map's door tiles, with nobody down, moves the whole group to the other
@@ -665,11 +760,11 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Each joined whelp's strip shows that whelp's own values (REQ-34), and whether it stands in the ready
-  // area (Academy and Trials 06, REQ-80).
+  // area (Academy and Trials 06, REQ-80), with the re-enter rule applied (Academy and Trials 07, REQ-82),
+  // computed once a frame by computeReady().
   private updateHud(): void {
     this.hudStrips.forEach((strip, i) => {
-      const ready = isReady(tileOf(this.players[i].whelp.position), this.map.readyArea);
-      strip.update(this.whelps[i].stats, ready);
+      strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false);
     });
   }
 
@@ -681,6 +776,7 @@ export class AcademyScene extends Phaser.Scene {
     this.layoutHud(width, height);
     this.menu.layout(width, height);
     this.chest.layout(width, height);
+    this.trialSelect.layout(width, height);
     if (this.whelps.length > 0) {
       this.followWhelps(0, true);
     }
