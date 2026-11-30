@@ -78,49 +78,78 @@ stateDiagram-v2
 - Real art and audio for the Academy and the Trials.
 
 ### Build Sequence
-Each slice is built, verified and merged before the next starts, and each ends with a working build. Requirement IDs continue from the last ones used (REQ-73), so each stays unique.
+Each slice is built, verified and merged before the next starts, and each ends with a working build. Requirement IDs continue from the last ones used (REQ-73), so each stays unique. REQ-74 to REQ-93 came with the first five-slice plan. REQ-94 to REQ-98 were added when it was split into thirteen slices, so the IDs aren't in slice order.
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | Academy hub map | The safe Academy map, a dorm room per player, the front door; whelps appear in their dorm rooms; the training ground leaves the Academy |
-| 02 | Bed and chest | Sleeping in your own bed fully heals; a per-player chest page |
-| 03 | Ready area and Trial select | The ready area, the shared Trial select menu and the countdown |
-| 04 | Trial run | Trials from config, two sample Trials, goals, the timer, completion and failure |
-| 05 | Results and return | The results and failure screens, rewards, and the return to the dorm rooms |
+| 01 | [Party outlives the scene](academy-and-trials-01-party-state.md) | Each whelp's XP, stats and bag are held outside the scene, so they survive a change of map. Nothing changes on screen |
+| 02 | [Maps as data](academy-and-trials-02-maps-as-data.md) | One scene loads a map definition (size, obstacles, start tile, creature spawns, safe or not). The training ground becomes one such map |
+| 03 | [Academy hub map](academy-and-trials-03-academy-hub-map.md) | The safe Academy map with four dorm rooms and the front door. Whelps start in their own dorm rooms. Temporary doors to the training ground and back. No mid-game join |
+| 04 | [Bed](academy-and-trials-04-bed.md) | The use action next to a fixture. Your own bed fully heals |
+| 05 | [Chest](academy-and-trials-05-chest.md) | A per-player chest page, with items moving between the chest and the bag |
+| 06 | [Ready area](academy-and-trials-06-ready-area.md) | The ready area at the front door, and the ready mark on the HUD strip |
+| 07 | [Trial select menu](academy-and-trials-07-trial-select.md) | The group phase, the shared Trial select menu and its cancel. A pick starts the training ground at once |
+| 08 | [Countdown](academy-and-trials-08-countdown.md) | The 3-2-1 countdown between the pick and the Trial, with cancel |
+| 09 | [Trials from config](academy-and-trials-09-trials-config.md) | The Trial table and its startup checks. Monsters don't respawn, and whelps respawn at the start tile |
+| 10 | [Goals and the boss](academy-and-trials-10-goals-and-boss.md) | The boss, the second sample Trial, both goal types with progress on screen, completion and the completed mark |
+| 11 | [Timer and wipe](academy-and-trials-11-timer-and-wipe.md) | The Trial timer, and failure when every whelp is down at once |
+| 12 | [Results and failure screens](academy-and-trials-12-results-screens.md) | The results and failure screens, with the time and each player's XP, and confirm to return |
+| 13 | [Reward items](academy-and-trials-13-reward-items.md) | Reward items on the first completion, overflow to the chest, and the items on the results screen |
 
-Between slice 01 and slice 04 the game has nowhere to fight. Until slice 04 is merged, slice 01 keeps the training ground reachable through a temporary door in the Academy, and slice 04 removes that door.
+Between slice 03 and slice 07 the front door leads nowhere. Slice 03 adds a temporary door in the Academy to the training ground, and a temporary exit back to the dorm rooms. Slice 07 removes the Academy door, once the front door starts a Trial. Slice 10 removes the exit, once a completed Trial returns the group on its own. Slices 10 and 11 are built and merged together, so there is never a build where a group can't leave a Trial it can't win.
 
 ### Requirements
 
-**Slice 01: Academy hub map**
+**Slice 01: Party outlives the scene**
+- **REQ-94** Each joined player's whelp progress (level, XP, stats, stat points, bag and equipment) and device are held in one party record, outside any scene. Starting a scene again with the same party keeps all of it.
+
+**Slice 02: Maps as data**
+- **REQ-95** The scene that runs the world loads a map definition when it starts: size, obstacles, start tile, creature spawns, and whether it is safe. The map size, bounds, camera and checks all come from that definition. The training ground is one such definition and plays as it does now.
+
+**Slice 03: Academy hub map**
 - **REQ-74** The Academy is a safe hub. It has no creatures and no loot drops, and the attack input does nothing there.
 - **REQ-75** The Academy map (size, walls, dorm rooms, front door) is defined in one config file, in the same way as the training ground obstacles. It is checked at startup: every dorm room and the front door must be reachable from every dorm room.
 - **REQ-76** The Academy has four dorm rooms. Each joined player owns one, by join order. When the game starts, each whelp appears in its own dorm room.
 - **REQ-77** Players join only in the lobby. The mid-game join in the Academy (same-screen-multiplayer-01) is removed.
+- **REQ-96** Until the front door starts a Trial, a temporary door in the Academy takes the whole group to the training ground, and a temporary exit in the training ground takes the group back to the dorm rooms. Progress carries both ways.
 
-**Slice 02: Bed and chest**
+**Slice 04: Bed**
 - **REQ-78** Each dorm room has a bed. A whelp that uses its own bed (the confirm input next to it) is fully healed. Another player's bed does nothing.
+
+**Slice 05: Chest**
 - **REQ-79** Each dorm room has a chest, owned by that room's player. Using it opens a chest page showing the chest grid and the whelp's bag, and items move between them. Only the owner can open it. The chest is 12 by 12 cells, set by one config value.
 
-**Slice 03: Ready area and Trial select**
+**Slice 06: Ready area**
 - **REQ-80** The front door has a ready area. A whelp standing in it is ready, and its HUD strip shows it. A whelp that leaves the area is no longer ready.
-- **REQ-81** When every joined whelp is ready, the Trial select menu opens and the whelps stop moving. The menu lists every Trial's name and description, and marks the ones the group has completed. A completed Trial can be picked and run again, any number of times.
+
+**Slice 07: Trial select menu**
+- **REQ-81** When every joined whelp is ready, the Trial select menu opens and the whelps stop moving. The menu lists every Trial's name and description.
 - **REQ-82** Every joined device drives the menu. All devices move one shared cursor, and the first device to confirm picks that Trial. A device's cancel input closes the menu, and that player's whelp is no longer ready.
+
+**Slice 08: Countdown**
 - **REQ-83** After a pick, the menu shows a countdown from 3 to 1. Any device's cancel input during the countdown returns to the menu with nothing picked. When the countdown ends, the picked Trial starts with every joined whelp.
 
-**Slice 04: Trial run**
+**Slice 09: Trials from config**
 - **REQ-84** Trials are one config table. Each Trial has a name, a description, a map (size and obstacles), a start tile, monster spawns (an enemy type and a tile each), at most one boss spawn, one or more goals, and its reward items. The table is checked at startup in the same way as the enemy types: an unknown enemy type or item, an unreachable spawn, or a "defeat the boss" goal without a boss fails with a clear error.
-- **REQ-85** Two sample Trials ship. The first is the current training ground (obstacles and creatures), with "defeat all monsters". The second has a boss, with "defeat the boss".
 - **REQ-86** Monsters in a Trial don't respawn.
-- **REQ-87** Supported goals are "defeat all monsters" and "defeat the boss". The Trial completes when all its goals are met. Progress on each goal shows on screen.
-- **REQ-88** A defeated whelp respawns at the Trial's start tile after the existing respawn delay. When every joined whelp is down at the same moment, the Trial fails.
-- **REQ-89** A Trial timer runs from the end of the countdown until the Trial completes or fails. The pause menu works as it does now and freezes the timer.
+- **REQ-88** A defeated whelp respawns at the Trial's start tile after the existing respawn delay.
 
-**Slice 05: Results and return**
-- **REQ-90** When a Trial completes, a results screen shows the total time, and the XP gained in this Trial and the reward items received for each player.
-- **REQ-91** On completion, each player receives the Trial's reward items in their bag. An item that doesn't fit goes to that player's chest. Reward items are given only the first time the group completes a Trial. A repeat run gives XP from its defeats but no reward items, and its results screen shows no items.
+**Slice 10: Goals and the boss**
+- **REQ-85** Two sample Trials ship. The first is the current training ground (obstacles and creatures), with "defeat all monsters". The second has a boss, with "defeat the boss".
+- **REQ-87** Supported goals are "defeat all monsters" and "defeat the boss". The Trial completes when all its goals are met. Progress on each goal shows on screen.
+- **REQ-97** The Trial select menu marks the Trials the group has completed. A completed Trial can be picked and run again, any number of times, and every run starts fresh.
+
+**Slice 11: Timer and wipe**
+- **REQ-89** A Trial timer runs from the end of the countdown until the Trial completes or fails. The pause menu works as it does now and freezes the timer.
+- **REQ-98** When every joined whelp is down at the same moment, the Trial fails.
+
+**Slice 12: Results and failure screens**
+- **REQ-90** When a Trial completes, a results screen shows the total time, and the XP gained in this Trial for each player. Slice 13 adds the reward items received.
 - **REQ-92** When a Trial fails, a failure screen says so and shows the time. No reward items are given. XP earned during the Trial is kept, and the failure screen shows it for each player.
 - **REQ-93** Any player's confirm dismisses the results or failure screen, and every whelp returns to its own dorm room in the Academy.
+
+**Slice 13: Reward items**
+- **REQ-91** On completion, each player receives the Trial's reward items in their bag. An item that doesn't fit goes to that player's chest. Reward items are given only the first time the group completes a Trial. A repeat run gives XP from its defeats but no reward items, and its results screen shows no items. The results screen lists each player's reward items.
 
 ### Edge Cases & Constraints
 - **A joystick unplugged in the Academy** leaves its whelp standing where it is, as now. If it stands outside the ready area, the menu can't open until it reconnects. If the joystick is unplugged while the menu or countdown is open, the menu stays open and the other devices drive it.
@@ -131,7 +160,7 @@ Between slice 01 and slice 04 the game has nowhere to fight. Until slice 04 is m
 - **Performance:** 60 fps on a mid-range laptop with four whelps and a Trial's monsters on screen.
 
 ### Acceptance Criteria Per Requirement
-Each slice's PRD states the criteria for its own requirements. The series is done when slice 05 is merged and two to four devices can play the loop from a fresh page load: from the lobby to the dorm rooms, through the front door, a Trial picked and completed, the results shown, and back to the dorm rooms, and then a second Trial played the same way.
+Each slice's PRD states the criteria for its own requirements. The series is done when slice 13 is merged and two to four devices can play the loop from a fresh page load: from the lobby to the dorm rooms, through the front door, a Trial picked and completed, the results shown, and back to the dorm rooms, and then a second Trial played the same way.
 
 ### Open Questions
 - **Layout and art:** the Academy map and the two sample Trials are placeholder layouts, to be redrawn by Steve.
