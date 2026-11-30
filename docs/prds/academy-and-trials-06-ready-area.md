@@ -49,7 +49,8 @@ stateDiagram-v2
 - **The ready mark's look** is a placeholder.
 
 ### Where to start
-- `src/config/maps.ts`, Academy entry (slice 03): add the ready-area rectangle next to the front door tiles.
-- `src/entities/Hud.ts:64` `update()` and `redraw()`: the strip shows a new readout. `src/state/hud.ts` builds the strip's model, so add the ready flag there, and to `sameModel`.
-- `src/state/players.ts:36` `tileOf()`: the whelp's tile for the rule.
-- New `src/state/ready.ts` with `tests/ready.test.ts`.
+- `src/config/academy.ts:54` `ACADEMY_FRONT_DOOR` (slice 03): put the ready-area rectangle beside it, on the open tiles just inside the door. Add a `readyArea?` field to `MapDef` in `src/config/maps.ts:35`, next to `frontDoor`, and set it in the `ACADEMY` entry at `:77`. Update the "does nothing yet (slice 06…)" comments at `academy.ts:53` and `maps.ts:34`.
+- `src/state/maps.ts:26` `validateMapDoors()` and `:79` `validateMap()`: add the ready-area checks (no obstacle on any of its tiles, inside the map), naming the map as the door checks do. `validateObstacles()` already proves every open tile is reachable from the start, so reachability from the dorms follows once the area is open.
+- `src/state/maps.ts:93` `allInZone()` and `src/state/players.ts:36` `tileOf()`: the zone test and the whelp's tile, the model for the ready rule. New `src/state/ready.ts` with `tests/ready.test.ts`, and add the test to the `test` script in `package.json`.
+- `src/scenes/AcademyScene.ts:665` `updateHud()`: works out each whelp's ready flag and passes it to its strip. `:704` draws the door tiles' placeholder floor colour; draw the ready-area mark beside it.
+- `src/state/hud.ts:37` `HudModel` and `:48` `hudModel()`: add the ready flag, with a short form for the compact strip (`isCompactSlot()` at `:32`). `src/entities/Hud.ts:64` `update()`, `:74` `redraw()` (compact layout at `:97`) and `:165` `sameModel()`: show the mark and compare it.
