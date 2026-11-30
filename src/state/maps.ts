@@ -3,6 +3,7 @@
 import { TILE_SIZE } from "../config/map";
 import { MapDef, MapTile } from "../config/maps";
 import { validateCreatureSpawns } from "./creature";
+import { eightNeighbors } from "./fixtures";
 import { createBlockedTiles, GridSize, TileCoord } from "./obstacles";
 import { validateObstacles } from "./obstacles";
 
@@ -39,15 +40,34 @@ function validateMapDoors(map: MapDef, blocked: ReadonlySet<string>): void {
   }
 }
 
+// REQ-78: each dorm's bed sits inside its own room, with at least one open tile among the eight around it, so
+// the owning whelp always has somewhere to stand to use it. "Inside its own room" means one of that dorm's
+// listed floor tiles (map.dorms[].tiles); a tile outside that list belongs to no room, or to a different one.
+function validateMapBeds(map: MapDef, blocked: ReadonlySet<string>, grid: GridSize): void {
+  for (const dorm of map.dorms ?? []) {
+    const inRoom = dorm.tiles.some((t) => tileKey(t) === tileKey(dorm.bed));
+    if (!inRoom) {
+      throw new Error(`${map.name}: dorm ${dorm.owner + 1}'s bed (${dorm.bed.col}, ${dorm.bed.row}) is outside its own room.`);
+    }
+    const reachable = eightNeighbors(dorm.bed).some(
+      (n) => n.col >= 0 && n.col < grid.cols && n.row >= 0 && n.row < grid.rows && !blocked.has(tileKey(n)),
+    );
+    if (!reachable) {
+      throw new Error(`${map.name}: dorm ${dorm.owner + 1}'s bed (${dorm.bed.col}, ${dorm.bed.row}) has no open tile next to it.`);
+    }
+  }
+}
+
 // Checks a map definition at startup (REQ-95): obstacles, reachability from the start tile, every creature
-// spawn, and (REQ-75) that no dorm's spawn tile or marked door tile is walled over. A safe map cannot have
-// creature spawns. Every error names the map (Academy and Trials 02 edge cases), since every map shares
-// these checks.
+// spawn, (REQ-75) that no dorm's spawn tile or marked door tile is walled over, and (REQ-78) that every dorm's
+// bed is inside its own room and reachable. A safe map cannot have creature spawns. Every error names the map
+// (Academy and Trials 02 edge cases), since every map shares these checks.
 export function validateMap(map: MapDef): void {
   const grid = gridOf(map);
   validateObstacles(map.obstacles, grid, map.start, map.name);
   const blocked = createBlockedTiles(map.obstacles);
   validateMapDoors(map, blocked);
+  validateMapBeds(map, blocked, grid);
   validateCreatureSpawns(map.creatureSpawns, grid, map.start, blocked, map.name);
   if (map.safe && map.creatureSpawns.length > 0) {
     throw new Error(`${map.name}: a safe map cannot have creature spawns.`);
