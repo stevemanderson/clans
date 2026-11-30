@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, CHEST_CELLS, CHEST_COLS, CHEST_ROWS } from "../config/items";
+import { CELL_EM, chestPageFontPx, chestPageRows, DETAIL_GAP_EM, GUTTER_PX, PAD_EM, ROW_EM } from "../state/chestLayout";
 import { BagStack, itemTypeOf, moveStack } from "../state/inventory";
 import { MenuPresses, nearestInDirection, Point, Rect, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
@@ -11,16 +12,14 @@ const BACKDROP_COLOR = 0x0b0d12;
 const BACKDROP_ALPHA = 0.7;
 const PANEL_COLOR = 0x141826;
 const PANEL_EDGE_COLOR = 0x2c3450;
-// Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen (PRD 10's rule, reused here).
-const GUTTER_PX = 16;
 const EMPTY_CELL_TEXT = "Empty cell";
 const NO_ROOM_TEXT = "No room";
 
 // Layout in units of the menu's font size, so the page scales with the text, as the inventory page's does (PRD 16).
-const CELL_EM = 2.2; // The widest a cell gets.
-const ROW_EM = 2.8; // The height of one row of either grid.
+// The sizes that set the panel's height, and the font that makes it fit the screen, are in state/chestLayout.ts.
 const COLUMN_GAP_EM = 0.8; // Between the chest grid and the bag.
-const DETAIL_GAP_EM = 0.5; // Above the line that describes the cursor.
+// The taller grid sets the page's height, so a chest shorter than the bag still has room for the bag.
+const GRID_ROWS = chestPageRows(CHEST_ROWS, BAG_ROWS);
 const CELL_GAP_PX = 2;
 const MIN_CELL_PX = 16;
 
@@ -196,7 +195,7 @@ export class ChestPage {
     const chestW = CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX;
     const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
     const width = chestW + this.colGap() + bagW;
-    const height = CHEST_ROWS * this.rowH + this.detailGap() + this.detail.height;
+    const height = GRID_ROWS * this.rowH + this.detailGap() + this.detail.height;
     return { width, height };
   }
 
@@ -204,7 +203,7 @@ export class ChestPage {
     this.chestRects = cellGridRects(x, y, CHEST_COLS, CHEST_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     const bagX = x + CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX + this.colGap();
     this.bagRects = cellGridRects(bagX, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
-    this.detail.setPosition(x, y + CHEST_ROWS * this.rowH + this.detailGap());
+    this.detail.setPosition(x, y + GRID_ROWS * this.rowH + this.detailGap());
 
     positionCellLabels(this.chestRects, this.chestLabels, this.chestCounts);
     positionCellLabels(this.bagRects, this.bagLabels, this.bagCounts);
@@ -231,8 +230,9 @@ export class ChestPage {
     this.backdrop.clear();
     this.backdrop.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA).fillRect(0, 0, w, h);
 
-    const fontPx = Math.max(12, Math.round(Math.min(w, h) * 0.04));
-    const pad = Math.round(fontPx * 1.2);
+    // Shrinks the font, and every length with it, until the panel fits the screen's height (REQ-79 edge cases).
+    const fontPx = chestPageFontPx(w, h, GRID_ROWS);
+    const pad = Math.round(fontPx * PAD_EM);
     const maxPanelW = w - GUTTER_PX * 2;
     const innerMaxW = maxPanelW - pad * 2;
     const size = this.measure(innerMaxW, fontPx);
