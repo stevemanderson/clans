@@ -1,4 +1,4 @@
-// Academy hub map data (Academy and Trials 03, REQ-74..77, REQ-96). Placeholder layout, to be redrawn by the
+// Academy hub map data (Academy and Trials 03, REQ-74..77). Placeholder layout, to be redrawn by the
 // designer (PRD scope, open questions). No Phaser import, so state code can read it too.
 import type { MapTile } from "./maps";
 import { ObstaclePlacement } from "./training-ground";
@@ -101,11 +101,4 @@ export const ACADEMY_OBSTACLES: readonly ObstaclePlacement[] = [
   ...wallRing(17, 22, 12, 16, DORM4_GAP),
   ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "bed", col: dorm.bed.col, row: dorm.bed.row })),
   ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "chest", col: dorm.chest.col, row: dorm.chest.row })),
-];
-
-// The temporary door to the training ground (REQ-96), a couple of tiles in the hallway just inside the front
-// door. Removed once the front door itself starts a Trial (slice 07).
-export const ACADEMY_DOOR_TILES: readonly MapTile[] = [
-  { col: 11, row: 15 },
-  { col: 12, row: 15 },
 ];

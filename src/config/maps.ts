@@ -1,6 +1,6 @@
 // Map definitions (Academy and Trials 02, REQ-95): one scene runs any map, built from this data.
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
-import { ACADEMY_COLS, ACADEMY_DOOR_TILES, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS } from "./academy";
+import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS } from "./academy";
 import type { DormRoom } from "./academy";
 import { CREATURE_SPAWNS } from "./creature";
 import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
@@ -36,10 +36,10 @@ export interface MapDef {
   // The ready area just inside the front door (Academy and Trials 06, REQ-80): a whelp standing with its
   // centre on one of these tiles is ready, and its HUD strip shows it. Only the Academy has this.
   readyArea?: readonly MapTile[];
-  // A few tiles that move the whole joined group to the other map, once every joined whelp is up and standing on
-  // them (REQ-96): the Academy's door to the training ground, or the training ground's exit back to the dorm
-  // rooms. Temporary: removed once the front door itself starts a Trial (slice 07) and a completed Trial returns
-  // the group on its own (slice 10).
+  // A few tiles that move the whole joined group to the other map, once every joined whelp is up and standing
+  // on them (REQ-96): the training ground's temporary exit back to the dorm rooms. Temporary: removed once a
+  // completed Trial returns the group on its own (slice 10). The Academy's own temporary door (slice 03) was
+  // removed once the front door itself started a Trial (Academy and Trials 07).
   doorTiles?: readonly MapTile[];
 }
 
@@ -64,9 +64,10 @@ export const TRAINING_GROUND: MapDef = {
   ],
 };
 
-// The Academy (Academy and Trials 03, REQ-74..77, REQ-96): a safe hub with four dorm rooms and a front door,
+// The Academy (Academy and Trials 03, REQ-74..77): a safe hub with four dorm rooms and a front door,
 // placeholder layout (src/config/academy.ts). Each joined whelp starts, and returns from the training ground,
-// on its own dorm room's spawn tile.
+// on its own dorm room's spawn tile. The front door itself starts a Trial once every whelp is ready (Academy
+// and Trials 07, REQ-81), so this map carries no doorTiles of its own.
 export const ACADEMY: MapDef = {
   name: "academy",
   cols: ACADEMY_COLS,
@@ -79,5 +80,4 @@ export const ACADEMY: MapDef = {
   dorms: ACADEMY_DORMS,
   frontDoor: ACADEMY_FRONT_DOOR,
   readyArea: ACADEMY_READY_AREA,
-  doorTiles: ACADEMY_DOOR_TILES,
 };

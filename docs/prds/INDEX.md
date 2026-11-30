@@ -8,8 +8,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Academy and Trials
 
-- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-94, REQ-95, REQ-74..80, REQ-96 built
-- [07 Trial select menu](academy-and-trials-07-trial-select.md) — the group phase and a shared Trial select menu that opens when every whelp is ready · draft
+- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-74..82, REQ-94..96 built
 - [08 Countdown](academy-and-trials-08-countdown.md) — a cancellable 3-2-1 between the pick and the Trial · draft
 - [09 Trials from config](academy-and-trials-09-trials-config.md) — the Trial table and its startup checks; no monster respawn; whelps respawn at the start tile · draft
 - [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · draft
