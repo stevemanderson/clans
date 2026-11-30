@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy and Trials 01: party outlives the scene](2026-11-30-academy-and-trials-01-party-state.md) — whelp stats and inventory moved out of the Whelp entity into a party record outside the scene, so a scene restart with the same party keeps all of it · state, party, phaser, entity, test
 - [Standard controls](2026-11-29-controls-standard.md) — every binding is one table in src/config/input.ts, with gamepad models as profile rows; the reference doc is generated from it and a test fails when it is stale; aim is the mouse on the keyboard device · config, input, menu, controls, docs, test
 - [Academy POC 17: weapon stats and range](2026-11-29-academy-poc-17-weapon-stats.md) — the whelp's Attack and Range are totals derived from base stats plus the equipped weapon, not stored; Range is in tiles and has no points; the Stats tab freezes the gear part while the pause menu is open · phaser, combat, config, state, menu, totals, test
 - [Academy POC 16: inventory and equipment](2026-11-29-academy-poc-16-inventory-equipment.md) — items and slots are config (an item names a type, a type names its slots and options); the bag is a cell grid; the weapon is whatever sits in the weapon slot; cancel closes the menu only when the page has nothing to close · phaser, config, state, menu, inventory, input, validation

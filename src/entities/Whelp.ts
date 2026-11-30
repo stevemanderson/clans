@@ -2,8 +2,8 @@ import Phaser from "phaser";
 import { MAP_COLS, MAP_ROWS, TILE_SIZE } from "../config/map";
 import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
 import { Blocked, mapBounds, nextPosition, Vec2 } from "../state/movement";
-import { createWhelpStats, moveSpeedPx, WhelpStats } from "../state/whelpStats";
-import { createStartingInventory, Inventory } from "../state/inventory";
+import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
+import { Inventory } from "../state/inventory";
 import type { TileCoord } from "../state/obstacles";
 
 // Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
@@ -16,21 +16,24 @@ const EYE_COLOR = 0xffffff;
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
 
-// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01, -03 and -04). Each whelp has its own stats, inventory, position and colour.
+// One whelp on the map (PRD 02, extended by same-screen-multiplayer-01, -03 and -04). Each whelp shows and moves a
+// party member's progress (Academy and Trials 01): its stats and inventory live in the party, outside the scene, so
+// they survive a scene restart with the same party. The whelp's position, like everything else scene-only, does not.
 export class Whelp {
   readonly label: string = WHELP_LABEL;
-  readonly stats: WhelpStats = createWhelpStats();
-  // This whelp's own bag and equipment (PRD 16). It starts with the bow in both hands and the sword in the bag, and fills with the loot it earns (same-screen-multiplayer-03, REQ-32).
-  readonly inventory: Inventory = createStartingInventory();
+  readonly stats: WhelpStats;
+  readonly inventory: Inventory;
   readonly sprite: Phaser.GameObjects.Image;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
 
-  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number) {
+  constructor(scene: Phaser.Scene, tile: TileCoord, bodyColor: number, stats: WhelpStats, inventory: Inventory) {
     if (tile.col < 0 || tile.col >= MAP_COLS || tile.row < 0 || tile.row >= MAP_ROWS) {
       throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${MAP_COLS}x${MAP_ROWS} map. Fix config/whelp.ts or config/map.ts.`);
     }
 
+    this.stats = stats;
+    this.inventory = inventory;
     const spriteKey = ensureSpriteTexture(scene, bodyColor);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
