@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 05: Chest
 
-Status: built. 2026-11-30
+Status: completed. 2026-11-30
 
 ### Problem
 The bag is 6 by 6 cells and fills with loot. A player has nowhere to keep items they aren't carrying, and no reason to come home between runs except to heal.

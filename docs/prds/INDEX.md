@@ -19,7 +19,4 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 04 · completed
-- [Academy and Trials 04: Bed](academy-and-trials-04-bed.md) — A whelp that comes back from the training ground hurt stays hurt.
-- [Academy and Trials 05: Chest](academy-and-trials-05-chest.md) — The bag is 6 by 6 cells and fills with loot.
-- [Academy and Trials 06: Ready area](academy-and-trials-06-ready-area.md) — The front door is only a gap in the wall.
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 06 · completed
