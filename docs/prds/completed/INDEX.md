@@ -33,3 +33,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [05 Chest](academy-and-trials-05-chest.md) — the chest page: a 12x12 per-player chest, moving stacks between chest and bag · completed
 - [06 Ready area](academy-and-trials-06-ready-area.md) — a ready area at the front door, shown on each HUD strip · completed
 - [07 Trial select menu](academy-and-trials-07-trial-select.md) — the group phase and a shared Trial select menu, driven by every joined device, that opens when every whelp is ready · completed
+- [08 Countdown](academy-and-trials-08-countdown.md) — a cancellable 3-2-1 countdown over the menu between a pick and the Trial starting · completed

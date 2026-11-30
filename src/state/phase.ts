@@ -1,8 +1,8 @@
-// The group phase (Academy and Trials 07, REQ-81, REQ-82): every joined whelp is in the same phase at once.
-// Plain state, no Phaser import, so the whole state machine is testable without a scene.
+// The group phase (Academy and Trials 07, REQ-81, REQ-82; Academy and Trials 08, REQ-83): every joined whelp
+// is in the same phase at once. Plain state, no Phaser import, so the whole state machine is testable without a scene.
 import { stepRow } from "./menu";
 
-export type GroupPhase = "academy" | "trialSelect" | "trial";
+export type GroupPhase = "academy" | "trialSelect" | "countdown" | "trial";
 
 // True once every joined whelp is ready, opening the Trial select menu (REQ-81). An empty list is never ready;
 // the game always has at least one joined whelp once it is running.
@@ -60,4 +60,32 @@ export function stepTrialSelect(
     canceledDevice: canceledDevice >= 0 ? canceledDevice : null,
     pickedDevice: pickedIndex >= 0 ? pickedIndex : null,
   };
+}
+
+// One joined device's presses the Countdown phase reads this frame (Academy and Trials 08, REQ-83). Only
+// cancel matters: a confirm, or anything else, does nothing while the countdown runs.
+export interface CountdownPresses {
+  cancel: boolean;
+}
+
+// What one frame of the Countdown phase does to its timer (REQ-83).
+export interface CountdownStep {
+  secondsLeft: number;
+  // True on the frame the countdown runs out, so the caller starts the Trial once (the model is
+  // `tickRespawn()`'s `due`).
+  due: boolean;
+  // Index into `presses` of the device that canceled this frame, or null.
+  canceledDevice: number | null;
+}
+
+// Steps the Countdown phase by one frame (REQ-83). A cancel from any joined device wins over the timer, even
+// on the frame that would otherwise finish it, and returns to Trial select without starting the Trial. The
+// timer never goes below zero, the same clamp `tickRespawn()` uses.
+export function stepCountdown(secondsLeft: number, dtSec: number, presses: readonly CountdownPresses[]): CountdownStep {
+  const canceledDevice = presses.findIndex((p) => p.cancel);
+  if (canceledDevice >= 0) {
+    return { secondsLeft, due: false, canceledDevice };
+  }
+  const left = Math.max(0, secondsLeft - dtSec);
+  return { secondsLeft: left, due: left <= 0, canceledDevice: null };
 }

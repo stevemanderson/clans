@@ -3,6 +3,11 @@ import { TrialDef } from "../config/trials";
 import { Rect, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
 
+// Above the list's own panel and cursor fill, so the countdown overlay (Academy and Trials 08, REQ-83) draws
+// over them rather than behind.
+const COUNTDOWN_DEPTH = MENU_DEPTH + 2;
+const COUNTDOWN_TEXT_DEPTH = MENU_DEPTH + 3;
+
 const BACKDROP_COLOR = 0x0b0d12;
 const BACKDROP_ALPHA = 0.7;
 const PANEL_COLOR = 0x141826;
@@ -14,6 +19,7 @@ const FONT_FAMILY = "monospace";
 // Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen (PauseMenu's pattern).
 const GUTTER_PX = 16;
 const TITLE_TEXT = "Pick a Trial";
+const COUNTDOWN_BACKDROP_ALPHA = 0.96;
 
 // The Trial select menu (Academy and Trials 07, REQ-81, REQ-82): a centred screen-space panel, drawn like the
 // pause menu by the HUD camera (see AcademyScene). It is a plain view: the cursor and every press live in the
@@ -34,6 +40,19 @@ export class TrialSelect {
   private cursor = 0;
   private dirty = true;
   private rowRects: Rect[] = [];
+  // The list panel's bounds from the last redraw, so the countdown overlay (Academy and Trials 08, REQ-83) can
+  // cover exactly the same area.
+  private panelX = 0;
+  private panelY = 0;
+  private panelW = 0;
+  private panelH = 0;
+  private readonly countdownBackdrop: Phaser.GameObjects.Graphics;
+  private readonly countdownName: Phaser.GameObjects.Text;
+  private readonly countdownNumber: Phaser.GameObjects.Text;
+  private countdownOpen = false;
+  private countdownTrialName = "";
+  private countdownDisplay = 0;
+  private countdownDirty = true;
 
   constructor(scene: Phaser.Scene, trials: readonly TrialDef[]) {
     this.trials = trials;
@@ -45,8 +64,21 @@ export class TrialSelect {
     this.descriptions = trials.map((t) =>
       scene.add.text(0, 0, t.description, { fontFamily: FONT_FAMILY, color: DESC_COLOR }).setDepth(MENU_TEXT_DEPTH),
     );
-    this.objects = [this.backdrop, this.g, this.title, ...this.names, ...this.descriptions];
+    this.countdownBackdrop = scene.add.graphics().setDepth(COUNTDOWN_DEPTH);
+    this.countdownName = scene.add.text(0, 0, "", style).setDepth(COUNTDOWN_TEXT_DEPTH);
+    this.countdownNumber = scene.add.text(0, 0, "", style).setDepth(COUNTDOWN_TEXT_DEPTH);
+    this.objects = [
+      this.backdrop,
+      this.g,
+      this.title,
+      ...this.names,
+      ...this.descriptions,
+      this.countdownBackdrop,
+      this.countdownName,
+      this.countdownNumber,
+    ];
     this.setVisible(false);
+    this.hideCountdown();
   }
 
   // Opens the menu with the cursor on the first row (REQ-81).
@@ -59,7 +91,34 @@ export class TrialSelect {
 
   closeMenu(): void {
     this.isOpen = false;
+    this.hideCountdown();
     this.setVisible(false);
+  }
+
+  // Shows the countdown overlay over the list (Academy and Trials 08, REQ-83): the picked Trial's name and the
+  // current number, redrawn only when either changes. The list stays open underneath, cursor on the picked row.
+  showCountdown(trialName: string, secondsLeft: number): void {
+    const display = Math.max(1, Math.ceil(secondsLeft));
+    if (!this.countdownOpen || trialName !== this.countdownTrialName || display !== this.countdownDisplay) {
+      this.countdownDirty = true;
+    }
+    this.countdownOpen = true;
+    this.countdownTrialName = trialName;
+    this.countdownDisplay = display;
+    if (this.dirty) {
+      this.redraw();
+    }
+    if (this.countdownDirty) {
+      this.redrawCountdown();
+    }
+  }
+
+  // Hides the countdown overlay, back to the plain list (a cancel during the countdown, REQ-83).
+  hideCountdown(): void {
+    this.countdownOpen = false;
+    this.countdownBackdrop.setVisible(false);
+    this.countdownName.setVisible(false);
+    this.countdownNumber.setVisible(false);
   }
 
   // Sizes the overlay for the viewport. Called on create and on every resize.
@@ -131,6 +190,11 @@ export class TrialSelect {
     const panelH = pad + this.title.height + titleGap + rowsH + pad;
     const panelX = Math.round((w - panelW) / 2);
     const panelY = Math.round((h - panelH) / 2);
+    this.panelX = panelX;
+    this.panelY = panelY;
+    this.panelW = panelW;
+    this.panelH = panelH;
+    this.countdownDirty = true;
 
     const bg = this.backdrop;
     bg.clear();
@@ -157,5 +221,31 @@ export class TrialSelect {
     });
 
     this.setVisible(true);
+  }
+
+  // Redraws the countdown overlay over the list panel's own bounds (Academy and Trials 08, REQ-83).
+  private redrawCountdown(): void {
+    this.countdownDirty = false;
+    if (this.panelW <= 0 || this.panelH <= 0) {
+      return;
+    }
+    const nameFontPx = Math.max(12, Math.round(Math.min(this.panelW, this.panelH) * 0.08));
+    const numberFontPx = Math.max(24, Math.round(Math.min(this.panelW, this.panelH) * 0.3));
+    this.countdownName.setFontSize(nameFontPx).setText(this.countdownTrialName);
+    this.countdownNumber.setFontSize(numberFontPx).setText(String(this.countdownDisplay));
+
+    const bg = this.countdownBackdrop;
+    bg.clear();
+    bg.fillStyle(PANEL_COLOR, COUNTDOWN_BACKDROP_ALPHA).fillRect(this.panelX, this.panelY, this.panelW, this.panelH);
+
+    const cx = this.panelX + this.panelW / 2;
+    const nameY = this.panelY + this.panelH * 0.35;
+    const numberY = this.panelY + this.panelH * 0.65;
+    this.countdownName.setPosition(Math.round(cx - this.countdownName.width / 2), Math.round(nameY - this.countdownName.height / 2));
+    this.countdownNumber.setPosition(Math.round(cx - this.countdownNumber.width / 2), Math.round(numberY - this.countdownNumber.height / 2));
+
+    this.countdownBackdrop.setVisible(true);
+    this.countdownName.setVisible(true);
+    this.countdownNumber.setVisible(true);
   }
 }
