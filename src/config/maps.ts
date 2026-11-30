@@ -1,10 +1,11 @@
 // Map definitions (Academy and Trials 02, REQ-95): one scene runs any map, built from this data.
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
+// Note: Trial map data lives in config/trials.ts (slice 09, REQ-84). The Academy is the only map that
+// still lives here, since it is not a Trial. TRAINING_GROUND (slice 09) is also in trials.ts.
 import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS } from "./academy";
+import { TRAINING_GROUND } from "./trials";
+import { ObstaclePlacement } from "./training-ground";
 import type { DormRoom } from "./academy";
-import { CREATURE_SPAWNS } from "./creature";
-import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
-import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
 
 export interface MapTile {
   col: number;
@@ -43,26 +44,6 @@ export interface MapDef {
   doorTiles?: readonly MapTile[];
 }
 
-// The training ground (PRD 01 and 05), as one definition. Built from the constants it has always used;
-// its values don't change (Academy and Trials 02, scope).
-export const TRAINING_GROUND: MapDef = {
-  name: "training ground",
-  // Doubled for same-screen-multiplayer-02 (was 40 by 30), so the shared camera has room to zoom out. Placeholder size.
-  cols: 80,
-  rows: 60,
-  obstacles: TRAINING_GROUND_OBSTACLES,
-  start: { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW },
-  // The gate: where a defeated or newly joined whelp appears (PRD 07). A blocked tile is fine, because
-  // the respawn takes the nearest free tile (state/players.ts, gateSpawnTile).
-  respawn: { col: 20, row: 26 },
-  creatureSpawns: CREATURE_SPAWNS,
-  safe: false,
-  // The temporary exit back to the Academy's dorm rooms (Academy and Trials 03, REQ-96), clear of obstacles.
-  doorTiles: [
-    { col: 19, row: 3 },
-    { col: 20, row: 3 },
-  ],
-};
 
 // The Academy (Academy and Trials 03, REQ-74..77): a safe hub with four dorm rooms and a front door,
 // placeholder layout (src/config/academy.ts). Each joined whelp starts, and returns from the training ground,
