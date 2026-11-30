@@ -1,0 +1,283 @@
+import Phaser from "phaser";
+import { BAG_CELLS, BAG_COLS, BAG_ROWS, CHEST_CELLS, CHEST_COLS, CHEST_ROWS } from "../config/items";
+import { BagStack, itemTypeOf, moveStack } from "../state/inventory";
+import { MenuPresses, nearestInDirection, Point, Rect, tabAt } from "../state/menu";
+import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
+import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
+
+const TEXT_COLOR = "#e8edf5";
+const FONT_FAMILY = "monospace";
+const BACKDROP_COLOR = 0x0b0d12;
+const BACKDROP_ALPHA = 0.7;
+const PANEL_COLOR = 0x141826;
+const PANEL_EDGE_COLOR = 0x2c3450;
+// Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen (PRD 10's rule, reused here).
+const GUTTER_PX = 16;
+const EMPTY_CELL_TEXT = "Empty cell";
+const NO_ROOM_TEXT = "No room";
+
+// Layout in units of the menu's font size, so the page scales with the text, as the inventory page's does (PRD 16).
+const CELL_EM = 2.2; // The widest a cell gets.
+const ROW_EM = 2.8; // The height of one row of either grid.
+const COLUMN_GAP_EM = 0.8; // Between the chest grid and the bag.
+const DETAIL_GAP_EM = 0.5; // Above the line that describes the cursor.
+const CELL_GAP_PX = 2;
+const MIN_CELL_PX = 16;
+
+// Where the cursor can stop: every chest cell, then every bag cell, one gap column to the right (REQ-79).
+const BAG_BLOCK_COL = CHEST_COLS + 1;
+const CURSOR_POINTS: Point[] = [
+  ...Array.from({ length: CHEST_CELLS }, (_, i) => ({ x: i % CHEST_COLS, y: Math.floor(i / CHEST_COLS) })),
+  ...Array.from({ length: BAG_CELLS }, (_, i) => ({ x: BAG_BLOCK_COL + (i % BAG_COLS), y: Math.floor(i / BAG_COLS) })),
+];
+
+// What the chest page reads and changes: the owner's chest and bag cell grids. The scene swaps both when the
+// chest opens (Academy and Trials 05, REQ-79), the same pattern as the pause menu's MenuContext.
+export interface ChestContext {
+  chest: (BagStack | null)[];
+  bag: (BagStack | null)[];
+}
+
+// The chest page (Academy and Trials 05, REQ-79): the owner's 12 by 12 chest grid and 6 by 6 bag side by side,
+// with one cursor moving across both, as the inventory page's moves between the bag and the equipment slots.
+// Confirm on a filled cell moves the whole stack to the other grid, topping up matching stacks there first and
+// then filling the first empty cell; whatever doesn't fit stays put. When nothing moves, the detail line reads
+// "No room". It freezes play like the pause menu, drawn as its own full-screen page, so only one of the two is
+// ever open (AcademyScene owns that rule).
+export class ChestPage {
+  // Screen-space objects, for the main camera's ignore list (see AcademyScene).
+  readonly objects: Phaser.GameObjects.GameObject[];
+  private readonly context: ChestContext;
+  private readonly backdrop: Phaser.GameObjects.Graphics;
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly chestLabels: Phaser.GameObjects.Text[] = [];
+  private readonly chestCounts: Phaser.GameObjects.Text[] = [];
+  private readonly bagLabels: Phaser.GameObjects.Text[] = [];
+  private readonly bagCounts: Phaser.GameObjects.Text[] = [];
+  private readonly detail: Phaser.GameObjects.Text;
+  private isOpen = false;
+  private cursor = 0;
+  private noRoom = false;
+  private width = 0;
+  private height = 0;
+  private dirty = false;
+  private fontPx = 12;
+  private cell = 0;
+  private rowH = 0;
+  private chestRects: Rect[] = [];
+  private bagRects: Rect[] = [];
+
+  constructor(scene: Phaser.Scene, context: ChestContext) {
+    this.context = context;
+    const style = { fontFamily: FONT_FAMILY, color: TEXT_COLOR };
+    this.backdrop = scene.add.graphics().setDepth(MENU_DEPTH);
+    this.g = scene.add.graphics().setDepth(MENU_TEXT_DEPTH);
+    for (let i = 0; i < CHEST_CELLS; i++) {
+      this.chestLabels.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1));
+      this.chestCounts.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1).setOrigin(1, 1));
+    }
+    for (let i = 0; i < BAG_CELLS; i++) {
+      this.bagLabels.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1));
+      this.bagCounts.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1).setOrigin(1, 1));
+    }
+    this.detail = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
+    this.objects = [
+      this.backdrop,
+      this.g,
+      ...this.chestLabels,
+      ...this.chestCounts,
+      ...this.bagLabels,
+      ...this.bagCounts,
+      this.detail,
+    ];
+    this.setVisible(false);
+  }
+
+  // Opens on the chest's first cell (REQ-79).
+  openChest(): void {
+    this.isOpen = true;
+    this.cursor = 0;
+    this.noRoom = false;
+    this.dirty = true;
+    this.setVisible(true);
+  }
+
+  closeChest(): void {
+    this.isOpen = false;
+    this.setVisible(false);
+  }
+
+  // Sizes the overlay for the viewport. Called on create and on every resize.
+  layout(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.dirty = true;
+  }
+
+  // Applies this frame's keys (PRD 16's pattern, with no tabs and no submenu). Cancel always closes the page
+  // (REQ-79 scope). Redraws only when something changed. Does nothing while the page is closed.
+  frame(presses: MenuPresses): boolean {
+    if (!this.isOpen) {
+      return false;
+    }
+    if (presses.click) {
+      this.click(presses.click.x, presses.click.y);
+    }
+    if (presses.up) {
+      this.move({ x: 0, y: -1 });
+    }
+    if (presses.down) {
+      this.move({ x: 0, y: 1 });
+    }
+    if (presses.left) {
+      this.move({ x: -1, y: 0 });
+    }
+    if (presses.right) {
+      this.move({ x: 1, y: 0 });
+    }
+    if (presses.confirm) {
+      this.act(this.cursor);
+    }
+    if (presses.up || presses.down || presses.left || presses.right || presses.confirm || presses.click) {
+      this.dirty = true;
+    }
+    if (this.dirty) {
+      this.redraw();
+    }
+    return presses.cancel;
+  }
+
+  private move(dir: Point): void {
+    this.noRoom = false;
+    this.cursor = nearestInDirection(this.cursor, CURSOR_POINTS, dir);
+  }
+
+  // A click on a cell moves the cursor there and moves its stack, as a confirm press would (PRD 16's click rule).
+  private click(x: number, y: number): void {
+    const chestCell = tabAt(x, y, this.chestRects);
+    if (chestCell >= 0) {
+      this.cursor = chestCell;
+      this.act(chestCell);
+      return;
+    }
+    const bagCell = tabAt(x, y, this.bagRects);
+    if (bagCell >= 0) {
+      this.cursor = CHEST_CELLS + bagCell;
+      this.act(CHEST_CELLS + bagCell);
+    }
+  }
+
+  // Moves the whole stack under `cursor` to the other grid (REQ-79). An empty cell does nothing, silently.
+  // A stack that cannot move at all (the other grid is full) sets noRoom, shown on the detail line.
+  private act(cursor: number): void {
+    const fromChest = cursor < CHEST_CELLS;
+    const from = fromChest ? this.context.chest : this.context.bag;
+    const to = fromChest ? this.context.bag : this.context.chest;
+    const cell = fromChest ? cursor : cursor - CHEST_CELLS;
+    if (!from[cell]) {
+      this.noRoom = false;
+      return;
+    }
+    this.noRoom = !moveStack(from, cell, to);
+  }
+
+  private measure(maxWidth: number, fontPx: number): { width: number; height: number } {
+    this.fontPx = fontPx;
+    this.rowH = Math.round(fontPx * ROW_EM);
+    const totalCols = CHEST_COLS + BAG_COLS;
+    const roomForCells = maxWidth - this.colGap() - (CHEST_COLS - 1) * CELL_GAP_PX - (BAG_COLS - 1) * CELL_GAP_PX;
+    this.cell = Math.max(MIN_CELL_PX, Math.min(Math.round(fontPx * CELL_EM), Math.floor(roomForCells / totalCols)));
+
+    for (const t of [...this.chestLabels, ...this.chestCounts, ...this.bagLabels, ...this.bagCounts]) {
+      t.setFontSize(fontPx);
+    }
+    this.detail.setFontSize(fontPx).setText(this.describe());
+
+    const chestW = CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX;
+    const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
+    const width = chestW + this.colGap() + bagW;
+    const height = CHEST_ROWS * this.rowH + this.detailGap() + this.detail.height;
+    return { width, height };
+  }
+
+  private place(x: number, y: number): void {
+    this.chestRects = cellGridRects(x, y, CHEST_COLS, CHEST_CELLS, this.cell, this.rowH, CELL_GAP_PX);
+    const bagX = x + CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX + this.colGap();
+    this.bagRects = cellGridRects(bagX, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
+    this.detail.setPosition(x, y + CHEST_ROWS * this.rowH + this.detailGap());
+
+    positionCellLabels(this.chestRects, this.chestLabels, this.chestCounts);
+    positionCellLabels(this.bagRects, this.bagLabels, this.bagCounts);
+    this.draw();
+  }
+
+  private draw(): void {
+    this.g.clear();
+    drawCellGrid(this.g, this.chestRects, this.context.chest, this.chestLabels, this.chestCounts);
+    drawCellGrid(this.g, this.bagRects, this.context.bag, this.bagLabels, this.bagCounts);
+
+    const cursorRect = this.cursor < CHEST_CELLS ? this.chestRects[this.cursor] : this.bagRects[this.cursor - CHEST_CELLS];
+    this.g.lineStyle(CURSOR_PX, CURSOR_COLOR, 1).strokeRect(cursorRect.x, cursorRect.y, cursorRect.width, cursorRect.height);
+    this.detail.setText(this.describe());
+  }
+
+  private redraw(): void {
+    this.dirty = false;
+    const w = this.width;
+    const h = this.height;
+    if (w <= 0 || h <= 0) {
+      return;
+    }
+    this.backdrop.clear();
+    this.backdrop.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA).fillRect(0, 0, w, h);
+
+    const fontPx = Math.max(12, Math.round(Math.min(w, h) * 0.04));
+    const pad = Math.round(fontPx * 1.2);
+    const maxPanelW = w - GUTTER_PX * 2;
+    const innerMaxW = maxPanelW - pad * 2;
+    const size = this.measure(innerMaxW, fontPx);
+
+    const panelW = Math.min(maxPanelW, size.width + pad * 2);
+    const panelH = size.height + pad * 2;
+    const panelX = Math.round((w - panelW) / 2);
+    const panelY = Math.round((h - panelH) / 2);
+
+    this.backdrop.fillStyle(PANEL_EDGE_COLOR, 1).fillRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2);
+    this.backdrop.fillStyle(PANEL_COLOR, 1).fillRect(panelX, panelY, panelW, panelH);
+
+    this.place(panelX + pad, panelY + pad);
+    this.setVisible(true);
+  }
+
+  private setVisible(visible: boolean): void {
+    this.backdrop.setVisible(visible);
+    this.g.setVisible(visible);
+    for (const t of [...this.chestLabels, ...this.chestCounts, ...this.bagLabels, ...this.bagCounts, this.detail]) {
+      t.setVisible(visible);
+    }
+  }
+
+  // The line under the grids: what the cursor is on, or "No room" after a move that could not fit anywhere.
+  private describe(): string {
+    if (this.noRoom) {
+      return NO_ROOM_TEXT;
+    }
+    const fromChest = this.cursor < CHEST_CELLS;
+    const grid = fromChest ? this.context.chest : this.context.bag;
+    const cell = fromChest ? this.cursor : this.cursor - CHEST_CELLS;
+    const stack = grid[cell];
+    if (!stack) {
+      return EMPTY_CELL_TEXT;
+    }
+    const stackable = itemTypeOf(stack.item).stackMax > 1;
+    return stackable ? `${stack.item.name} x${stack.count}` : stack.item.name;
+  }
+
+  private colGap(): number {
+    return Math.round(this.fontPx * COLUMN_GAP_EM);
+  }
+
+  private detailGap(): number {
+    return Math.round(this.fontPx * DETAIL_GAP_EM);
+  }
+}

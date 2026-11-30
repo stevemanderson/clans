@@ -4,6 +4,7 @@ import { BAG_CELLS, BAG_COLS, BAG_ROWS, ITEM_OPTION_LABELS, ItemDef, ItemOption 
 import { itemGearLines } from "../state/totals";
 import { equipFromBag, itemTypeOf } from "../state/inventory";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
+import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
@@ -11,9 +12,6 @@ const FONT_FAMILY = "monospace";
 const CELL_COLOR = 0x0b0d12;
 const FILLED_COLOR = 0x1d2540;
 const EDGE_COLOR = 0x2c3450;
-// The cursor and the submenu's edge, the same blue as the pause menu's tab mark.
-const CURSOR_COLOR = 0x7fd1ff;
-const CURSOR_PX = 2;
 const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";
 const EMPTY_CELL_TEXT = "Empty bag cell";
@@ -117,13 +115,7 @@ export class InventoryPage implements MenuPage {
   }
 
   place(x: number, y: number): void {
-    const step = this.cell + CELL_GAP_PX;
-    this.cellRects = Array.from({ length: BAG_CELLS }, (_, i) => ({
-      x: x + (i % BAG_COLS) * step,
-      y: y + Math.floor(i / BAG_COLS) * this.rowH,
-      width: this.cell,
-      height: this.rowH - CELL_GAP_PX,
-    }));
+    this.cellRects = cellGridRects(x, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     const blockX = x + BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX + this.colGap();
     this.slotRects = EQUIPMENT_SLOTS.map((slot) => ({
       x: blockX + slot.col * this.handW,
@@ -133,10 +125,7 @@ export class InventoryPage implements MenuPage {
     }));
     this.detail.setPosition(x, y + BAG_ROWS * this.rowH + this.detailGap());
 
-    this.cellRects.forEach((r, i) => {
-      this.cellLabels[i].setPosition(r.x + 2, r.y + 1);
-      this.cellCounts[i].setPosition(r.x + r.width - 1, r.y + r.height - 1);
-    });
+    positionCellLabels(this.cellRects, this.cellLabels, this.cellCounts);
     this.slotRects.forEach((r, k) => this.slotLabels[k].setPosition(r.x + 4, r.y + 2));
     this.draw();
   }
@@ -262,14 +251,7 @@ export class InventoryPage implements MenuPage {
     const g = this.g;
     g.clear();
 
-    this.cellRects.forEach((r, i) => {
-      const stack = inv.bag[i];
-      g.fillStyle(stack ? FILLED_COLOR : CELL_COLOR, 1).fillRect(r.x, r.y, r.width, r.height);
-      g.lineStyle(1, EDGE_COLOR, 1).strokeRect(r.x, r.y, r.width, r.height);
-      this.cellLabels[i].setText(stack ? stack.item.name.charAt(0).toUpperCase() : "");
-      const stackable = stack !== null && itemTypeOf(stack.item).stackMax > 1;
-      this.cellCounts[i].setText(stack && stackable ? `x${stack.count}` : "");
-    });
+    drawCellGrid(g, this.cellRects, inv.bag, this.cellLabels, this.cellCounts);
 
     this.slotRects.forEach((r, k) => {
       const slot = EQUIPMENT_SLOTS[k];

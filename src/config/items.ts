@@ -7,6 +7,12 @@ export const BAG_COLS = 6;
 export const BAG_ROWS = 6;
 export const BAG_CELLS = BAG_COLS * BAG_ROWS;
 
+// The chest (Academy and Trials 05, REQ-79) is a grid of CHEST_COLS by CHEST_ROWS cells, one per dorm room.
+// Steve sets its size with these two values.
+export const CHEST_COLS = 12;
+export const CHEST_ROWS = 12;
+export const CHEST_CELLS = CHEST_COLS * CHEST_ROWS;
+
 // A submenu option. Each one is a behaviour the inventory page knows (REQ-58).
 export type ItemOption = "equip";
 

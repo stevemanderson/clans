@@ -1,7 +1,7 @@
 // Training ground obstacles (PRD 05). This list is the one map definition: change it here, not in code.
 // No Phaser import, so the state rules can read it too.
 
-export type ObstacleKind = "wall" | "tree" | "rock" | "bed";
+export type ObstacleKind = "wall" | "tree" | "rock" | "bed" | "chest";
 
 // One obstacle occupies one whole tile, in tile coordinates (see config/maps.ts for the training ground's grid size).
 export interface ObstaclePlacement {

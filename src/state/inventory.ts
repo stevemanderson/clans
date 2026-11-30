@@ -1,6 +1,6 @@
 // Inventory rules (PRD 09, PRD 16). Pure functions with no Phaser import, so they can be checked without a renderer.
 // The bag is a grid of cells. A stackable item shares a cell up to its type's limit (REQ-55). Equipment is one item per slot (REQ-57).
-import { BAG_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
+import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
 import { EQUIPMENT_SLOTS, START_BAG_ITEM_IDS, START_EQUIPPED_ITEM_IDS } from "../config/equipment";
 import { WEAPONS, WeaponDef } from "../config/weapons";
 import { findWeapon } from "./weapons";
@@ -26,6 +26,11 @@ export function createInventory(): Inventory {
   return { bag: Array.from({ length: BAG_CELLS }, () => null), equipped };
 }
 
+// A party member's chest (Academy and Trials 05, REQ-79): the same cell-grid shape as the bag, starting empty.
+export function createChest(): (BagStack | null)[] {
+  return Array.from({ length: CHEST_CELLS }, () => null);
+}
+
 // The type of an item. Throws when the item names a type that is not in the table, which validateItems rules out at startup.
 export function itemTypeOf(item: ItemDef, types: readonly ItemTypeDef[] = ITEM_TYPES): ItemTypeDef {
   const type = types.find((t) => t.id === item.type);
@@ -40,15 +45,16 @@ export function isEquipable(item: ItemDef): boolean {
   return itemTypeOf(item).slots.length > 0;
 }
 
-// Adds `count` of an item to the bag. Stacks with room fill first, in cell order, then empty cells take the rest (REQ-55).
-// Returns how many did not fit, so zero means all of them went in. A count below one adds nothing.
-export function addItem(inv: Inventory, item: ItemDef, count: number): number {
+// Adds `count` of an item to a cell grid (the bag or a chest). Stacks with room fill first, in cell order, then
+// empty cells take the rest (REQ-55, and reused by moveStack for REQ-79). Returns how many did not fit, so zero
+// means all of them went in. A count below one adds nothing.
+function addToGrid(grid: (BagStack | null)[], item: ItemDef, count: number): number {
   if (count < 1) {
     return 0;
   }
   const max = itemTypeOf(item).stackMax;
   let left = count;
-  for (const stack of inv.bag) {
+  for (const stack of grid) {
     if (left === 0) {
       break;
     }
@@ -58,14 +64,35 @@ export function addItem(inv: Inventory, item: ItemDef, count: number): number {
       left -= add;
     }
   }
-  for (let i = 0; i < inv.bag.length && left > 0; i++) {
-    if (inv.bag[i] === null) {
+  for (let i = 0; i < grid.length && left > 0; i++) {
+    if (grid[i] === null) {
       const add = Math.min(max, left);
-      inv.bag[i] = { item, count: add };
+      grid[i] = { item, count: add };
       left -= add;
     }
   }
   return left;
+}
+
+// Adds `count` of an item to the bag (REQ-55). Returns how many did not fit, so zero means all of them went in.
+export function addItem(inv: Inventory, item: ItemDef, count: number): number {
+  return addToGrid(inv.bag, item, count);
+}
+
+// Moves the whole stack in `from[cell]` to `to`, topping up matching stacks there first and then filling the
+// first empty cell (REQ-79). Whatever doesn't fit stays in `from[cell]`. Returns false, and changes nothing,
+// when the cell was empty or nothing fit in `to` (the chest page then shows "No room").
+export function moveStack(from: (BagStack | null)[], cell: number, to: (BagStack | null)[]): boolean {
+  const stack = from[cell];
+  if (!stack) {
+    return false;
+  }
+  const left = addToGrid(to, stack.item, stack.count);
+  if (left === stack.count) {
+    return false;
+  }
+  from[cell] = left > 0 ? { item: stack.item, count: left } : null;
+  return true;
 }
 
 // Puts an equipable item into its slots and takes off every item it displaces (REQ-59). A displaced item leaves all of its slots,

@@ -12,6 +12,7 @@ import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/cr
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
+import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
 import { menuPresses } from "../state/menu";
@@ -149,6 +150,10 @@ export class AcademyScene extends Phaser.Scene {
   private menu!: PauseMenu;
   // The player whose device opened the menu, or null while the menu is closed.
   private menuOwner: Player | null = null;
+  private chestContext!: ChestContext;
+  private chest!: ChestPage;
+  // The player whose device opened a chest (Academy and Trials 05, REQ-79), or null while none is open.
+  private chestOwner: Player | null = null;
 
   constructor() {
     super("AcademyScene");
@@ -168,6 +173,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hudStrips = [];
     this.players = [];
     this.menuOwner = null;
+    this.chestOwner = null;
     this.hitBy = [];
     this.projectiles = [];
     this.groundLoot = [];
@@ -188,7 +194,10 @@ export class AcademyScene extends Phaser.Scene {
     this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
     this.gridSize = grid;
     this.blockedTiles = blockedTiles;
-    this.fixtures = (this.map.dorms ?? []).map((dorm) => ({ kind: "bed" as const, owner: dorm.owner, tile: dorm.bed }));
+    this.fixtures = (this.map.dorms ?? []).flatMap((dorm) => [
+      { kind: "bed" as const, owner: dorm.owner, tile: dorm.bed },
+      { kind: "chest" as const, owner: dorm.owner, tile: dorm.chest },
+    ]);
 
     // Roam targets are open tile centres.
     const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
@@ -213,8 +222,10 @@ export class AcademyScene extends Phaser.Scene {
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
     this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()) }; // Swapped for the opener's stats, inventory and gear when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
+    this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
+    this.chest = new ChestPage(this, this.chestContext);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
-    this.cameras.main.ignore(this.menu.objects);
+    this.cameras.main.ignore([...this.menu.objects, ...this.chest.objects]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
     this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
@@ -242,9 +253,13 @@ export class AcademyScene extends Phaser.Scene {
     const dtSec = delta / 1000;
     this.actions.update();
 
-    // While the menu is open, nothing else runs: no whelp moves, and every creature holds still (PRD 09, REQ-27).
-    // The menu gets the opener's presses, so its tabs and page respond only to that device (REQ-36).
+    // While the menu or a chest is open, nothing else runs: no whelp moves, and every creature holds still
+    // (PRD 09, REQ-27; Academy and Trials 05, REQ-79). Each gets the opener's presses, so it responds only to
+    // that device (REQ-36), and only one of the two is ever open at once.
     if (this.updateMenu()) {
+      return;
+    }
+    if (this.updateChest()) {
       return;
     }
 
@@ -270,10 +285,12 @@ export class AcademyScene extends Phaser.Scene {
   // True while the menu is open.
   private updateMenu(): boolean {
     if (!this.menuOwner) {
-      // A whelp that is down cannot open the menu (REQ-35).
-      const opener = this.players.find((p) => p.respawn === null && this.actions.frame(p.device)?.pressed.has("menu"));
-      if (opener) {
-        this.openMenu(opener);
+      // A whelp that is down cannot open the menu (REQ-35), and a chest already open takes the one page there is.
+      if (!this.chestOwner) {
+        const opener = this.players.find((p) => p.respawn === null && this.actions.frame(p.device)?.pressed.has("menu"));
+        if (opener) {
+          this.openMenu(opener);
+        }
       }
     } else if (this.actions.frame(this.menuOwner.device)?.pressed.has("menu")) {
       this.closeMenu();
@@ -302,6 +319,31 @@ export class AcademyScene extends Phaser.Scene {
   private closeMenu(): void {
     this.menuOwner = null;
     this.menu.closeMenu();
+  }
+
+  // One chest at a time, like the pause menu (Academy and Trials 05, REQ-79). Only the owner's device drives it,
+  // and cancel always closes it (the chest page has nothing else to close first).
+  private updateChest(): boolean {
+    if (!this.chestOwner) {
+      return false;
+    }
+    const close = this.chest.frame(menuPresses(this.actions.frame(this.chestOwner.device)));
+    if (close) {
+      this.closeChest();
+    }
+    return true;
+  }
+
+  private openChest(owner: Player): void {
+    this.chestOwner = owner;
+    this.chestContext.chest = owner.whelp.chest;
+    this.chestContext.bag = owner.whelp.inventory.bag;
+    this.chest.openChest();
+  }
+
+  private closeChest(): void {
+    this.chestOwner = null;
+    this.chest.closeChest();
   }
 
   // Every joined whelp standing on the map's door tiles, with nobody down, moves the whole group to the other
@@ -337,9 +379,11 @@ export class AcademyScene extends Phaser.Scene {
     }
   }
 
-  // The use action (Academy and Trials 04, REQ-78): on a confirm press, a whelp next to a fixture (any of the
-  // eight tiles around it) uses the nearest one, if it owns it. Using a fixture that is not this whelp's own
-  // does nothing. A bed heals its owner to full HP and shows "Rested" feedback, even already at full HP.
+  // The use action (Academy and Trials 04, REQ-78; extended by Academy and Trials 05, REQ-79): on a confirm
+  // press, a whelp next to a fixture (any of the eight tiles around it) uses the nearest one, if it owns it.
+  // Using a fixture that is not this whelp's own does nothing. A bed heals its owner to full HP and shows
+  // "Rested" feedback, even already at full HP. A chest opens the chest page, unless one is already open this
+  // frame (two owners could otherwise both use their own chest in the same frame's player loop).
   private useFixture(p: Player, frame: DeviceFrame): void {
     if (!frame.pressed.has("confirm")) {
       return;
@@ -351,6 +395,8 @@ export class AcademyScene extends Phaser.Scene {
     if (fixture.kind === "bed") {
       restoreFullHp(p.whelp.stats);
       playRestedText(this, p.whelp.position, this.hudCamera);
+    } else if (fixture.kind === "chest" && !this.chestOwner) {
+      this.openChest(p);
     }
   }
 
@@ -586,7 +632,7 @@ export class AcademyScene extends Phaser.Scene {
   // join order (the lobby lists joined devices in that same order).
   private addWhelp(tile: TileCoord, member: PartyMember): Whelp {
     // The colour follows join order, and the strip's portrait takes the same colour (same-screen-multiplayer-04).
-    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory, this.gridSize);
+    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory, member.chest, this.gridSize);
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
@@ -627,6 +673,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera.setViewport(0, 0, width, height);
     this.layoutHud(width, height);
     this.menu.layout(width, height);
+    this.chest.layout(width, height);
     if (this.whelps.length > 0) {
       this.followWhelps(0, true);
     }

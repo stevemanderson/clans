@@ -3,10 +3,10 @@
 import { MapTile } from "../config/maps";
 import { TileCoord } from "./obstacles";
 
-// One usable fixture: a bed today, a chest later. owner is the dorm it belongs to (REQ-78 edge cases: using
-// another player's bed, or an unowned room's bed, does nothing).
+// One usable fixture: a bed or a chest. owner is the dorm it belongs to (REQ-78, REQ-79 edge cases: using
+// another player's fixture, or an unowned room's, does nothing).
 export interface Fixture {
-  kind: "bed";
+  kind: "bed" | "chest";
   owner: number;
   tile: MapTile;
 }

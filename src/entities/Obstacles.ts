@@ -14,6 +14,10 @@ const ROCK_SHADOW = 0x55555a;
 const BED_FRAME = 0x6b4423;
 const BED_SHEET = 0xd7dce6;
 const BED_PILLOW = 0xf4f1e6;
+const CHEST_BODY = 0x7a5230;
+const CHEST_LID = 0x976a3d;
+const CHEST_BAND = 0x4a4e58;
+const CHEST_LOCK = 0xd4b84a;
 
 // Above the ground (depth 0), below the whelp (depth 10).
 const OBSTACLE_DEPTH = 5;
@@ -58,6 +62,9 @@ function ensureTexture(scene: Phaser.Scene, kind: ObstacleKind): void {
       break;
     case "bed":
       drawBed(g);
+      break;
+    case "chest":
+      drawChest(g);
       break;
   }
   g.generateTexture(key, TILE_SIZE, TILE_SIZE);
@@ -106,4 +113,18 @@ function drawBed(g: Phaser.GameObjects.Graphics): void {
   g.fillRect(2, 6, 12, 7);
   g.fillStyle(BED_PILLOW, 1);
   g.fillRect(2, 3, 12, 3);
+}
+
+// A banded wooden box with a lid line and a lock (Academy and Trials 05, placeholder art).
+function drawChest(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(CHEST_BODY, 1);
+  g.fillRect(1, 4, 14, 10);
+  g.fillStyle(CHEST_LID, 1);
+  g.fillRect(1, 4, 14, 3);
+  g.fillStyle(CHEST_BAND, 1);
+  g.fillRect(1, 7, 14, 1);
+  g.fillRect(6, 4, 1, 10);
+  g.fillRect(9, 4, 1, 10);
+  g.fillStyle(CHEST_LOCK, 1);
+  g.fillRect(7, 7, 2, 3);
 }
