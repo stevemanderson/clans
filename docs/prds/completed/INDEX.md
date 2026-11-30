@@ -31,3 +31,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [03 Academy hub map](academy-and-trials-03-academy-hub-map.md) — safe Academy with four dorm rooms and the front door; temporary doors to and from the training ground; lobby-only join · completed
 - [04 Bed](academy-and-trials-04-bed.md) — the use action next to a fixture; your own bed fully heals · completed
 - [05 Chest](academy-and-trials-05-chest.md) — the chest page: a 12x12 per-player chest, moving stacks between chest and bag · completed
+- [06 Ready area](academy-and-trials-06-ready-area.md) — a ready area at the front door, shown on each HUD strip · completed

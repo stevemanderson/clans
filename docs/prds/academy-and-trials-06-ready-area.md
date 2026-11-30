@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 06: Ready area
 
-Status: draft. 2026-11-30
+Status: completed. 2026-11-30
 
 ### Problem
 The front door is only a gap in the wall. The group has no way to show it is ready to go out together.

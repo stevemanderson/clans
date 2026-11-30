@@ -221,6 +221,26 @@ check(
   check("the error names the map", (message ?? "").includes(bad.name), message ?? "no error");
 }
 
+// REQ-80: the Academy has a ready area, clear of obstacles and inside the map.
+check("the academy has a ready area", (ACADEMY.readyArea ?? []).length > 0);
+
+// REQ-80: a ready-area tile walled over throws, distinct from the general reachability check.
+{
+  const readyTile = (ACADEMY.readyArea ?? [])[0];
+  const walled: MapDef = { ...ACADEMY, obstacles: [...ACADEMY.obstacles, { kind: "wall" as const, ...readyTile }] };
+  const message = errorOf(() => validateMap(walled));
+  check("walling over a ready-area tile throws", message !== null, message ?? "no error");
+  check("the error names the academy", (message ?? "").includes(ACADEMY.name), message ?? "no error");
+}
+
+// REQ-80: a ready-area tile outside the map throws.
+{
+  const bad: MapDef = { ...SMALL_MAP, readyArea: [{ col: 99, row: 99 }] };
+  const message = errorOf(() => validateMap(bad));
+  check("a ready-area tile outside the map throws", message !== null, message ?? "no error");
+  check("the error names the map", (message ?? "").includes(SMALL_MAP.name), message ?? "no error");
+}
+
 // REQ-96: a door only fires once every joined whelp, with nobody missing, stands on it.
 {
   const zone = TRAINING_GROUND.doorTiles!;

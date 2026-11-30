@@ -41,6 +41,20 @@ function validateMapDoors(map: MapDef, blocked: ReadonlySet<string>): void {
   }
 }
 
+// REQ-80: every ready-area tile sits inside the map and carries no obstacle, so the group can always gather
+// there. Reachability follows from validateObstacles(), which already proves every open tile is reachable
+// from the start tile once the area is open.
+function validateReadyArea(map: MapDef, blocked: ReadonlySet<string>, grid: GridSize): void {
+  for (const tile of map.readyArea ?? []) {
+    if (tile.col < 0 || tile.col >= grid.cols || tile.row < 0 || tile.row >= grid.rows) {
+      throw new Error(`${map.name}: the ready-area tile (${tile.col}, ${tile.row}) is outside the map.`);
+    }
+    if (blocked.has(tileKey(tile))) {
+      throw new Error(`${map.name}: the ready-area tile (${tile.col}, ${tile.row}) is walled over.`);
+    }
+  }
+}
+
 // REQ-78, REQ-79: each dorm's bed and chest sit inside its own room, with at least one open tile among the
 // eight around them, so the owning whelp always has somewhere to stand to use them. "Inside its own room"
 // means one of that dorm's listed floor tiles (map.dorms[].tiles); a tile outside that list belongs to no
@@ -73,8 +87,9 @@ function validateMapFixtures(map: MapDef, blocked: ReadonlySet<string>, grid: Gr
 }
 
 // Checks a map definition at startup (REQ-95): obstacles, reachability from the start tile, every creature
-// spawn, (REQ-75) that no dorm's spawn tile or marked door tile is walled over, and (REQ-78, REQ-79) that every
-// dorm's bed and chest are inside its own room and reachable. A safe map cannot have creature spawns. Every error names the map
+// spawn, (REQ-75) that no dorm's spawn tile or marked door tile is walled over, (REQ-78, REQ-79) that every
+// dorm's bed and chest are inside its own room and reachable, and (REQ-80) that the ready area is inside the
+// map and clear of obstacles. A safe map cannot have creature spawns. Every error names the map
 // (Academy and Trials 02 edge cases), since every map shares these checks.
 export function validateMap(map: MapDef): void {
   const grid = gridOf(map);
@@ -82,6 +97,7 @@ export function validateMap(map: MapDef): void {
   const blocked = createBlockedTiles(map.obstacles);
   validateMapDoors(map, blocked);
   validateMapFixtures(map, blocked, grid);
+  validateReadyArea(map, blocked, grid);
   validateCreatureSpawns(map.creatureSpawns, grid, map.start, blocked, map.name);
   if (map.safe && map.creatureSpawns.length > 0) {
     throw new Error(`${map.name}: a safe map cannot have creature spawns.`);

@@ -50,11 +50,16 @@ function floor(colMin: number, colMax: number, rowMin: number, rowMax: number): 
   return tiles;
 }
 
-// The front door: a gap in the south outer wall, centred (REQ-75). It does nothing yet (slice 06 adds its ready area).
+// The front door: a gap in the south outer wall, centred (REQ-75).
 export const ACADEMY_FRONT_DOOR: readonly MapTile[] = [
   { col: 11, row: ACADEMY_ROWS - 1 },
   { col: 12, row: ACADEMY_ROWS - 1 },
 ];
+
+// The ready area (Academy and Trials 06, REQ-80): open hallway tiles just inside the front door, centred on
+// it and wide enough for four whelps with room to spare. A whelp standing with its centre on one of these
+// tiles is ready; the group's readiness drives slice 07's Trial select menu.
+export const ACADEMY_READY_AREA: readonly MapTile[] = floor(9, 14, 16, 16);
 
 // Each dorm room's doorway into the central hallway: a two-tile gap in its wall ring.
 const DORM1_GAP: readonly MapTile[] = [
