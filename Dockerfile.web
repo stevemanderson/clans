@@ -1,0 +1,13 @@
+# The game as a static site: Vite builds dist/, nginx-unprivileged serves it.
+# The build stage runs the tests and the typecheck, so an image is never pushed from a red tree.
+FROM docker.io/library/node:22.23.5-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm test && npm run build
+
+FROM docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine
+COPY nginx.web.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/ /usr/share/nginx/html/
+EXPOSE 8080

@@ -1,0 +1,9 @@
+.git
+node_modules
+dist
+tmp
+docs
+references
+tests/.build
+scripts/.build
+*.log
