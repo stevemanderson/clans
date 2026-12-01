@@ -1,7 +1,15 @@
 // Checks for the clan table and the lobby clan choice (Clans 01): the table check, cycling with wrap, locking, unlocking,
 // and the join frame. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { Clan, CLANS } from "../src/config/clans";
-import { ClanChoice, clanChoiceText, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { ClanChoice, clanAttackBonus, clanAttributeLines, clanChoiceText, clanHitEffects, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { poison } from "../src/config/effects";
+import { WeaponDef } from "../src/config/weapons";
+import { findWeapon } from "../src/state/weapons";
+import { rollsEffect } from "../src/state/effects";
+import { itemGearLines, whelpTotals } from "../src/state/totals";
+import { ITEMS } from "../src/config/items";
+import { createWhelpStats } from "../src/state/whelpStats";
+import { createStartingInventory, equippedWeapon } from "../src/state/inventory";
 
 let failures = 0;
 
@@ -69,6 +77,68 @@ const NONE = press();
 {
   check("choosing reads < Shadow >", clanChoiceText({ clanIndex: 0, locked: false }) === "< Shadow >");
   check("locked reads Shadow (ready)", clanChoiceText({ clanIndex: 0, locked: true }) === "Shadow (ready)");
+}
+
+// Clans 02, REQ-128: attributes are checked at startup, and every error names the clan.
+{
+  const shadow = findClan("shadow");
+  const drone = findClan("drone");
+  const withAttr = (attributes: unknown): Clan[] => [{ ...shadow, attributes } as Clan];
+  check("an unknown attribute kind fails and names the clan", throwsWith(() => validateClans(withAttr([{ kind: "speed" }])), "Clan Shadow"));
+  check("an on-hit chance above 1 fails", throwsWith(() => validateClans(withAttr([{ kind: "on-hit-effect", effect: poison(2) }])), "Clan Shadow"));
+  check(
+    "an unknown weapon id fails",
+    throwsWith(() => validateClans(withAttr([{ kind: "weapon-bonus", weapons: ["axe"], multiplier: 1.5 }])), `"axe"`),
+  );
+  check(
+    "a multiplier of 0 fails",
+    throwsWith(() => validateClans(withAttr([{ kind: "weapon-bonus", weapons: ["sword"], multiplier: 0 }])), "multiplier"),
+  );
+  check(
+    "a weapon bonus with no weapons fails",
+    throwsWith(() => validateClans(withAttr([{ kind: "weapon-bonus", weapons: [], multiplier: 1.5 }])), "names no weapon"),
+  );
+  check("Shadow lists its poison", clanAttributeLines(shadow).join("|") === "25% chance to poison on hit", clanAttributeLines(shadow).join("|"));
+  check("a null attribute fails and names the clan", throwsWith(() => validateClans(withAttr([null])), "Clan Shadow"));
+  check("an on-hit attribute with no effect fails and names the clan", throwsWith(() => validateClans(withAttr([{ kind: "on-hit-effect" }])), "Clan Shadow"));
+  check("Drone lists its bonus", clanAttributeLines(drone).join("|") === "Sword and pike +50% Attack bonus", clanAttributeLines(drone).join("|"));
+}
+
+// Clans 02, REQ-129: Shadow rolls poison at 25% on every hit, with the injected random; Drone has no on-hit effect.
+{
+  const effects = clanHitEffects(findClan("shadow"));
+  check("Shadow has one on-hit effect, poison at 0.25", effects.length === 1 && effects[0].kind === "poison" && effects[0].chance === 0.25);
+  check("a roll of 0.2 passes", rollsEffect(effects[0], () => 0.2));
+  check("a roll of 0.3 misses", !rollsEffect(effects[0], () => 0.3));
+  check("Drone has no on-hit effect", clanHitEffects(findClan("drone")).length === 0);
+}
+
+// Clans 02, REQ-130: Drone's sword and pike bonus is 50% higher, rounded down; other weapons and clans are unchanged.
+{
+  const shadow = findClan("shadow");
+  const drone = findClan("drone");
+  check("Drone's sword bonus 5 becomes 7", clanAttackBonus(drone, findWeapon("sword")) === 7);
+  check("Drone's pike bonus 4 becomes 6", clanAttackBonus(drone, findWeapon("pike")) === 6);
+  check("Drone's bow bonus is unchanged", clanAttackBonus(drone, findWeapon("bow")) === findWeapon("bow").attackBonus);
+  check("Shadow's pike bonus is unchanged", clanAttackBonus(shadow, findWeapon("pike")) === 4);
+  const odd: WeaponDef = { ...findWeapon("sword"), attackBonus: 3 };
+  check("3 * 1.5 rounds down to 4", clanAttackBonus(drone, odd) === 4);
+
+  const stats = createWhelpStats();
+  const inv = createStartingInventory();
+  const weapon = equippedWeapon(inv);
+  const plain = whelpTotals(stats, inv);
+  const asDrone = whelpTotals(stats, inv, drone);
+  check("totals with no clan keep the weapon's bonus", plain.attackBonus === weapon.attackBonus);
+  check(
+    "a Drone's total Attack adds its clan bonus, not to the base",
+    asDrone.attack === stats.attack + clanAttackBonus(drone, weapon) && asDrone.attackBonus === clanAttackBonus(drone, weapon),
+    `${weapon.id}: ${asDrone.attack}`,
+  );
+  check("a Shadow's totals match no clan", whelpTotals(stats, inv, shadow).attack === plain.attack);
+  const pikeItem = ITEMS.find((i) => i.weaponId === "pike")!;
+  check("a Drone's pike shows Attack +6 in the bag", itemGearLines(pikeItem, drone)[0] === "Attack +6", itemGearLines(pikeItem, drone)[0]);
+  check("a Shadow's pike shows Attack +4 in the bag", itemGearLines(pikeItem, shadow)[0] === "Attack +4");
 }
 
 console.log(failures === 0 ? "All clan checks passed" : `${failures} check(s) failed`);

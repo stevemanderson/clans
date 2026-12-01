@@ -56,6 +56,13 @@ export const EFFECT_NAMES: Readonly<Record<EffectKind, string>> = {
   lightning: "Lightning",
 };
 
+// What an effect does to its target, as an attribute line reads it: "25% chance to poison on hit" (Clans 02, REQ-128).
+export const EFFECT_VERBS: Readonly<Record<EffectKind, string>> = {
+  poison: "poison",
+  freeze: "freeze",
+  lightning: "stall with lightning",
+};
+
 // The colour an affected creature shows (REQ-115): green, blue and yellow.
 export const EFFECT_COLORS: Readonly<Record<EffectKind, number>> = {
   poison: 0x5ad15a,

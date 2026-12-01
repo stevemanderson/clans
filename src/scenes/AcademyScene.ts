@@ -53,7 +53,8 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
-import { findClan } from "../state/clans";
+import { clanHitEffects, findClan } from "../state/clans";
+import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
@@ -80,6 +81,8 @@ interface Player {
   device: DeviceId;
   // Join order (Academy and Trials 04, REQ-78): which dorm's fixtures, such as its bed, are this whelp's own.
   owner: number;
+  // The member's clan (Clans 01), whose attributes change this whelp's hits (Clans 02).
+  clan: Clan;
   whelp: Whelp;
   attack: AttackState;
   aim: AimState;
@@ -93,6 +96,8 @@ interface LiveProjectile {
   owner: Whelp;
   // The weapon's status effect, applied to the creature the projectile hits (Status effects 01, REQ-110).
   effect?: EffectDef;
+  // The shooter's clan on-hit effects, rolled on the hit too (Clans 02, REQ-129).
+  clanEffects: EffectDef[];
 }
 
 // Loot lying on the map, with the whelp that earned it and the tile it lies on (PRD 16, REQ-64).
@@ -299,7 +304,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clanName: "" }; // Swapped for the opener's stats, inventory, gear and clan name, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0] }; // Swapped for the opener's stats, inventory, gear and clan, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -436,9 +441,9 @@ export class AcademyScene extends Phaser.Scene {
     this.menuOwner = owner;
     this.menuContext.stats = owner.whelp.stats;
     this.menuContext.inventory = owner.whelp.inventory;
-    this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory);
+    this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory, owner.clan);
     this.menuContext.seen = this.seen;
-    this.menuContext.clanName = findClan(this.party[owner.owner].clan).name;
+    this.menuContext.clan = owner.clan;
     this.menu.openMenu();
   }
 
@@ -706,7 +711,7 @@ export class AcademyScene extends Phaser.Scene {
       return;
     }
 
-    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory);
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
     const reach = rangePx(totals.range);
     const target = nearestInAim(p.whelp.position, p.aim.dir, this.creatureStates, reach);
     const reachEnd = {
@@ -718,19 +723,19 @@ export class AcademyScene extends Phaser.Scene {
       damageCreature(this.creatureStates[target], totals.attack);
       this.creatures[target].flash();
       this.frameHits.push({ creature: target, by: p.whelp });
-      this.applyHitEffect(target, weapon.effect, p.whelp);
+      this.applyHitEffects(target, [weapon.effect, ...clanHitEffects(p.clan)], p.whelp);
     }
   }
 
   // Launches one projectile from the whelp along the aim (REQ-46). Its damage and reach are set now, from the totals at the time of the swing (PRD 17).
   private fireProjectile(p: Player, weapon: WeaponDef): void {
-    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory);
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
     const state = createProjectile(p.whelp.position, p.aim.dir, weapon, totals.attack, rangePx(totals.range));
     const shape = new Projectile(this);
     shape.show(state);
     // Map-space object: the HUD camera must not draw it on the strip (see create).
     this.hudCamera.ignore(shape.objects);
-    this.projectiles.push({ state, shape, owner: p.whelp, effect: weapon.effect });
+    this.projectiles.push({ state, shape, owner: p.whelp, effect: weapon.effect, clanEffects: clanHitEffects(p.clan) });
   }
 
   // Each projectile in flight moves one frame. It is removed on a wall, on the first living creature it touches (that creature takes the
@@ -745,7 +750,7 @@ export class AcademyScene extends Phaser.Scene {
         damageCreature(this.creatureStates[step.hitIndex], live.state.damage);
         this.creatures[step.hitIndex].flash();
         this.frameHits.push({ creature: step.hitIndex, by: live.owner });
-        this.applyHitEffect(step.hitIndex, live.effect, live.owner);
+        this.applyHitEffects(step.hitIndex, [live.effect, ...live.clanEffects], live.owner);
       }
       if (step.state) {
         live.state = step.state;
@@ -758,16 +763,22 @@ export class AcademyScene extends Phaser.Scene {
     this.projectiles = alive;
   }
 
-  // A landed hit rolls its weapon's effect and, when the roll passes, applies it to the creature (Status effects 01, REQ-110).
-  // The same kind already running starts again (REQ-114). A poison remembers who applied it, for the defeat's credit.
-  private applyHitEffect(index: number, effect: EffectDef | undefined, by: Whelp): void {
-    if (!effect || !rollsEffect(effect)) {
-      return;
-    }
-    const c = this.creatureStates[index];
-    this.creatureStates[index] = { ...c, effects: applyEffect(c.effects, effect) };
-    if (effect.kind === "poison") {
-      this.poisonedBy[index] = by;
+  // A landed hit rolls each of its effects, the weapon's first and then the clan's (Status effects 01, REQ-110; Clans 02,
+  // REQ-129), and applies those whose roll passes to the creature. The same kind already running starts again (REQ-114).
+  // Two passes of one kind on the same hit apply it once, the first one listed. A poison remembers who applied it, for
+  // the defeat's credit.
+  private applyHitEffects(index: number, effects: readonly (EffectDef | undefined)[], by: Whelp): void {
+    const applied = new Set<EffectDef["kind"]>();
+    for (const effect of effects) {
+      if (!effect || applied.has(effect.kind) || !rollsEffect(effect)) {
+        continue;
+      }
+      applied.add(effect.kind);
+      const c = this.creatureStates[index];
+      this.creatureStates[index] = { ...c, effects: applyEffect(c.effects, effect) };
+      if (effect.kind === "poison") {
+        this.poisonedBy[index] = by;
+      }
     }
   }
 
@@ -1064,7 +1075,7 @@ export class AcademyScene extends Phaser.Scene {
 }
 
 function newPlayer(owner: number, member: PartyMember, whelp: Whelp): Player {
-  return { device: member.device, owner, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
+  return { device: member.device, owner, clan: findClan(member.clan), whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
 }
 
 // The world point at the centre of a tile.

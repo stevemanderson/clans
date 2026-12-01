@@ -1,6 +1,6 @@
 # PRD: Clans 02: Clan attributes
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A clan is only a colour (slice 01). Shadow and Drone play the same.

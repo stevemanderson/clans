@@ -279,7 +279,7 @@ export class InventoryPage implements MenuPage {
     const options = this.optionsHere();
     // The item's gear lines (Attack, Range) come first. They are shown, not picked, so they take no cursor mark (PRD 17, REQ-71).
     const stack = this.context.inventory.bag[this.cursor];
-    const gear = stack ? itemGearLines(stack.item) : [];
+    const gear = stack ? itemGearLines(stack.item, this.context.clan) : [];
     const optionLines = options.length
       ? options.map((o, i) => (i === this.optionRow ? CURSOR_MARK : NO_CURSOR_MARK) + ITEM_OPTION_LABELS[o])
       : [NO_OPTIONS_TEXT];

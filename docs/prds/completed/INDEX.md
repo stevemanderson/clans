@@ -41,5 +41,7 @@ Finished PRDs, each with its code built, in build order within each series.
 - [11 Timer and wipe](academy-and-trials-11-timer-and-wipe.md) — a Trial timer the pause menu freezes; the Trial fails when every whelp is down · completed
 - [12 Results and failure screens](academy-and-trials-12-results-screens.md) — time and per-player XP after a run; confirm returns to the dorm rooms · completed
 - [13 Reward items](academy-and-trials-13-reward-items.md) — first-completion rewards into the bag, else the chest, else dropped; the results screen lists where each went · completed
+- [Clans](clans.md) — series overview: choose Shadow or Drone in the lobby, with clan colours and clan attributes · completed
 - [Clans 01 Clan select](clans-01-clan-select.md) — pick a clan right after joining in the lobby; the whelp takes its colour · completed
 - [Status effects 01 Weapon status effects](status-effects-01-weapon-effects.md) — weapons apply poison, freeze or lightning to creatures, with their own chance and strength · completed
+- [Clans 02 Clan attributes](clans-02-clan-attributes.md) — Shadow's 25% auto-poison and Drone's +50% sword and pike bonus, as data · completed

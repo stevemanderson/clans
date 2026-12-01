@@ -5,6 +5,8 @@ import { WHELP_BASE_RANGE } from "../config/stats";
 import { WEAPONS, WeaponDef } from "../config/weapons";
 import { EffectDef } from "../config/effects";
 import { effectText } from "./effects";
+import { Clan } from "../config/clans";
+import { clanAttackBonus } from "./clans";
 import { equippedWeapon, Inventory } from "./inventory";
 import { findWeapon } from "./weapons";
 import { WhelpStats } from "./whelpStats";
@@ -23,11 +25,13 @@ export interface WhelpTotals {
 }
 
 // The totals with the weapon in the whelp's weapon slot (REQ-66).
-export function whelpTotals(stats: WhelpStats, inv: Inventory, table: readonly WeaponDef[] = WEAPONS): WhelpTotals {
+// With a clan, its weapon bonus raises the weapon's part (Clans 02, REQ-130).
+export function whelpTotals(stats: WhelpStats, inv: Inventory, clan?: Clan, table: readonly WeaponDef[] = WEAPONS): WhelpTotals {
   const weapon = equippedWeapon(inv, table);
+  const attackBonus = clan ? clanAttackBonus(clan, weapon) : weapon.attackBonus;
   return {
-    attack: stats.attack + weapon.attackBonus,
-    attackBonus: weapon.attackBonus,
+    attack: stats.attack + attackBonus,
+    attackBonus,
     range: WHELP_BASE_RANGE + weapon.range,
     rangeBonus: weapon.range,
     effect: weapon.effect,
@@ -35,12 +39,14 @@ export function whelpTotals(stats: WhelpStats, inv: Inventory, table: readonly W
 }
 
 // The gear lines a bag item shows in its submenu, above its options (REQ-71). An item with no weapon shows none.
-export function itemGearLines(item: ItemDef, table: readonly WeaponDef[] = WEAPONS): string[] {
+// With a clan, the Attack line includes its weapon bonus (Clans 02, REQ-130), so it matches the Stats tab.
+export function itemGearLines(item: ItemDef, clan?: Clan, table: readonly WeaponDef[] = WEAPONS): string[] {
   if (item.weaponId === undefined) {
     return [];
   }
   const weapon = findWeapon(item.weaponId, table);
-  const lines = [`Attack +${weapon.attackBonus}`, `Range ${weapon.range}`];
+  const attackBonus = clan ? clanAttackBonus(clan, weapon) : weapon.attackBonus;
+  const lines = [`Attack +${attackBonus}`, `Range ${weapon.range}`];
   // The weapon's effect, e.g. `Poison 100%` (Status effects 01).
   return weapon.effect ? [...lines, effectText(weapon.effect)] : lines;
 }

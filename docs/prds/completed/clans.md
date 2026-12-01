@@ -1,6 +1,6 @@
 # PRD: Clans
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Every whelp is the same. The game is called Clans, but there are no clans: a player can't choose who their whelp is, and nothing about one whelp plays differently from another.
@@ -45,7 +45,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Clan select](completed/clans-01-clan-select.md) | The clan table, choosing a clan in the lobby, and clan colours |
+| 01 | [Clan select](clans-01-clan-select.md) | The clan table, choosing a clan in the lobby, and clan colours |
 | 02 | [Clan attributes](clans-02-clan-attributes.md) | Shadow's auto-poison and Drone's sword and pike bonus, as data |
 
 ### Requirements

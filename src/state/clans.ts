@@ -1,8 +1,13 @@
-// Clan rules (Clans 01). Pure functions with no Phaser import, so they can be checked without a renderer.
-import { Clan, CLANS } from "../config/clans";
+// Clan rules (Clans 01, Clans 02). Pure functions with no Phaser import, so they can be checked without a renderer.
+import { Clan, CLAN_ATTRIBUTE_KINDS, ClanAttribute, CLANS } from "../config/clans";
+import { EffectDef, EFFECT_VERBS } from "../config/effects";
+import { WEAPONS, WeaponDef } from "../config/weapons";
+import { validateEffect } from "./effects";
 
-// Checks the clan table at startup (REQ-124): at least one clan, and no two share an id.
-export function validateClans(clans: readonly Clan[] = CLANS): void {
+// Checks the clan table at startup (REQ-124): at least one clan, and no two share an id. Each clan's attributes are
+// checked too (Clans 02, REQ-128): a known kind, a valid effect, known weapon ids and a multiplier above 0. Every error
+// names the clan.
+export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly WeaponDef[] = WEAPONS): void {
   if (clans.length === 0) {
     throw new Error("The clan table is empty. Add at least one clan in config/clans.ts.");
   }
@@ -12,7 +17,78 @@ export function validateClans(clans: readonly Clan[] = CLANS): void {
       throw new Error(`Clan "${c.id}" is listed twice. Remove the duplicate in config/clans.ts.`);
     }
     seen.add(c.id);
+    for (const attr of c.attributes ?? []) {
+      validateAttribute(attr, c.name, weapons);
+    }
   }
+}
+
+function validateAttribute(attr: ClanAttribute, clanName: string, weapons: readonly WeaponDef[]): void {
+  const owner = `Clan ${clanName} in config/clans.ts`;
+  const kind = (attr as { kind?: unknown } | null)?.kind;
+  if (!CLAN_ATTRIBUTE_KINDS.includes(kind as ClanAttribute["kind"])) {
+    throw new Error(`${owner} has an attribute of unknown kind "${String(kind)}". Use ${CLAN_ATTRIBUTE_KINDS.map((k) => `"${k}"`).join(" or ")}.`);
+  }
+  if (attr.kind === "on-hit-effect") {
+    if (typeof attr.effect !== "object" || attr.effect === null) {
+      throw new Error(`${owner} has an on-hit effect with no effect. Build one with poison(), freeze() or lightning().`);
+    }
+    validateEffect(attr.effect, owner);
+    return;
+  }
+  if (!Array.isArray(attr.weapons) || attr.weapons.length === 0) {
+    throw new Error(`${owner} has a weapon bonus that names no weapon.`);
+  }
+  for (const id of attr.weapons) {
+    if (!weapons.some((w) => w.id === id)) {
+      throw new Error(`${owner} has a weapon bonus for unknown weapon "${id}". Name a weapon in config/weapons.ts.`);
+    }
+  }
+  if (!(typeof attr.multiplier === "number" && Number.isFinite(attr.multiplier) && attr.multiplier > 0)) {
+    throw new Error(`${owner} has a weapon bonus multiplier that is not a number above 0.`);
+  }
+}
+
+// The weapon's Attack bonus for a whelp of this clan (REQ-130): each weapon bonus that names the weapon multiplies it,
+// rounded down once at the end. The whelp's base Attack is not touched.
+export function clanAttackBonus(clan: Clan, weapon: WeaponDef): number {
+  let multiplier = 1;
+  for (const attr of clan.attributes) {
+    if (attr.kind === "weapon-bonus" && attr.weapons.includes(weapon.id)) {
+      multiplier *= attr.multiplier;
+    }
+  }
+  return Math.floor(weapon.attackBonus * multiplier);
+}
+
+// The effects a whelp of this clan rolls on every hit it lands, apart from its weapon's (REQ-129).
+export function clanHitEffects(clan: Clan): EffectDef[] {
+  return clan.attributes.flatMap((attr) => (attr.kind === "on-hit-effect" ? [attr.effect] : []));
+}
+
+// The clan's attributes as the Stats tab lists them (REQ-128), e.g. "25% chance to poison on hit" and
+// "Sword and pike +50% Attack bonus".
+export function clanAttributeLines(clan: Clan, weapons: readonly WeaponDef[] = WEAPONS): string[] {
+  return clan.attributes.map((attr) => {
+    if (attr.kind === "on-hit-effect") {
+      return `${percent(attr.effect.chance)}% chance to ${EFFECT_VERBS[attr.effect.kind]} on hit`;
+    }
+    const names = attr.weapons.map((id, i) => {
+      const name = weapons.find((w) => w.id === id)?.name ?? id;
+      return i === 0 ? name : name.toLowerCase();
+    });
+    const sign = attr.multiplier >= 1 ? "+" : "-";
+    return `${joinNames(names)} ${sign}${Math.abs(percent(attr.multiplier - 1))}% Attack bonus`;
+  });
+}
+
+function percent(fraction: number): number {
+  return Math.round(fraction * 100);
+}
+
+// "Sword", "Sword and pike", "Sword, pike and bow".
+function joinNames(names: readonly string[]): string {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 // The clan with this id. Throws when there is none: a party member's clan always comes from the table.

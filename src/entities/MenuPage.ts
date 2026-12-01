@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import type { Clan } from "../config/clans";
 import type { Inventory } from "../state/inventory";
 import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
@@ -19,8 +20,8 @@ export interface MenuContext {
   // The enemy types the group has defeated, by type id (PRD 12b, REQ-99). Shared by every player, so it is the
   // same whoever opened the menu. The Bestiary reads it and never changes it.
   seen: ReadonlySet<string>;
-  // The opener's clan name (Clans 01, REQ-127). The Stats tab shows it.
-  clanName: string;
+  // The opener's clan (Clans 01, REQ-127). The Stats tab shows its name and attributes (Clans 02, REQ-128).
+  clan: Clan;
 }
 
 export interface MenuSize {

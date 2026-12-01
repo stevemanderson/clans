@@ -3,6 +3,7 @@ import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/sta
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
 import { effectText } from "../state/effects";
+import { clanAttributeLines } from "../state/clans";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
@@ -53,8 +54,9 @@ export class StatsPage implements MenuPage {
     const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
     // The weapon's status effect, if any, under Range and outside the cursor rows (Status effects 01).
     const effectLines = gear.effect ? [`${NO_CURSOR_MARK}${EFFECT_LABEL.padEnd(LABEL_WIDTH)}${effectText(gear.effect)}`] : [];
-    // The clan heads the page and takes no cursor row (Clans 01, REQ-127).
-    const lines = [`Clan: ${this.context.clanName}`, "", ...statLines, rangeLine, ...effectLines, "", `Points to spend: ${stats.unspentPoints}`];
+    // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
+    const clanLines = [`Clan: ${this.context.clan.name}`, ...clanAttributeLines(this.context.clan).map((l) => `  ${l}`)];
+    const lines = [...clanLines, "", ...statLines, rangeLine, ...effectLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

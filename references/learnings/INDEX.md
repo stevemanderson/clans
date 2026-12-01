@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Clans 02: Clan attributes](2026-12-01-clans-02-clan-attributes.md) — clan attributes are a tagged union in the clan table (on-hit-effect, weapon-bonus); the clan bonus multiplies only the weapon's Attack bonus, rounded down, through whelpTotals(stats, inv, clan); a hit rolls weapon then clan effects, one apply per kind · state, config, combat, scene, menu, test
 - [Status effects 01: Weapon status effects](2026-12-01-status-effects-01-weapon-effects.md) — effects are pure applyEffect/stepEffects over a definition and a fighter (one slot per kind, a repeat restarts it), reused by later slices; a weapon names one via poison()/freeze()/lightning() builders; the colour is a glow behind the sprite, not a multiply tint; a poison tick credits its poisoner · state, config, combat, entity, scene, test
 - [Clans 01: Clan select](2026-12-01-clans-01-clan-select.md) — a lobby slot's whole lifecycle (open, choosing, locked) is one pure stepClanChoice() stepped once a frame per device, so the join press never locks; the clan colours the body and markings, and the join colour moves to the outline · state, config, scene, entity, lobby, test
 - [Academy POC 12b: Bestiary unseen types](2026-12-01-academy-poc-12b-bestiary-unseen.md) — enemy types read "???" until the group defeats one; one group-wide seen set of type ids rides through scene init data like the completed set and reaches the Bestiary through MenuContext · state, scene, menu, entity, test

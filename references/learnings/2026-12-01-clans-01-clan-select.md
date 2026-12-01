@@ -22,4 +22,4 @@
 - `src/entities/MenuPage.ts`, `src/entities/StatsPage.ts` (the "Clan:" line at the top, outside the cursor rows)
 - `tests/clans.test.ts` (new, added to `npm test`), `tests/players.test.ts`, `tests/party.test.ts`
 
-**Links:** [PRD Clans 01](../../docs/prds/completed/clans-01-clan-select.md), [Clans series](../../docs/prds/clans.md), [Academy POC 12: bestiary](2026-11-29-academy-poc-12-bestiary-menu.md) (the config-table pattern), [Academy and Trials 01](2026-11-30-academy-and-trials-01-party-state.md) (the party record)
+**Links:** [PRD Clans 01](../../docs/prds/completed/clans-01-clan-select.md), [Clans series](../../docs/prds/completed/clans.md), [Academy POC 12: bestiary](2026-11-29-academy-poc-12-bestiary-menu.md) (the config-table pattern), [Academy and Trials 01](2026-11-30-academy-and-trials-01-party-state.md) (the party record)

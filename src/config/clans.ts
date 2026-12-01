@@ -1,6 +1,18 @@
 // Clan table (Clans 01, REQ-124). One entry per clan a player can pick in the lobby. Adding a clan means adding one entry
 // here. No Phaser import, so state code can read it too. Checked at startup by validateClans() in state/clans.ts.
 // Colours are placeholders from the series overview (clans.md), to be confirmed on screen.
+// Attributes (Clans 02, REQ-128) are checked at startup too. Their values are Steve's starting numbers, to tune in playtesting.
+import { EffectDef, poison } from "./effects";
+
+// One thing a clan changes about how its whelps fight (Clans 02). New kinds are added here when a clan needs one.
+export type ClanAttribute =
+  // Rolled on every hit the whelp lands, melee or ranged, apart from the weapon's own effect (REQ-129). The effect
+  // carries its own chance and strength, as a weapon's does (config/effects.ts).
+  | { kind: "on-hit-effect"; effect: EffectDef }
+  // Multiplies the Attack bonus of the named weapons, rounded down (REQ-130). Not the whelp's base Attack.
+  | { kind: "weapon-bonus"; weapons: readonly string[]; multiplier: number };
+
+export const CLAN_ATTRIBUTE_KINDS: readonly ClanAttribute["kind"][] = ["on-hit-effect", "weapon-bonus"];
 
 export interface Clan {
   // The key the party record holds (PartyMember.clan). Unique.
@@ -11,12 +23,28 @@ export interface Clan {
   color: number;
   // The whelp's marking colour, drawn over the body (see entities/Whelp.ts).
   marking: number;
+  // What the clan changes about fighting (Clans 02). The Stats tab lists them.
+  attributes: readonly ClanAttribute[];
 }
 
 // The first entry is the clan a new lobby slot starts on.
 export const CLANS: readonly Clan[] = [
   // Black with grey markings. The markings and the join-colour outline keep it readable on the dark map.
-  { id: "shadow", name: "Shadow", color: 0x3a3a44, marking: 0x8a8a94 },
+  // A 25% chance to poison on every hit (REQ-129), with the default poison strength.
+  {
+    id: "shadow",
+    name: "Shadow",
+    color: 0x3a3a44,
+    marking: 0x8a8a94,
+    attributes: [{ kind: "on-hit-effect", effect: poison(0.25) }],
+  },
   // Purple, kept apart from the brute (0xb04ad8) and the fourth join colour (0xb07bff).
-  { id: "drone", name: "Drone", color: 0x7a3cc8, marking: 0x4a1f80 },
+  // Swords and pikes get +50% Attack bonus, rounded down (REQ-130): the sword's 5 becomes 7, the pike's 4 becomes 6.
+  {
+    id: "drone",
+    name: "Drone",
+    color: 0x7a3cc8,
+    marking: 0x4a1f80,
+    attributes: [{ kind: "weapon-bonus", weapons: ["sword", "pike"], multiplier: 1.5 }],
+  },
 ];
