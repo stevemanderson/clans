@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy and Trials 09: Trials from config](2026-12-01-academy-and-trials-09-trials-config.md) — the Trials list grows into the full Trial table (map, boss, goals, rewards) checked at startup with every error naming the Trial; in a Trial monsters stay down and whelps respawn at the start tile; the map's gate is now optional · state, config, scene, validation, test
 - [Academy and Trials 08: Countdown](2026-11-30-academy-and-trials-08-countdown.md) — a cancellable 3-2-1 countdown phase between a Trial pick and the Trial starting, drawn as an overlay over the still-open Trial select list; the timer follows tickRespawn's clamp-and-report-due shape, extended with a multi-device cancel · state, config, scene, entity, phaser, test
 - [Academy and Trials 07: Trial select menu](2026-11-30-academy-and-trials-07-trial-select.md) — a group phase every whelp shares; the Trial select menu opens when every whelp is ready, driven by every joined device over one shared cursor; the Academy's temporary door is gone · state, config, scene, entity, phaser, validation, test
 - [Academy and Trials 06: Ready area](2026-11-30-academy-and-trials-06-ready-area.md) — the front door gets a ready area; a whelp is ready while its centre tile sits in it, each HUD strip shows a placeholder READY badge while its own whelp is ready · state, config, scene, entity, phaser, validation, test

@@ -1,6 +1,6 @@
 # PRD: Academy and Trials
 
-Status: partial: REQ-74..83, REQ-94..96 built, REQ-84..93, REQ-97, REQ-98 not started. 2026-11-30
+Status: partial: REQ-74..84, REQ-86, REQ-88, REQ-94..96 built, REQ-85, REQ-87, REQ-89..93, REQ-97, REQ-98 not started. 2026-12-01
 
 ### Problem
 The game is one map, the training ground, where whelps fight the same respawning creatures forever. There is no home to come back to and no run with a start, a goal and an end, so the main gameplay loop doesn't exist yet.

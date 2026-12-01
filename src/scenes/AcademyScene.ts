@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CREATURE_SIZE } from "../config/creature";
 import { MAP_BORDER_PX, TILE_SIZE } from "../config/map";
-import { ACADEMY, MapDef, TRAINING_GROUND } from "../config/maps";
+import { ACADEMY, MapDef } from "../config/maps";
 import { KEYBOARD_DEVICE, WHELP_COLORS } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
@@ -106,7 +106,7 @@ interface GroundDrop {
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
 // The whelp's equipped weapon sets what an attack does (PRD 14, PRD 16): the sword swings at close range, and the bow fires a projectile along the aim.
-// A defeated whelp respawns at the gate (PRD 07).
+// A defeated whelp respawns at the gate (PRD 07); in a Trial, at the start tile, and its monsters stay down (Academy and Trials 09, REQ-86, REQ-88).
 // Each creature the whelp defeats grants XP, and the whelp levels up at the thresholds in config/xp.ts (PRD 08).
 // Each defeat also drops the loot item into the killing whelp's bag (REQ-32). If the bag is full, the drop stays on the map for that whelp to pick up (PRD 16, REQ-64). The menu action opens a pause menu that freezes play (PRD 09).
 // The pause menu is a row of tabs, one page each, switched by mouse click, LB/RB or Q/R (PRD 10).
@@ -128,8 +128,11 @@ export class AcademyScene extends Phaser.Scene {
   // Each joined whelp's progress, outside the scene (Academy and Trials 01, REQ-94). Set by init, from the lobby.
   // Starting the scene again with the same party keeps every whelp's level, XP, stats and bag.
   party!: Party;
-  // The map this run plays on (Academy and Trials 02, REQ-95). Set by init; defaults to the training ground.
+  // The map this run plays on (Academy and Trials 02, REQ-95). Set by init; defaults to the first Trial's map.
   map!: MapDef;
+  // The Trial this run is, or null on a map that is not a Trial, such as the Academy (Academy and Trials 09). In a
+  // Trial, monsters stay down once defeated (REQ-86) and a whelp respawns at the start tile (REQ-88).
+  private trial: TrialDef | null = null;
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
   // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
@@ -186,10 +189,12 @@ export class AcademyScene extends Phaser.Scene {
 
   // The lobby builds the party and passes it in. Started without one (the keyboard-only default), the Academy
   // makes a one-member party for the keyboard (Academy and Trials 01 edge cases).
-  // The lobby also picks the map to run (Academy and Trials 02, REQ-95); started without one, this plays the training ground.
-  init(data?: { party?: Party; map?: MapDef }): void {
+  // The lobby also picks the map to run (Academy and Trials 02, REQ-95). A Trial run passes its Trial instead, and
+  // plays that Trial's map (Academy and Trials 09, REQ-84). Started with neither, this plays the first Trial.
+  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
-    this.map = data?.map ?? TRAINING_GROUND;
+    this.trial = data?.trial ?? (data?.map ? null : TRIALS[0]);
+    this.map = this.trial?.map ?? data!.map!;
   }
 
   create(): void {
@@ -319,7 +324,10 @@ export class AcademyScene extends Phaser.Scene {
     this.creditFrameHits();
     this.stepCreatures(dtSec);
     this.settleDefeats(dtSec);
-    this.respawnCreatures(dtSec);
+    // In a Trial, a defeated monster stays down for the rest of the run (Academy and Trials 09, REQ-86).
+    if (!this.trial) {
+      this.respawnCreatures(dtSec);
+    }
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
 
     // Every joined whelp ready opens the Trial select menu and freezes play, the same frame it happens, the
@@ -483,10 +491,11 @@ export class AcademyScene extends Phaser.Scene {
     this.trialSelect.showCountdown(this.countdownTrial!.name, this.countdownSecondsLeft);
   }
 
-  // Moves the group to the picked Trial's map, carrying the party as-is (REQ-81). Each whelp lands on a free
-  // tile near the map's start tile (create(), the same placement a map with no dorms already uses).
+  // Moves the group to the picked Trial, carrying the party as-is (REQ-81). Each whelp lands on a free tile near
+  // the map's start tile (create(), the same placement a map with no dorms already uses). The restart builds every
+  // monster afresh at full HP, so each run starts fresh (Academy and Trials 09).
   private startTrial(trial: TrialDef): void {
-    this.scene.start("AcademyScene", { party: this.party, map: trial.map });
+    this.scene.start("AcademyScene", { party: this.party, trial });
   }
 
   // Every joined whelp standing on the map's door tiles, with nobody down, moves the whole group to the other
@@ -501,7 +510,7 @@ export class AcademyScene extends Phaser.Scene {
     if (!allInZone(positions, this.map.doorTiles)) {
       return false;
     }
-    this.scene.start("AcademyScene", { party: this.party, map: this.map.safe ? TRAINING_GROUND : ACADEMY });
+    this.scene.start("AcademyScene", this.map.safe ? { party: this.party, trial: TRIALS[0] } : { party: this.party, map: ACADEMY });
     return true;
   }
 
@@ -699,7 +708,8 @@ export class AcademyScene extends Phaser.Scene {
       // Granted once, on the frame the creature is defeated. The defeated check keeps the reward from being paid again (REQ-23).
       if (!c.defeated && c.hp <= 0) {
         c.defeated = true;
-        this.creatureRespawn[i] = randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
+        // In a Trial a defeated monster stays down (REQ-86), so it gets no return timer.
+        this.creatureRespawn[i] = this.trial ? null : randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
         const killer = this.hitBy[i];
         if (killer) {
           grantXp(killer.stats, XP_PER_DEFEAT);
@@ -747,10 +757,12 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Puts a downed whelp back at the gate, or the nearest free tile to it, at full HP, and lets it play again (REQ-35, PRD 07).
+  // In a Trial, the start tile stands in for the gate (Academy and Trials 09, REQ-88); a map with no gate uses its start tile too.
   // If a living creature is touching that spot, the whelp waits (its timer stays at zero) until the spot is clear, so it is not hit the moment it appears.
   // The wait only applies while another whelp is up: with every whelp down, creatures hold still, so a creature on the spot would never move away.
   private respawnWhelp(p: Player): void {
-    const tile = this.freeTileNear(this.map.respawn, p.whelp);
+    const gate = this.trial ? this.map.start : (this.map.respawn ?? this.map.start);
+    const tile = this.freeTileNear(gate, p.whelp);
     const spot = centreOf(tile);
     const someoneUp = this.players.some((q) => q.respawn === null);
     if (someoneUp && this.creatureStates.some((c) => !c.defeated && isInContact(spot, c.position))) {
@@ -785,10 +797,11 @@ export class AcademyScene extends Phaser.Scene {
     return whelp;
   }
 
-  // Every creature at its spawn, at full HP, roaming.
+  // Every creature at its spawn, at full HP, roaming. In a Trial the boss, if any, spawns with the monsters.
   private freshCreatureStates(): CreatureState[] {
     this.hitBy = [];
-    return this.map.creatureSpawns.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
+    const spawns = this.trial?.boss ? [...this.map.creatureSpawns, this.trial.boss] : this.map.creatureSpawns;
+    return spawns.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
   }
 
   // The shared camera (REQ-31): zooms to fit every living whelp, eases to that zoom, and centres on them as the map allows.

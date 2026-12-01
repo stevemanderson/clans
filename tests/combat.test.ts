@@ -1,7 +1,7 @@
 // Checks for the attack, defeat and respawn rules (PRD 07): cooldown, range, creature HP, the tie rule and respawn tiles.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { TILE_SIZE } from "../src/config/map";
-import { TRAINING_GROUND } from "../src/config/maps";
+import { TRAINING_GROUND } from "../src/config/trials";
 import { findWeapon, rangePx } from "../src/state/weapons";
 import { findEnemyType } from "../src/state/enemy-types";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
@@ -29,7 +29,8 @@ const SWORD_REACH_PX = rangePx(SWORD.range);
 const WHELP_START_MAX_HP = WHELP_START_STATS.maxHp;
 const grid = { cols: TRAINING_GROUND.cols, rows: TRAINING_GROUND.rows };
 const blockedTiles = createBlockedTiles(TRAINING_GROUND_OBSTACLES);
-const gate = TRAINING_GROUND.respawn;
+// The respawn tile: in a Trial, the start tile (Academy and Trials 09, REQ-88).
+const gate = TRAINING_GROUND.start;
 
 // Runs the attack for `seconds` of frames with the button held or not, counting the swings. The weapon's cooldown sets the rate.
 function swingsFor(seconds: number, held: boolean, cooldownSec: number): number {

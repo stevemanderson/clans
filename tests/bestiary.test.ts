@@ -3,7 +3,7 @@
 import { ENEMY_TYPES, EnemyType } from "../src/config/enemy-types";
 import { CREATURE_SPAWNS } from "../src/config/creature";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
-import { TRAINING_GROUND } from "../src/config/maps";
+import { TRAINING_GROUND } from "../src/config/trials";
 import { createCreatureState, validateCreatureSpawns } from "../src/state/creature";
 import { bestiaryLines, findEnemyType, validateEnemyTypes } from "../src/state/enemy-types";
 import { createBlockedTiles } from "../src/state/obstacles";

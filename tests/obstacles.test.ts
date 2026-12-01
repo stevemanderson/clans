@@ -2,7 +2,7 @@
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { MAP_BORDER_PX, TILE_SIZE } from "../src/config/map";
-import { TRAINING_GROUND } from "../src/config/maps";
+import { TRAINING_GROUND } from "../src/config/trials";
 import { WHELP_SIZE } from "../src/config/whelp";
 import { boxHitsBlockedTile, createBlockedTiles, validateObstacles } from "../src/state/obstacles";
 import { mapSizePx } from "../src/state/maps";

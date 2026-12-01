@@ -5,7 +5,7 @@ import { ENEMY_TYPES, EnemyType } from "../config/enemy-types";
 export function findEnemyType(id: string, types: readonly EnemyType[] = ENEMY_TYPES): EnemyType {
   const found = types.find((t) => t.id === id);
   if (!found) {
-    throw new Error(`Unknown enemy type "${id}". Name a type in config/enemy-types.ts, or fix the spawn in config/creature.ts.`);
+    throw new Error(`Unknown enemy type "${id}". Name a type in config/enemy-types.ts, or fix the spawn that names it (config/creature.ts or config/trials.ts).`);
   }
   return found;
 }

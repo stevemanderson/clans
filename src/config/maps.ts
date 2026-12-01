@@ -2,9 +2,7 @@
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
 import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS } from "./academy";
 import type { DormRoom } from "./academy";
-import { CREATURE_SPAWNS } from "./creature";
-import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
-import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
+import type { ObstaclePlacement } from "./training-ground";
 
 export interface MapTile {
   col: number;
@@ -17,7 +15,7 @@ export interface MapCreatureSpawn {
   type: string;
 }
 
-// One map the world scene can run: its size, obstacles, start tile, respawn tile (today's "gate"),
+// One map the world scene can run: its size, obstacles, start tile, respawn tile (the "gate"),
 // creature spawns, and whether it is safe. A safe map has no creatures and no loot, and the attack
 // input does nothing on it (slice 03, the Academy hub, is the first to set this true).
 export interface MapDef {
@@ -26,7 +24,9 @@ export interface MapDef {
   rows: number;
   obstacles: readonly ObstaclePlacement[];
   start: MapTile;
-  respawn: MapTile;
+  // Where a defeated whelp returns outside a Trial. A Trial's map leaves it out: there a whelp returns to the start
+  // tile (Academy and Trials 09, REQ-88). The training ground's own gate went with its move into config/trials.ts.
+  respawn?: MapTile;
   creatureSpawns: readonly MapCreatureSpawn[];
   safe: boolean;
   // Four dorm rooms, one per joinable whelp, by join order (Academy and Trials 03, REQ-76). Only the Academy has these.
@@ -42,27 +42,6 @@ export interface MapDef {
   // removed once the front door itself started a Trial (Academy and Trials 07).
   doorTiles?: readonly MapTile[];
 }
-
-// The training ground (PRD 01 and 05), as one definition. Built from the constants it has always used;
-// its values don't change (Academy and Trials 02, scope).
-export const TRAINING_GROUND: MapDef = {
-  name: "training ground",
-  // Doubled for same-screen-multiplayer-02 (was 40 by 30), so the shared camera has room to zoom out. Placeholder size.
-  cols: 80,
-  rows: 60,
-  obstacles: TRAINING_GROUND_OBSTACLES,
-  start: { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW },
-  // The gate: where a defeated or newly joined whelp appears (PRD 07). A blocked tile is fine, because
-  // the respawn takes the nearest free tile (state/players.ts, gateSpawnTile).
-  respawn: { col: 20, row: 26 },
-  creatureSpawns: CREATURE_SPAWNS,
-  safe: false,
-  // The temporary exit back to the Academy's dorm rooms (Academy and Trials 03, REQ-96), clear of obstacles.
-  doorTiles: [
-    { col: 19, row: 3 },
-    { col: 20, row: 3 },
-  ],
-};
 
 // The Academy (Academy and Trials 03, REQ-74..77): a safe hub with four dorm rooms and a front door,
 // placeholder layout (src/config/academy.ts). Each joined whelp starts, and returns from the training ground,

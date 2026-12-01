@@ -8,8 +8,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Academy and Trials
 
-- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-74..83, REQ-94..96 built
-- [09 Trials from config](academy-and-trials-09-trials-config.md) — the Trial table and its startup checks; no monster respawn; whelps respawn at the start tile · draft
+- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · partial: REQ-74..84, REQ-86, REQ-88, REQ-94..96 built
 - [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · draft
 - [11 Timer and wipe](academy-and-trials-11-timer-and-wipe.md) — a Trial timer the pause menu freezes; the Trial fails when every whelp is down · draft
 - [12 Results and failure screens](academy-and-trials-12-results-screens.md) — time and per-player XP after a run; confirm returns to the dorm rooms · draft
@@ -17,4 +16,4 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 08 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview and 01 to 17, same-screen multiplayer overview and 01 to 04, standard controls, and Academy and Trials 01 to 09 · completed

@@ -3,7 +3,7 @@
 import { CREATURE_CONTACT_COOLDOWN_SEC, CREATURE_ENGAGE_RANGE_PX, CREATURE_SIZE, CREATURE_SPAWNS } from "../src/config/creature";
 import { TRAINING_GROUND_OBSTACLES } from "../src/config/training-ground";
 import { TILE_SIZE } from "../src/config/map";
-import { TRAINING_GROUND } from "../src/config/maps";
+import { TRAINING_GROUND } from "../src/config/trials";
 import {
   createCreatureState,
   CreatureEnv,

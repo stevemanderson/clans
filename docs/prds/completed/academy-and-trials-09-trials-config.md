@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 09: Trials from config
 
-Status: draft. 2026-11-30
+Status: completed. 2026-12-01
 
 ### Problem
 The Trials list holds only a name, a description and a map. The training ground's creatures still respawn forever, and a downed whelp returns to the old gate tile. A run has no shape of its own.

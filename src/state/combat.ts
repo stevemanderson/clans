@@ -90,5 +90,5 @@ export function nearestOpenTile(from: TileCoord, grid: GridSize, blocked: Readon
       }
     }
   }
-  throw new Error("No open tile on the map to respawn on. Check config/training-ground.ts.");
+  throw new Error("No open tile on the map to respawn on. Check the map's obstacles (config/trials.ts or config/maps.ts).");
 }

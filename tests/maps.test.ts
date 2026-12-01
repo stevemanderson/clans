@@ -1,6 +1,7 @@
 // Checks for map definitions (Academy and Trials 02, REQ-95): the training ground definition and the startup
 // checks every map shares. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { ACADEMY, MapDef, TRAINING_GROUND } from "../src/config/maps";
+import { ACADEMY, MapDef } from "../src/config/maps";
+import { TRAINING_GROUND } from "../src/config/trials";
 import { allInZone, validateMap } from "../src/state/maps";
 
 let failures = 0;

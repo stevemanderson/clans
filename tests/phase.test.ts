@@ -2,9 +2,7 @@
 // and the Countdown phase's timer (Academy and Trials 08, REQ-83). Run with `npm test`. Pure state and config
 // only, so no Phaser is loaded.
 import { COUNTDOWN_SEC } from "../src/config/countdown";
-import { TRIALS } from "../src/config/trials";
 import { allWhelpsReady, CountdownPresses, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../src/state/phase";
-import { validateTrials } from "../src/state/trials";
 
 let failures = 0;
 
@@ -71,31 +69,6 @@ function presses(p: Partial<TrialSelectPresses>): TrialSelectPresses {
   check("a click sets the cursor to that row", step.cursor === 2);
   check("a click picks that row at once, without a separate confirm", step.pickedDevice === 0);
 }
-
-// REQ-81: the Trials list in config/trials.ts.
-check("the Trials list holds the training ground", TRIALS.some((t) => t.id === "training-ground"));
-check("every Trial has a name and a description", TRIALS.every((t) => t.name.trim() && t.description.trim()));
-check("the Trials list passes its own startup check", errorOf(() => validateTrials()) === null);
-
-// Bad cases: validateTrials() throws a clear error for each (Data is config, checked at startup).
-{
-  const dup = [
-    { id: "a", name: "A", description: "d", map: TRIALS[0].map },
-    { id: "a", name: "B", description: "d", map: TRIALS[0].map },
-  ];
-  const message = errorOf(() => validateTrials(dup));
-  check("a duplicate Trial id throws", message !== null);
-  check("the error names the duplicate id", (message ?? "").includes('"a"'), message ?? "no error");
-}
-{
-  const message = errorOf(() => validateTrials([{ id: "a", name: "", description: "d", map: TRIALS[0].map }]));
-  check("a Trial with no name throws", message !== null, message ?? "no error");
-}
-{
-  const message = errorOf(() => validateTrials([{ id: "a", name: "A", description: "", map: TRIALS[0].map }]));
-  check("a Trial with no description throws", message !== null, message ?? "no error");
-}
-check("an empty Trials list throws", errorOf(() => validateTrials([])) !== null);
 
 // REQ-83: the Countdown phase's timer counts down from COUNTDOWN_SEC by the frame time, the way tickRespawn
 // counts down a respawn timer, and ends (`due`) once, the same frame the timer runs out.
