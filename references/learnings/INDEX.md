@@ -3,6 +3,7 @@
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
 - [Touch hide toggle](2026-12-01-touch-hide-toggle.md) — a HIDE and SHOW button outside TOUCH_LAYOUT; hiding releases every held control (including stored pointer ids) and the state is a pure loadFlag/saveFlag over an injected store · touch, overlay, storage, state
+- [No level cap](2026-12-01-no-level-cap.md) — levels never stop: past the XP table each level needs a fixed step more (xpForLevel), XP is never discarded, the HUD has no MAX state · state, config, xp, hud, test
 - [Shared one-button combat](2026-12-01-shared-one-button-combat.md) — every device aims by one pure step (manual aim, else nearest creature in reach, else the move); the mouse is manual only for a second after it moves or while clicked, timed by stepMouseHold; the old hold-forever aim is gone · input, aim, config, keyboard, pad, test
 - [Touch one-button combat](2026-12-01-touch-one-button-combat.md) — touch has no aim stick: the aim follows the move, turns to the nearest creature in weapon reach, and a drag on ATTACK overrides both; the rules are pure and name no device, and a frame's autoAim flag picks them · input, touch, aim, config, test
 - [Mobile touch controls](2026-12-01-mobile-touch-controls.md) — touch is a device source like keyboard and pad: a DOM overlay drawn from layout data checked against the control table, a tap is the touch frame's pointerPressed, stick maths is shared and pure, held controls clear on cancel and blur · input, config, touch, controls, test
