@@ -2,15 +2,51 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Clans</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
-      #game { width: 100%; height: 100%; }
+      html, body {
+        margin: 0; height: 100%; background: #0b0d12; overflow: hidden;
+        overscroll-behavior: none; /* no pull-to-refresh */
+        touch-action: none; /* no pinch, double-tap zoom or scroll */
+        -webkit-user-select: none; user-select: none; /* no text selection */
+        -webkit-touch-callout: none; /* no long-press menu */
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* The game sits inside the safe areas, so the notch never hides the HUD (mobile-touch-controls REQ-18). */
+      #game {
+        position: fixed;
+        top: env(safe-area-inset-top, 0px);
+        right: env(safe-area-inset-right, 0px);
+        bottom: env(safe-area-inset-bottom, 0px);
+        left: env(safe-area-inset-left, 0px);
+      }
+      /* The on-screen controls: above the canvas, and only the controls themselves take touches (REQ-20). */
+      #touch-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+      #touch-ui[hidden] { display: none; }
+      .touch-stick, .touch-button {
+        position: absolute; box-sizing: border-box; pointer-events: auto; touch-action: none;
+        display: flex; align-items: center; justify-content: center;
+        border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
+        color: #e8edf5; font: bold 2.6vh monospace; border-radius: 50%;
+      }
+      .touch-button:active { background: rgba(232, 237, 245, 0.35); }
+      .touch-knob { width: 45%; height: 45%; border-radius: 50%; background: rgba(232, 237, 245, 0.4); pointer-events: none; }
+      /* Portrait: ask for landscape and keep the controls out of the way (REQ-19). No script, so rotating back needs no reload. */
+      #rotate-hint {
+        display: none; position: fixed; inset: 0; z-index: 20; align-items: center; justify-content: center;
+        background: #0b0d12; color: #e8edf5; font: 5vw monospace; text-align: center; padding: 1em;
+      }
+      @media (orientation: portrait) {
+        body.touch #rotate-hint { display: flex; }
+        body.touch #touch-ui { display: none; }
+      }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="touch-ui" hidden></div>
+    <div id="rotate-hint">Rotate your device to landscape to play</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

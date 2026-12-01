@@ -7,14 +7,14 @@ import {
   STICK_DEAD_ZONE,
   gamepadButtonIndex,
 } from "../config/input";
-import { unitOrNull } from "../state/aim";
+import { TOUCH_DEVICE } from "../config/players";
+import { TouchReading, touchControls } from "./TouchControls";
+import { pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
 import { newPresses } from "../state/menu";
 import { length, Vec2 } from "../state/movement";
 
 const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
-const DIRECTIONS: readonly DirectionAction[] = ["up", "down", "left", "right"];
-const ZERO: Vec2 = { x: 0, y: 0 };
 
 // One device's input for this frame (same-screen-multiplayer-01). Game logic reads these, never a key name or button index.
 export interface DeviceFrame {
@@ -28,11 +28,14 @@ export interface DeviceFrame {
   down: ReadonlySet<ActionName>;
   // Actions that went down this frame, so a menu step fires once per press (PRD 10).
   pressed: ReadonlySet<ActionName>;
-  // The screen point of a mouse click this frame, on the keyboard device only (controls-standard REQ-6). Pads never carry one.
+  // The screen point of a click this frame: a mouse click on the keyboard device, a tap on the touch device, and nothing
+  // for a pad (controls-standard REQ-6, mobile-touch-controls REQ-3, REQ-10).
   pointerPressed: Vec2 | null;
 }
 
-// The only code that reads raw keys and pads. Once per frame it builds one DeviceFrame for the keyboard and for each connected joystick.
+// The only code that reads raw keys, pads and touches. Once per frame it builds one DeviceFrame from each source: the keyboard
+// (with the mouse), each connected joystick, and the on-screen touch controls where they exist. A new device kind is a new
+// source here and a column in the control table, and no scene changes (mobile-touch-controls REQ-13).
 // The mouse belongs to the keyboard device, since two players on one keyboard are out of scope (same-screen-multiplayer-01).
 export class InputActions {
   private readonly scene: Phaser.Scene;
@@ -48,6 +51,8 @@ export class InputActions {
   private lastPointer: Vec2 | null = null;
   // The last mouse click since the previous update, in screen pixels, so a click between two frames is still seen once.
   private click: Vec2 | null = null;
+  // The same for a tap, which belongs to the touch device only (REQ-3).
+  private tap: Vec2 | null = null;
   private readonly canvas: HTMLCanvasElement;
 
   constructor(scene: Phaser.Scene) {
@@ -74,7 +79,13 @@ export class InputActions {
   }
 
   private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
-    this.click = { x: pointer.x, y: pointer.y };
+    const point = { x: pointer.x, y: pointer.y };
+    // With touch controls on, a touch is the touch device's tap and never a mouse click. Without them it stays as it was.
+    if (pointer.wasTouch && touchControls()) {
+      this.tap = point;
+    } else {
+      this.click = point;
+    }
   };
 
   private readonly onPointerEnter = (e: PointerEvent): void => {
@@ -89,7 +100,7 @@ export class InputActions {
     }
   };
 
-  // Devices that can act this frame: the keyboard, and every connected joystick.
+  // Devices that can act this frame: the keyboard, every connected joystick, and the touch controls where they exist.
   devices(): DeviceId[] {
     return [...this.frames.keys()];
   }
@@ -109,34 +120,18 @@ export class InputActions {
     this.lastPointer = { x: pointer.x, y: pointer.y };
     const pointerWorld = mouse && moved ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
 
-    const keyboardDown = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
-    if (mouse && pointer.leftButtonDown()) {
-      keyboardDown.add("attack");
-    }
-    this.record(KEYBOARD_DEVICE, {
-      move: this.keyboardDirection(),
-      stickAim: null,
-      pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
-      pointerPressed: this.click,
-      down: keyboardDown,
-    });
+    this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld));
     this.click = null;
 
     for (const pad of this.connectedPads()) {
-      const move = this.padDirection(pad);
-      const down = new Set<ActionName>();
-      for (const action of BUTTON_ACTIONS) {
-        if (this.padButtonDown(pad, action)) {
-          down.add(action);
-        }
-      }
-      for (const dir of DIRECTIONS) {
-        if (this.padPushes(move, dir)) {
-          down.add(dir);
-        }
-      }
-      this.record(padDevice(pad.index), { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down });
+      this.record(padDevice(pad.index), this.padSource(pad));
     }
+
+    const touch = touchControls();
+    if (touch) {
+      this.record(TOUCH_DEVICE, this.touchSource(touch.read()));
+    }
+    this.tap = null;
 
     // A joystick that has gone may come back as the same index, so its last-held set is kept only while it is connected.
     for (const device of [...this.downLast.keys()]) {
@@ -154,6 +149,46 @@ export class InputActions {
     this.frames.set(device, { ...part, pressed });
   }
 
+  // The keyboard and the mouse (the mouse is the keyboard device's pointer).
+  private keyboardSource(mouse: boolean, pointer: Phaser.Input.Pointer, pointerWorld: Phaser.Math.Vector2 | null): Omit<DeviceFrame, "pressed"> {
+    const down = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
+    if (mouse && pointer.leftButtonDown()) {
+      down.add("attack");
+    }
+    return {
+      move: this.keyboardDirection(),
+      stickAim: null,
+      pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
+      pointerPressed: this.click,
+      down,
+    };
+  }
+
+  // One joystick: its buttons, D-pad and sticks.
+  private padSource(pad: Phaser.Input.Gamepad.Gamepad): Omit<DeviceFrame, "pressed"> {
+    const move = this.padDirection(pad);
+    const down = new Set<ActionName>();
+    for (const action of BUTTON_ACTIONS) {
+      if (this.padButtonDown(pad, action)) {
+        down.add(action);
+      }
+    }
+    for (const dir of pushedDirections(move)) {
+      down.add(dir);
+    }
+    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down };
+  }
+
+  // The on-screen controls: two sticks through the same dead zone as a pad's, buttons, and a tap on the canvas.
+  private touchSource(reading: TouchReading): Omit<DeviceFrame, "pressed"> {
+    const move = rescaleDeadZone(reading.move, STICK_DEAD_ZONE);
+    const down = new Set<ActionName>(reading.down);
+    for (const dir of pushedDirections(move)) {
+      down.add(dir);
+    }
+    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down };
+  }
+
   private keyboardHeld(action: ActionName): boolean {
     return this.keys[action].some((key) => key.isDown);
   }
@@ -165,40 +200,15 @@ export class InputActions {
     };
   }
 
-  // True when the joystick's movement (stick or D-pad) pushes in this direction.
-  private padPushes(move: Vec2, action: DirectionAction): boolean {
-    switch (action) {
-      case "up":
-        return move.y < 0;
-      case "down":
-        return move.y > 0;
-      case "left":
-        return move.x < 0;
-      case "right":
-        return move.x > 0;
-    }
-  }
-
   // Unit direction of the right stick past the dead zone, or null when it is at rest (PRD 13, REQ-41).
   private stickAim(pad: Phaser.Input.Gamepad.Gamepad): Vec2 | null {
-    const stick: Vec2 = { x: pad.rightStick.x, y: pad.rightStick.y };
-    if (length(stick) < STICK_DEAD_ZONE) {
-      return null;
-    }
-    return unitOrNull(stick);
+    return stickAimDirection({ x: pad.rightStick.x, y: pad.rightStick.y }, STICK_DEAD_ZONE);
   }
 
   // Left stick (past the dead zone) or D-pad, whichever is stronger.
   private padDirection(pad: Phaser.Input.Gamepad.Gamepad): Vec2 {
-    let stick: Vec2 = { x: pad.leftStick.x, y: pad.leftStick.y };
-    const magnitude = length(stick);
-    if (magnitude < STICK_DEAD_ZONE) {
-      stick = ZERO;
-    } else {
-      // Rescale so speed starts at 0 at the dead zone edge instead of jumping to the dead zone's value.
-      const scale = (magnitude - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE) / magnitude;
-      stick = { x: stick.x * scale, y: stick.y * scale };
-    }
+    // Rescaled so speed starts at 0 at the dead zone edge instead of jumping to the dead zone's value.
+    const stick = rescaleDeadZone({ x: pad.leftStick.x, y: pad.leftStick.y }, STICK_DEAD_ZONE);
 
     const pressed = (action: DirectionAction): boolean => this.padButtonDown(pad, action);
     const dpad: Vec2 = {

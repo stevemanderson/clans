@@ -23,6 +23,7 @@ export interface ControlRow {
   label: string; // the action's name in the reference doc
   keyboard: readonly string[]; // Phaser key names (see Phaser.Input.Keyboard.KeyCodes). Empty when the keyboard has no key for it.
   mouse: string | null; // what the mouse does for it, or null when it does nothing
+  touch: string | null; // the on-screen control or tap that does it (the layout is in ./touch), or null when touch does nothing for it
   pad: PadBinding; // the standard gamepad: the browser's "standard" mapping (Xbox layout; Switch-style pads map the same way)
 }
 
@@ -41,17 +42,17 @@ export const KEY_LABELS: Readonly<Record<string, string>> = {
 // The control table. Keyboard values keep their current bindings. Indices 12 to 15 are the D-pad.
 // The left stick drives movement on any pad. A model whose buttons differ is a row in PAD_PROFILES, not a change here.
 export const CONTROLS: readonly ControlRow[] = [
-  { id: "up", label: "Move up", keyboard: ["UP", "W"], mouse: null, pad: { index: 12, name: "D-pad up" } },
-  { id: "down", label: "Move down", keyboard: ["DOWN", "S"], mouse: null, pad: { index: 13, name: "D-pad down" } },
-  { id: "left", label: "Move left", keyboard: ["LEFT", "A"], mouse: null, pad: { index: 14, name: "D-pad left" } },
-  { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, pad: { index: 15, name: "D-pad right" } },
-  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", pad: { index: null, name: "Right stick" } },
-  { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
-  { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, pad: { index: 9, name: "Start" } }, // Start / +
-  { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, pad: { index: 0, name: "A" } },
-  { id: "cancel", label: "Cancel", keyboard: ["X", "BACKSPACE"], mouse: null, pad: { index: 1, name: "B" } },
-  { id: "tabPrev", label: "Previous tab", keyboard: ["Q"], mouse: "Click a tab", pad: { index: 4, name: "LB" } }, // PRD 10
-  { id: "tabNext", label: "Next tab", keyboard: ["R"], mouse: "Click a tab", pad: { index: 5, name: "RB" } }, // PRD 10
+  { id: "up", label: "Move up", keyboard: ["UP", "W"], mouse: null, touch: "Left stick", pad: { index: 12, name: "D-pad up" } },
+  { id: "down", label: "Move down", keyboard: ["DOWN", "S"], mouse: null, touch: "Left stick", pad: { index: 13, name: "D-pad down" } },
+  { id: "left", label: "Move left", keyboard: ["LEFT", "A"], mouse: null, touch: "Left stick", pad: { index: 14, name: "D-pad left" } },
+  { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, touch: "Left stick", pad: { index: 15, name: "D-pad right" } },
+  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", touch: "Right stick", pad: { index: null, name: "Right stick" } },
+  { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", touch: "ATTACK button", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
+  { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, touch: "MENU button", pad: { index: 9, name: "Start" } }, // Start / +
+  { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, touch: "USE button", pad: { index: 0, name: "A" } },
+  { id: "cancel", label: "Cancel", keyboard: ["X", "BACKSPACE"], mouse: null, touch: "BACK button", pad: { index: 1, name: "B" } },
+  { id: "tabPrev", label: "Previous tab", keyboard: ["Q"], mouse: "Click a tab", touch: "Tap a tab", pad: { index: 4, name: "LB" } }, // PRD 10
+  { id: "tabNext", label: "Next tab", keyboard: ["R"], mouse: "Click a tab", touch: "Tap a tab", pad: { index: 5, name: "RB" } }, // PRD 10
 ];
 
 // Controller models, matched by a substring of the pad's id. The first match in the table wins.

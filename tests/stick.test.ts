@@ -1,0 +1,83 @@
+// Pins the touch controls' pure parts (mobile-touch-controls): the stick maths (REQ-14), detection (REQ-1), the layout check
+// and its link to the control table (REQ-12), and the touch column of the table. Pure config and state, so no Phaser or DOM.
+import { CONTROLS, STICK_DEAD_ZONE } from "../src/config/input";
+import { TOUCH_LAYOUT, TouchControl, touchEnabled, validateTouchLayout } from "../src/config/touch";
+import { clampStick, pushedDirections, rescaleDeadZone, stickAimDirection, stickFromDrag } from "../src/state/stick";
+
+let failures = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+  if (!ok) failures++;
+}
+
+const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+const len = (v: { x: number; y: number }): number => Math.hypot(v.x, v.y);
+const throws = (fn: () => void): boolean => {
+  try {
+    fn();
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+// REQ-14: from a drag offset to a stick vector.
+{
+  const R = 50;
+  const half = stickFromDrag({ x: 25 + 0, y: 0 }, R, STICK_DEAD_ZONE);
+  check("a small drag inside the dead zone gives zero", len(stickFromDrag({ x: 5, y: 5 }, R, STICK_DEAD_ZONE)) === 0);
+  check("a drag past the radius clamps to length 1", near(len(stickFromDrag({ x: 300, y: 400 }, R, STICK_DEAD_ZONE)), 1));
+  check("a drag past the radius keeps its direction", near(clampStick({ x: 300, y: 400 }, R).x / clampStick({ x: 300, y: 400 }, R).y, 0.75));
+  check("a half drag moves slower than a full one", len(half) > 0 && len(half) < 1);
+  check("the rescale starts at zero at the dead zone edge", near(len(rescaleDeadZone({ x: STICK_DEAD_ZONE, y: 0 }, STICK_DEAD_ZONE)), 0));
+  check("the rescale reaches 1 at full deflection", near(len(rescaleDeadZone({ x: 0, y: -1 }, STICK_DEAD_ZONE)), 1));
+  check("a zero radius gives zero", len(clampStick({ x: 10, y: 10 }, 0)) === 0);
+  check("no drag gives zero", len(clampStick({ x: 0, y: 0 }, R)) === 0);
+  const aim = stickAimDirection({ x: 0, y: -0.5 }, STICK_DEAD_ZONE);
+  check("an aim stick past the dead zone gives a unit direction", aim !== null && near(len(aim), 1) && aim.y < 0);
+  check("an aim stick inside the dead zone gives no aim", stickAimDirection({ x: 0.1, y: 0 }, STICK_DEAD_ZONE) === null);
+  const dirs = pushedDirections({ x: 0.3, y: -0.2 });
+  check("a push presses up and right", dirs.includes("up") && dirs.includes("right") && dirs.length === 2);
+  check("no push presses nothing", pushedDirections({ x: 0, y: 0 }).length === 0);
+}
+
+// REQ-1: detection.
+{
+  check("a coarse primary pointer enables touch", touchEnabled(true, ""));
+  check("?touch=1 enables touch on a desktop", touchEnabled(false, "?touch=1"));
+  check("a normal desktop has no touch", !touchEnabled(false, ""));
+  check("?touch=0 does not enable touch", !touchEnabled(false, "?touch=0"));
+}
+
+// REQ-12: the layout is checked at startup, and is tied to the table.
+{
+  check("the shipped layout passes", !throws(() => validateTouchLayout(TOUCH_LAYOUT)));
+  const stick = (role: "move" | "aim", side: "left" | "right"): TouchControl => ({ kind: "stick", role, side, edge: 0, lift: 0, size: 10 });
+  const button = (action: "attack" | "up" | "tabNext", edge: number): TouchControl => ({ kind: "button", action, text: "X", side: "left", edge, lift: edge === 2 ? 5 : 20, size: 5 });
+  const sticks: TouchControl[] = [stick("move", "left"), stick("aim", "right")];
+  check("a button for an action with no touch entry fails", throws(() => validateTouchLayout([...sticks, button("up", 0)], CONTROLS.map((r) => (r.id === "up" ? { ...r, touch: null } : r)))));
+  check("an unknown action fails", throws(() => validateTouchLayout([...sticks, { ...button("attack", 0), action: "nope" as never }])));
+  check("two buttons for one action fail", throws(() => validateTouchLayout([...sticks, button("attack", 0), button("attack", 10)])));
+  check("a missing aim stick fails", throws(() => validateTouchLayout([stick("move", "left")])));
+  check("two move sticks fail", throws(() => validateTouchLayout([...sticks, stick("move", "right")])));
+  check("two overlapping controls on a side fail", throws(() => validateTouchLayout([...sticks, button("attack", 2)])));
+  check("a zero size fails", throws(() => validateTouchLayout([...sticks, { ...button("attack", 20), size: 0 }])));
+}
+
+// REQ-12 and REQ-9: every layout button's action has a touch entry, and tabs are taps.
+{
+  for (const c of TOUCH_LAYOUT) {
+    if (c.kind === "button") {
+      check(`the ${c.text} button's action has a touch entry`, CONTROLS.find((r) => r.id === c.action)?.touch !== null);
+    }
+  }
+  check("tab switching is a tap, with no button", CONTROLS.find((r) => r.id === "tabNext")?.touch === "Tap a tab" && !TOUCH_LAYOUT.some((c) => c.kind === "button" && (c.action === "tabNext" || c.action === "tabPrev")));
+  check("the table gives a touch label for every row", CONTROLS.every((r) => r.touch !== null));
+}
+
+if (failures > 0) {
+  console.log(`${failures} check(s) failed`);
+  process.exit(1);
+}
+console.log("All touch checks passed");

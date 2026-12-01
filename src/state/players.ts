@@ -1,6 +1,6 @@
 // Players on one screen (PRD same-screen-multiplayer-01). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { TILE_SIZE } from "../config/map";
-import { KEYBOARD_DEVICE, MAX_WHELPS, WHELP_COLORS } from "../config/players";
+import { KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE, WHELP_COLORS } from "../config/players";
 import { GridSize, TileCoord } from "./obstacles";
 import { nearestOpenTile } from "./combat";
 import { length, Vec2 } from "./movement";
@@ -14,7 +14,7 @@ export function padDevice(index: number): DeviceId {
   return `pad:${index}`;
 }
 
-export { KEYBOARD_DEVICE };
+export { KEYBOARD_DEVICE, TOUCH_DEVICE };
 
 // True when one more whelp fits under the cap (REQ-29). Joins are checked one at a time, so two presses in the same frame cannot exceed it.
 export function canJoin(whelpCount: number, cap: number = MAX_WHELPS): boolean {

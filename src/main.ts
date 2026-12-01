@@ -1,6 +1,10 @@
 import Phaser from "phaser";
 import { AcademyScene } from "./scenes/AcademyScene";
 import { LobbyScene } from "./scenes/LobbyScene";
+import { startTouchControls } from "./input/TouchControls";
+
+// The on-screen controls exist before the first scene, so the touch device is there from the lobby on (mobile-touch-controls REQ-2).
+startTouchControls();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

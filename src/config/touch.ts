@@ -1,0 +1,106 @@
+// On-screen touch controls (mobile-touch-controls). No Phaser or DOM import, so this file runs under the test setup.
+// This is the only place that says which control sits where. src/input/TouchControls.ts draws it, and no scene names a control.
+import { ActionName, CONTROLS, ControlRow } from "./input";
+
+// Which stick a drag drives: the move stick feeds movement and the menu directions, the aim stick feeds the aim.
+export type StickRole = "move" | "aim";
+
+// Sizes and positions are in vh (1 = one percent of the viewport height), so the layout scales with the screen.
+// `edge` is the gap from the left or right edge, and `lift` the gap above the HUD strip.
+interface Placement {
+  side: "left" | "right";
+  edge: number;
+  lift: number;
+  size: number; // the control's width and height
+}
+
+export interface TouchStick extends Placement {
+  kind: "stick";
+  role: StickRole;
+}
+
+export interface TouchButton extends Placement {
+  kind: "button";
+  action: ActionName;
+  text: string; // what the button shows
+}
+
+export type TouchControl = TouchStick | TouchButton;
+
+// The layout. Thumbs sit low, the middle of the screen stays clear, and the HUD strip is below `lift` 0, so it is never covered.
+export const TOUCH_LAYOUT: readonly TouchControl[] = [
+  { kind: "stick", role: "move", side: "left", edge: 3, lift: 3, size: 30 },
+  { kind: "stick", role: "aim", side: "right", edge: 3, lift: 3, size: 30 },
+  { kind: "button", action: "attack", text: "ATTACK", side: "right", edge: 4, lift: 36, size: 17 },
+  { kind: "button", action: "confirm", text: "USE", side: "right", edge: 36, lift: 5, size: 15 },
+  { kind: "button", action: "cancel", text: "BACK", side: "right", edge: 36, lift: 22, size: 12 },
+  { kind: "button", action: "menu", text: "MENU", side: "left", edge: 3, lift: 36, size: 12 },
+];
+
+// A stick is at full deflection when dragged this far from its centre, as a share of the stick's size.
+export const STICK_RADIUS_RATIO = 0.5;
+
+// True when touch controls should exist: the primary pointer is coarse, or the URL has ?touch=1 (REQ-1).
+export function touchEnabled(coarsePrimary: boolean, search: string): boolean {
+  return coarsePrimary || new URLSearchParams(search).get("touch") === "1";
+}
+
+interface Box {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+}
+
+// The control's box in vh from the left edge and above the strip, for the overlap check. A width of 100 * (aspect) is not
+// known here, so sides are compared on their own edge: two controls on one side must not overlap.
+function boxOf(c: Placement): Box {
+  return { left: c.edge, right: c.edge + c.size, bottom: c.lift, top: c.lift + c.size };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
+}
+
+// Throws when the layout can never work: a button for an action the table gives no touch control, an action or stick used
+// twice, a missing move or aim stick, a size that is not positive, or two controls on one side that overlap.
+export function validateTouchLayout(layout: readonly TouchControl[], controls: readonly ControlRow[] = CONTROLS): void {
+  const rows = new Map(controls.map((row) => [row.id, row]));
+  const actions = new Set<ActionName>();
+  const roles = new Set<StickRole>();
+  for (const c of layout) {
+    if (!(c.size > 0) || c.edge < 0 || c.lift < 0) {
+      throw new Error(`Touch control "${c.kind === "stick" ? c.role : c.action}" has a size or position that is not valid`);
+    }
+    if (c.kind === "button") {
+      const row = rows.get(c.action);
+      if (!row) {
+        throw new Error(`Touch button "${c.text}" names an unknown action "${c.action}"`);
+      }
+      if (row.touch === null) {
+        throw new Error(`Touch button "${c.text}" is for "${c.action}", which has no touch entry in the control table`);
+      }
+      if (actions.has(c.action)) {
+        throw new Error(`Two touch buttons are for "${c.action}"`);
+      }
+      actions.add(c.action);
+    } else {
+      if (roles.has(c.role)) {
+        throw new Error(`Two touch sticks are the "${c.role}" stick`);
+      }
+      roles.add(c.role);
+    }
+  }
+  for (const role of ["move", "aim"] as const) {
+    if (!roles.has(role)) {
+      throw new Error(`The touch layout has no "${role}" stick`);
+    }
+  }
+  layout.forEach((a, i) => {
+    layout.slice(i + 1).forEach((b) => {
+      if (a.side === b.side && overlaps(boxOf(a), boxOf(b))) {
+        throw new Error(`Two touch controls overlap on the ${a.side}`);
+      }
+    });
+  });
+}

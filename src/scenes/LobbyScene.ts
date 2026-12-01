@@ -1,6 +1,7 @@
 import Phaser from "phaser";
-import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS } from "../config/players";
+import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
+import { touchControls } from "../input/TouchControls";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
 import { createParty } from "../state/party";
@@ -112,7 +113,7 @@ export class LobbyScene extends Phaser.Scene {
       "Players",
       ...slots,
       "",
-      "Join: A on a joystick, or Enter or E on the keyboard",
+      touchControls() ? "Join: USE, A on a joystick, or Enter or E" : "Join: A on a joystick, or Enter or E on the keyboard",
       this.joined.length > 0 ? "Clan: left and right to change, confirm to lock, cancel to unlock" : "",
       this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a clan",
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
@@ -136,5 +137,8 @@ export class LobbyScene extends Phaser.Scene {
 
 // The name a slot shows for a device.
 function labelFor(device: DeviceId): string {
-  return device === KEYBOARD_DEVICE ? "Keyboard" : "Joystick";
+  if (device === KEYBOARD_DEVICE) {
+    return "Keyboard";
+  }
+  return device === TOUCH_DEVICE ? "Touch" : "Joystick";
 }
