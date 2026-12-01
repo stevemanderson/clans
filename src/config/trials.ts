@@ -85,6 +85,111 @@ export const BRUTE_DEN: MapDef = {
   safe: false,
 };
 
+// ---- Five more Trials (placeholder maps, spawns and rewards, to be tuned in playtesting) ----
+
+// A small seeded generator, so the scattered obstacles are the same on every load: no real randomness in the map data.
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+// `count` trees and rocks at seeded tiles, none within `clear` tiles of any tile in `keepClear` or on one already taken.
+function scatter(seed: number, cols: number, rows: number, count: number, keepClear: readonly { col: number; row: number }[], clear = 3): ObstaclePlacement[] {
+  const next = seeded(seed);
+  const taken = new Set<string>();
+  const out: ObstaclePlacement[] = [];
+  let attempts = 0;
+  while (out.length < count && attempts < count * 50) {
+    attempts++;
+    const col = 1 + Math.floor(next() * (cols - 2));
+    const row = 1 + Math.floor(next() * (rows - 2));
+    const key = `${col},${row}`;
+    if (taken.has(key) || keepClear.some((t) => Math.abs(t.col - col) <= clear && Math.abs(t.row - row) <= clear)) {
+      continue;
+    }
+    taken.add(key);
+    out.push({ kind: next() < 0.6 ? "tree" : "rock", col, row });
+  }
+  return out;
+}
+
+// A wall down one column (`col`) from the top to the bottom, with a gap at each row in `gapRows`.
+function wallColumn(col: number, rows: number, gapRows: readonly number[]): ObstaclePlacement[] {
+  return Array.from({ length: rows }, (_, row) => row).filter((row) => !gapRows.includes(row)).map((row) => ({ kind: "wall" as const, col, row }));
+}
+
+// A wall along one row (`row`) from the left to the right, with a gap at each column in `gapCols`.
+function wallRow(row: number, cols: number, gapCols: readonly number[]): ObstaclePlacement[] {
+  return Array.from({ length: cols }, (_, col) => col).filter((col) => !gapCols.includes(col)).map((col) => ({ kind: "wall" as const, col, row }));
+}
+
+const blobs = (tiles: ReadonlyArray<readonly [number, number]>): MapCreatureSpawn[] => tiles.map(([col, row]) => ({ col, row, type: "blob" }));
+const brutes = (tiles: ReadonlyArray<readonly [number, number]>): MapCreatureSpawn[] => tiles.map(([col, row]) => ({ col, row, type: "brute" }));
+
+// 1. An open yard with trees and rocks scattered through it, and six blobs.
+const MOSSY_START = { col: 3, row: 20 };
+const MOSSY_BLOBS = blobs([[14, 8], [20, 30], [28, 12], [34, 26], [42, 10], [44, 32]]);
+export const MOSSY_YARD: MapDef = {
+  name: "mossy yard",
+  cols: 50,
+  rows: 40,
+  obstacles: scatter(11, 50, 40, 90, [MOSSY_START, ...MOSSY_BLOBS], 2),
+  start: MOSSY_START,
+  creatureSpawns: MOSSY_BLOBS,
+  safe: false,
+};
+
+// 2. A bare field with a crowd of fourteen blobs.
+export const BLOB_SWARM: MapDef = {
+  name: "blob swarm",
+  cols: 40,
+  rows: 30,
+  obstacles: [
+    { kind: "rock", col: 14, row: 10 },
+    { kind: "rock", col: 25, row: 20 },
+    { kind: "tree", col: 20, row: 15 },
+  ],
+  start: { col: 3, row: 15 },
+  creatureSpawns: blobs([[12, 5], [12, 15], [12, 25], [18, 8], [18, 22], [24, 5], [24, 14], [24, 26], [30, 9], [30, 20], [34, 4], [34, 15], [34, 26], [37, 12]]),
+  safe: false,
+};
+
+// 3. A wall with two gaps splits the field. Two brutes and four blobs wait behind it.
+export const TWIN_BRUTES: MapDef = {
+  name: "twin brutes",
+  cols: 50,
+  rows: 30,
+  obstacles: [...wallColumn(22, 30, [6, 7, 22, 23]), { kind: "rock", col: 10, row: 14 }, { kind: "tree", col: 12, row: 22 }, { kind: "tree", col: 36, row: 12 }],
+  start: { col: 4, row: 15 },
+  creatureSpawns: [...blobs([[28, 5], [28, 25], [40, 8], [40, 22]]), ...brutes([[34, 10], [34, 20]])],
+  safe: false,
+};
+
+// 4. A winding path: three walls, each with a gap at the opposite end to the one before. The boss waits at the far end.
+export const WINDING_PATH: MapDef = {
+  name: "winding path",
+  cols: 40,
+  rows: 40,
+  obstacles: [...wallRow(10, 40, [36, 37, 38]), ...wallRow(20, 40, [1, 2, 3]), ...wallRow(30, 40, [36, 37, 38])],
+  start: { col: 3, row: 4 },
+  creatureSpawns: blobs([[20, 5], [12, 15], [28, 25], [20, 35]]),
+  safe: false,
+};
+
+// 5. Two walls, three rooms: blobs in the first, a brute in the second, and the boss in the last.
+export const BRUTE_GAUNTLET: MapDef = {
+  name: "brute's gauntlet",
+  cols: 60,
+  rows: 30,
+  obstacles: [...wallColumn(18, 30, [14, 15, 16]), ...wallColumn(38, 30, [5, 6, 7]), { kind: "rock", col: 28, row: 15 }, { kind: "tree", col: 48, row: 20 }],
+  start: { col: 3, row: 15 },
+  creatureSpawns: [...blobs([[9, 6], [9, 24], [14, 15], [26, 8], [26, 22], [32, 15]]), ...brutes([[30, 12]])],
+  safe: false,
+};
+
 export const TRIALS: readonly TrialDef[] = [
   {
     id: "training-ground",
@@ -119,5 +224,52 @@ export const TRIALS: readonly TrialDef[] = [
       { item: "leather-boots", count: 1 },
     ],
     shopRestock: { gold: 150, items: [{ item: "pike", count: 1 }] },
+  },
+  {
+    id: "mossy-yard",
+    name: "Mossy yard",
+    description: "Clear the blobs hiding among the trees and rocks.",
+    map: MOSSY_YARD,
+    goals: ["defeat-all-monsters"],
+    rewardItems: [{ item: "whelp-scale", count: 8 }, { item: "wooden-shield", count: 1 }],
+    shopRestock: { gold: 60, items: [{ item: "wooden-shield", count: 1 }] },
+  },
+  {
+    id: "blob-swarm",
+    name: "Blob swarm",
+    description: "Fourteen blobs on open ground. Do not get surrounded.",
+    map: BLOB_SWARM,
+    goals: ["defeat-all-monsters"],
+    rewardItems: [{ item: "whelp-scale", count: 12 }, { item: "leather-cap", count: 1 }],
+    shopRestock: { gold: 80, items: [{ item: "leather-cap", count: 1 }] },
+  },
+  {
+    id: "twin-brutes",
+    name: "Twin brutes",
+    description: "Slip through the wall and defeat two brutes and their blobs.",
+    map: TWIN_BRUTES,
+    goals: ["defeat-all-monsters"],
+    rewardItems: [{ item: "pike", count: 1 }, { item: "whelp-scale", count: 10 }, { item: "leather-leggings", count: 1 }],
+    shopRestock: { gold: 120, items: [{ item: "leather-leggings", count: 1 }] },
+  },
+  {
+    id: "winding-path",
+    name: "Winding path",
+    description: "Follow the winding path past the blobs and defeat the Brute at its end.",
+    map: WINDING_PATH,
+    boss: { col: 34, row: 35, type: "brute" },
+    goals: ["defeat-the-boss"],
+    rewardItems: [{ item: "bow", count: 1 }, { item: "whelp-scale", count: 10 }, { item: "leather-boots", count: 1 }],
+    shopRestock: { gold: 140, items: [{ item: "bow", count: 1 }] },
+  },
+  {
+    id: "brute-gauntlet",
+    name: "Brute's gauntlet",
+    description: "Fight through three rooms: clear every monster and defeat the Brute at the end.",
+    map: BRUTE_GAUNTLET,
+    boss: { col: 52, row: 15, type: "brute" },
+    goals: ["defeat-all-monsters", "defeat-the-boss"],
+    rewardItems: [{ item: "sword", count: 1 }, { item: "whelp-scale", count: 15 }, { item: "leather-vest", count: 1 }, { item: "frost-shield", count: 1 }],
+    shopRestock: { gold: 200, items: [{ item: "frost-shield", count: 1 }] },
   },
 ];

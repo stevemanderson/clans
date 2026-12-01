@@ -125,8 +125,8 @@ check("an empty Trials list throws", errorOf(() => validateTrials([])) !== null)
   check("a bad second entry is named, not the first", (message ?? "").includes('"second"'), message ?? "no error");
 }
 
-// REQ-85: two sample Trials. The second has its own map, a boss and the defeat-the-boss goal.
-check("two sample Trials ship", TRIALS.length === 2, `${TRIALS.length}`);
+// REQ-85: the first two Trials are the samples. The second has its own map, a boss and the defeat-the-boss goal. Five more follow.
+check("seven Trials ship: the two samples and five more", TRIALS.length === 7 && TRIALS[0].id === "training-ground" && TRIALS[1].id === "brute-den", `${TRIALS.length}`);
 {
   const den = TRIALS[1];
   check("the second Trial plays its own map", den.map === BRUTE_DEN && den.map !== TRAINING_GROUND);
