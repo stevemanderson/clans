@@ -1,7 +1,7 @@
 // Checks for the aim rules (PRD 13): the default facing, mouse and stick aim, the aim cone and the nearest-in-aim pick.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { AIM_CONE_HALF_ANGLE_DEG } from "../src/config/combat";
-import { createAimState, inAimCone, nearestInAim, stepAim } from "../src/state/aim";
+import { createAimState, inAimCone, nearestCreatureDir, nearestInAim, stepAim, stepAutoAim } from "../src/state/aim";
 import { findWeapon, rangePx } from "../src/state/weapons";
 import { Vec2 } from "../src/state/movement";
 
@@ -94,6 +94,39 @@ const near = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.a
   const withDefeated = [{ position: inConeNear, defeated: true }, { position: inConeFar, defeated: false }];
   check("nearest in aim: defeated creatures are not targeted", nearestInAim(WHELP, RIGHT, withDefeated, SWORD_REACH_PX) === 1);
   check("nearest in aim: no creature gives -1", nearestInAim(WHELP, RIGHT, [], SWORD_REACH_PX) === -1);
+}
+
+// touch-one-button-combat REQ-2 to REQ-4, REQ-9: the automatic aim, with plain vectors and no device.
+{
+  const start = createAimState();
+  const reach = 60;
+  const upRight = { x: 1 / Math.SQRT2, y: -1 / Math.SQRT2 };
+  const creature = (dist: number, angleDeg: number, defeated = false) => ({ position: at(angleDeg, dist), defeated });
+
+  const moved = stepAutoAim(start, null, null, RIGHT);
+  check("REQ-2: moving right with nothing close sets the aim right", near(moved.dir, RIGHT));
+  const let_go = stepAutoAim(moved, null, null, NONE);
+  check("REQ-2: letting go leaves the aim where it was", near(let_go.dir, RIGHT));
+  const turned = stepAutoAim(moved, null, null, UP);
+  check("REQ-2: moving again turns the aim even after a manual aim", near(turned.dir, UP));
+
+  const target = nearestCreatureDir(WHELP, [creature(30, -45)], reach);
+  check("REQ-3: a creature in reach gives the direction to it", target !== null && near(target, upRight));
+  check("REQ-3: a creature beyond reach gives none", nearestCreatureDir(WHELP, [creature(80, -45)], reach) === null);
+  check("REQ-3: a defeated creature is ignored", nearestCreatureDir(WHELP, [creature(30, -45, true)], reach) === null);
+  const nearer = nearestCreatureDir(WHELP, [creature(50, 180), creature(20, 0)], reach);
+  check("REQ-3: the nearest of two wins", nearer !== null && near(nearer, RIGHT));
+  const tie = nearestCreatureDir(WHELP, [creature(30, 90), creature(30, 270)], reach);
+  check("REQ-3: a tie goes to the first in the list", tie !== null && near(tie, DOWN));
+  check("REQ-3: a creature on the whelp's centre gives none", nearestCreatureDir(WHELP, [{ position: { ...WHELP }, defeated: false }], reach) === null);
+  const toCreature = stepAutoAim(moved, null, upRight, LEFT);
+  check("REQ-3: the creature beats the way the whelp moves", near(toCreature.dir, upRight) && !toCreature.aimed);
+  check("REQ-3: no creature and no move holds the aim", stepAutoAim(toCreature, null, null, NONE) === toCreature);
+
+  const dragged = stepAutoAim(toCreature, DOWN, upRight, LEFT);
+  check("REQ-4: a manual aim beats a close creature and the move", near(dragged.dir, DOWN) && dragged.aimed);
+  const back = stepAutoAim(dragged, null, upRight, NONE);
+  check("REQ-4: back inside the dead zone hands the aim to the creature", near(back.dir, upRight));
 }
 
 console.log(failures === 0 ? "\nAll aim checks passed." : `\n${failures} aim check(s) FAILED.`);

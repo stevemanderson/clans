@@ -40,7 +40,9 @@ function deviceStore(): Storage | null {
 }
 
 export class TouchControls {
-  private readonly vectors: Record<StickRole, Vec2> = { move: ZERO, aim: ZERO };
+  private readonly vectors: Record<StickRole, Vec2> = { move: ZERO };
+  // The drag on the button that aims: the thumb's offset from where it touched, as a length 0 to 1 (touch-one-button-combat REQ-4).
+  private aimDrag: Vec2 = ZERO;
   private readonly held = new Set<ActionName>();
   private readonly latched = new Set<ActionName>();
   // One reset per stick and button: lets go of its touch so it takes the next one, whatever happened to the last.
@@ -78,7 +80,7 @@ export class TouchControls {
   read(): TouchReading {
     const down = new Set<ActionName>([...this.held, ...this.latched]);
     this.latched.clear();
-    return { move: this.vectors.move, aim: this.vectors.aim, down };
+    return { move: this.vectors.move, aim: this.aimDrag, down };
   }
 
   // Lets go of every stick and button without firing anything: nothing stays held and no tap is latched.
@@ -86,7 +88,7 @@ export class TouchControls {
     this.held.clear();
     this.latched.clear();
     this.vectors.move = ZERO;
-    this.vectors.aim = ZERO;
+    this.aimDrag = ZERO;
     for (const reset of this.resets) {
       reset();
     }
@@ -185,6 +187,10 @@ export class TouchControls {
     this.place(el, c);
 
     let pointerId: number | null = null;
+    // Where the thumb touched down and how far is full deflection, for a button that aims (REQ-4). The pointer is captured, so a
+    // drag that leaves the button's box stays with it (REQ-5).
+    let downAt: Vec2 = ZERO;
+    let radius = 1;
     const release = (e: PointerEvent): void => {
       if (e.pointerId !== pointerId) {
         return;
@@ -194,6 +200,9 @@ export class TouchControls {
       }
       pointerId = null;
       this.held.delete(c.action);
+      if (c.aims) {
+        this.aimDrag = ZERO;
+      }
     };
     this.resets.push(() => {
       pointerId = null;
@@ -205,9 +214,18 @@ export class TouchControls {
       }
       pointerId = e.pointerId;
       el.setPointerCapture(e.pointerId);
+      downAt = { x: e.clientX, y: e.clientY };
+      radius = Math.max(el.getBoundingClientRect().width * STICK_RADIUS_RATIO, 1); // never 0, so a drag cannot divide by zero
       this.held.add(c.action);
       this.latched.add(c.action);
     });
+    if (c.aims) {
+      el.addEventListener("pointermove", (e) => {
+        if (e.pointerId === pointerId) {
+          this.aimDrag = clampStick({ x: e.clientX - downAt.x, y: e.clientY - downAt.y }, radius);
+        }
+      });
+    }
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", release);
     el.addEventListener("lostpointercapture", release);

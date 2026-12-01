@@ -53,13 +53,15 @@ const throws = (fn: () => void): boolean => {
 // REQ-12: the layout is checked at startup, and is tied to the table.
 {
   check("the shipped layout passes", !throws(() => validateTouchLayout(TOUCH_LAYOUT)));
-  const stick = (role: "move" | "aim", side: "left" | "right"): TouchControl => ({ kind: "stick", role, side, edge: 0, lift: 0, size: 10 });
+  const stick = (role: "move", side: "left" | "right"): TouchControl => ({ kind: "stick", role, side, edge: 0, lift: 0, size: 10 });
   const button = (action: "attack" | "up" | "tabNext", edge: number): TouchControl => ({ kind: "button", action, text: "X", side: "left", edge, lift: edge === 2 ? 5 : 20, size: 5 });
-  const sticks: TouchControl[] = [stick("move", "left"), stick("aim", "right")];
+  const sticks: TouchControl[] = [stick("move", "left")];
   check("a button for an action with no touch entry fails", throws(() => validateTouchLayout([...sticks, button("up", 0)], CONTROLS.map((r) => (r.id === "up" ? { ...r, touch: null } : r)))));
   check("an unknown action fails", throws(() => validateTouchLayout([...sticks, { ...button("attack", 0), action: "nope" as never }])));
   check("two buttons for one action fail", throws(() => validateTouchLayout([...sticks, button("attack", 0), button("attack", 10)])));
-  check("a missing aim stick fails", throws(() => validateTouchLayout([stick("move", "left")])));
+  check("a missing move stick fails", throws(() => validateTouchLayout([{ ...button("attack", 0), side: "right" }])));
+  check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
+  check("two aiming buttons fail", throws(() => validateTouchLayout([...sticks, { ...button("attack", 10), aims: true }, { ...button("tabNext", 30), aims: true }])));
   check("two move sticks fail", throws(() => validateTouchLayout([...sticks, stick("move", "right")])));
   check("two overlapping controls on a side fail", throws(() => validateTouchLayout([...sticks, button("attack", 2)])));
   check("a zero size fails", throws(() => validateTouchLayout([...sticks, { ...button("attack", 20), size: 0 }])));

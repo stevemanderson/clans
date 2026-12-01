@@ -46,7 +46,7 @@ export const CONTROLS: readonly ControlRow[] = [
   { id: "down", label: "Move down", keyboard: ["DOWN", "S"], mouse: null, touch: "Left stick", pad: { index: 13, name: "D-pad down" } },
   { id: "left", label: "Move left", keyboard: ["LEFT", "A"], mouse: null, touch: "Left stick", pad: { index: 14, name: "D-pad left" } },
   { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, touch: "Left stick", pad: { index: 15, name: "D-pad right" } },
-  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", touch: "Right stick", pad: { index: null, name: "Right stick" } },
+  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", touch: "Automatic; hold ATTACK and drag", pad: { index: null, name: "Right stick" } },
   { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", touch: "ATTACK button", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
   { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, touch: "MENU button", pad: { index: 9, name: "Start" } }, // Start / +
   { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, touch: "USE button", pad: { index: 0, name: "A" } },

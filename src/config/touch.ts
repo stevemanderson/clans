@@ -2,8 +2,9 @@
 // This is the only place that says which control sits where. src/input/TouchControls.ts draws it, and no scene names a control.
 import { ActionName, CONTROLS, ControlRow } from "./input";
 
-// Which stick a drag drives: the move stick feeds movement and the menu directions, the aim stick feeds the aim.
-export type StickRole = "move" | "aim";
+// Which stick a drag drives. The move stick feeds movement and the menu directions. There is no aim stick: the aim follows the
+// movement and the nearest creature, or a drag on the button that `aims` (touch-one-button-combat).
+export type StickRole = "move";
 
 // Sizes and positions are in vh (1 = one percent of the viewport height), so the layout scales with the screen.
 // `edge` is the gap from the left or right edge, and `lift` the gap above the HUD strip.
@@ -23,6 +24,8 @@ export interface TouchButton extends Placement {
   kind: "button";
   action: ActionName;
   text: string; // what the button shows
+  // Holding the button and dragging away from where it was touched sets the aim (touch-one-button-combat REQ-4). One button at most.
+  aims?: boolean;
 }
 
 export type TouchControl = TouchStick | TouchButton;
@@ -30,8 +33,7 @@ export type TouchControl = TouchStick | TouchButton;
 // The layout. Thumbs sit low, the middle of the screen stays clear, and the HUD strip is below `lift` 0, so it is never covered.
 export const TOUCH_LAYOUT: readonly TouchControl[] = [
   { kind: "stick", role: "move", side: "left", edge: 3, lift: 3, size: 30 },
-  { kind: "stick", role: "aim", side: "right", edge: 3, lift: 3, size: 30 },
-  { kind: "button", action: "attack", text: "ATTACK", side: "right", edge: 4, lift: 36, size: 17 },
+  { kind: "button", action: "attack", text: "ATTACK", side: "right", edge: 4, lift: 3, size: 28, aims: true },
   { kind: "button", action: "confirm", text: "USE", side: "right", edge: 36, lift: 5, size: 15 },
   { kind: "button", action: "cancel", text: "BACK", side: "right", edge: 36, lift: 22, size: 12 },
   { kind: "button", action: "menu", text: "MENU", side: "left", edge: 3, lift: 36, size: 12 },
@@ -63,7 +65,7 @@ function overlaps(a: Box, b: Box): boolean {
 }
 
 // Throws when the layout can never work: a button for an action the table gives no touch control, an action or stick used
-// twice, a missing move or aim stick, a size that is not positive, or two controls on one side that overlap.
+// twice, a missing move stick, more than one button that aims, a size that is not positive, or two controls on one side that overlap.
 export function validateTouchLayout(layout: readonly TouchControl[], controls: readonly ControlRow[] = CONTROLS): void {
   const rows = new Map(controls.map((row) => [row.id, row]));
   const actions = new Set<ActionName>();
@@ -91,10 +93,11 @@ export function validateTouchLayout(layout: readonly TouchControl[], controls: r
       roles.add(c.role);
     }
   }
-  for (const role of ["move", "aim"] as const) {
-    if (!roles.has(role)) {
-      throw new Error(`The touch layout has no "${role}" stick`);
-    }
+  if (!roles.has("move")) {
+    throw new Error(`The touch layout has no "move" stick`);
+  }
+  if (layout.filter((c) => c.kind === "button" && c.aims).length > 1) {
+    throw new Error("More than one touch button aims");
   }
   layout.forEach((a, i) => {
     layout.slice(i + 1).forEach((b) => {

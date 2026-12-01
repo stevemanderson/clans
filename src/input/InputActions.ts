@@ -20,8 +20,11 @@ const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "c
 export interface DeviceFrame {
   // Movement from this device, each axis -1 to 1. Keyboard: the arrow keys and WASD. Joystick: the left stick or D-pad.
   move: Vec2;
-  // Unit aim from the joystick's right stick past the dead zone, or null (PRD 13, REQ-41).
+  // Unit aim from the joystick's right stick past the dead zone, or null (PRD 13, REQ-41). On the touch device, the drag on ATTACK.
   stickAim: Vec2 | null;
+  // True when the aim follows the movement and the nearest creature unless stickAim says otherwise: the touch device, which has
+  // no standing aim input (touch-one-button-combat REQ-2 to REQ-4).
+  autoAim: boolean;
   // The mouse pointer's world point, on the keyboard device only, when the mouse moved this frame over the canvas (PRD 13, REQ-40).
   pointer: Vec2 | null;
   // Actions held this frame: buttons, and directions when pushed. The mouse click counts as attack on the keyboard device.
@@ -158,6 +161,7 @@ export class InputActions {
     return {
       move: this.keyboardDirection(),
       stickAim: null,
+      autoAim: false,
       pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
       pointerPressed: this.click,
       down,
@@ -176,17 +180,17 @@ export class InputActions {
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down };
+    return { move, stickAim: this.stickAim(pad), autoAim: false, pointer: null, pointerPressed: null, down };
   }
 
-  // The on-screen controls: two sticks through the same dead zone as a pad's, buttons, and a tap on the canvas.
+  // The on-screen controls: a move stick through the same dead zone as a pad's, buttons (ATTACK also aims by a drag), and a tap on the canvas.
   private touchSource(reading: TouchReading): Omit<DeviceFrame, "pressed"> {
     const move = rescaleDeadZone(reading.move, STICK_DEAD_ZONE);
     const down = new Set<ActionName>(reading.down);
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down };
+    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), autoAim: true, pointer: null, pointerPressed: this.tap, down };
   }
 
   private keyboardHeld(action: ActionName): boolean {

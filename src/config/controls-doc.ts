@@ -39,7 +39,7 @@ export function renderControlsDoc(): string {
     "Notes:",
     "",
     "- On a pad, the left stick or the D-pad moves, and the right stick aims. On the keyboard, the mouse pointer aims.",
-    "- On a touch screen, the left stick moves and the right stick aims. Taps on the canvas work as mouse clicks do. The touch controls show only on a phone or tablet, or with `?touch=1` in the URL.",
+    "- On a touch screen, the left stick moves and ATTACK is one button. The whelp faces the way it moves and turns to a creature in reach; holding ATTACK and dragging aims by hand. Taps on the canvas work as mouse clicks do. The touch controls show only on a phone or tablet, or with `?touch=1` in the URL.",
     "- A pad uses the column of the first model whose id text it contains. A pad that matches no model uses the standard gamepad column.",
     "- Controls the table does not list for a model keep their standard gamepad binding.",
     "",
