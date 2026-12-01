@@ -57,3 +57,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Touch one-button combat](touch-one-button-combat.md) — one ATTACK button instead of an aim stick: the whelp faces its movement, turns to a close creature, and a drag on ATTACK aims · completed
 - [Shared one-button combat](shared-one-button-combat.md) — keyboard and pad aim by the touch rules: a manual aim while used, else the nearest creature in reach, else the movement · completed
 - [No level cap](no-level-cap.md) — a whelp keeps levelling past level 3, with a fixed XP step per level beyond the table · completed
+- [Menu hold to repeat](menu-hold-to-repeat.md) — holding a direction in a menu keeps stepping the cursor after a short delay · completed

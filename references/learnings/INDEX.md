@@ -3,6 +3,7 @@
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
 - [Touch hide toggle](2026-12-01-touch-hide-toggle.md) — a HIDE and SHOW button outside TOUCH_LAYOUT; hiding releases every held control (including stored pointer ids) and the state is a pure loadFlag/saveFlag over an injected store · touch, overlay, storage, state
+- [Menu hold to repeat](2026-12-01-menu-hold-to-repeat.md) — a held direction in a menu repeats after 0.35 s every 0.09 s, from InputActions' own per-device clocks (RepeatClocks) so no page changes; a clock starts only on a press made while a menu is up, and the lobby's wrapping clan choice is left out · input, menu, config, test
 - [Five more Trials](2026-12-01-five-more-trials.md) — the Trial table grows to seven with five placeholder maps built from seeded scatter and wall helpers, using only the blob and brute types; checked at startup like the rest · config, trials, maps, test
 - [No level cap](2026-12-01-no-level-cap.md) — levels never stop: past the XP table each level needs a fixed step more (xpForLevel), XP is never discarded, the HUD has no MAX state · state, config, xp, hud, test
 - [Shared one-button combat](2026-12-01-shared-one-button-combat.md) — every device aims by one pure step (manual aim, else nearest creature in reach, else the move); the mouse is manual only for a second after it moves or while clicked, timed by stepMouseHold; the old hold-forever aim is gone · input, aim, config, keyboard, pad, test
