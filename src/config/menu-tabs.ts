@@ -17,5 +17,5 @@ export interface MenuTab {
 export const MENU_TABS: readonly MenuTab[] = [
   { label: "Inventory", create: (scene, context) => new InventoryPage(scene, context) },
   { label: "Stats", create: (scene, context) => new StatsPage(scene, context) },
-  { label: "Bestiary", create: (scene) => new BestiaryPage(scene) },
+  { label: "Bestiary", create: (scene, context) => new BestiaryPage(scene, context) },
 ];

@@ -1,27 +1,30 @@
 import Phaser from "phaser";
 import { ENEMY_TYPES } from "../config/enemy-types";
 import { bestiaryLines } from "../state/enemy-types";
-import { MENU_TEXT_DEPTH, MenuPage, MenuSize } from "./MenuPage";
+import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
 const FONT_FAMILY = "monospace";
 
 // The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage and speed (roam and chase).
-// Read-only: the page draws from the enemy type table and takes no input. Every input does nothing here, so cancel closes the menu.
+// A type the group has not defeated yet shows "???" in their place (PRD 12b, REQ-100).
+// Read-only: the page draws from the enemy type table and the seen record, and takes no input. Every input does nothing
+// here, so cancel closes the menu.
 export class BestiaryPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly text: Phaser.GameObjects.Text;
-  private readonly lines: string;
+  private readonly context: MenuContext;
 
-  constructor(scene: Phaser.Scene) {
-    // The table is config and does not change during play, so the lines are built once.
-    this.lines = bestiaryLines(ENEMY_TYPES).join("\n");
+  constructor(scene: Phaser.Scene, context: MenuContext) {
+    this.context = context;
     this.text = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_TEXT_DEPTH).setVisible(false);
     this.objects = [this.text];
   }
 
   measure(maxWidth: number, fontPx: number): MenuSize {
-    this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(this.lines);
+    // Built on each measure, so a type seen since the menu last opened shows (the menu measures again on open).
+    const lines = bestiaryLines(ENEMY_TYPES, this.context.seen).join("\n");
+    this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines);
     return { width: this.text.width, height: this.text.height };
   }
 

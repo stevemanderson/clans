@@ -43,7 +43,7 @@ import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
-import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
+import { findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
@@ -143,6 +143,9 @@ export class AcademyScene extends Phaser.Scene {
   // The group's completed Trials, by id (Academy and Trials 10, REQ-97). Held in memory, passed from run to run
   // through init like the party.
   private completed: ReadonlySet<string> = new Set();
+  // The enemy types the group has defeated, by type id (PRD 12b, REQ-99): shared by every player, held in memory for
+  // the session and carried from scene to scene like the completed set. The Bestiary shows the rest as "???".
+  private seen: ReadonlySet<string> = new Set();
   // The goal lines in a Trial (REQ-87), or null on a map that is not a Trial.
   private goalPanel: GoalPanel | null = null;
   // Seconds of play since the countdown ended (Academy and Trials 11, REQ-89). The countdown ends by restarting the
@@ -214,10 +217,12 @@ export class AcademyScene extends Phaser.Scene {
   // makes a one-member party for the keyboard (Academy and Trials 01 edge cases).
   // The lobby also picks the map to run (Academy and Trials 02, REQ-95). A Trial run passes its Trial instead, and
   // plays that Trial's map (Academy and Trials 09, REQ-84). Started with neither, this plays the first Trial.
-  // The group's completed Trials ride along the same way (Academy and Trials 10, REQ-97), empty when not given.
-  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef; completed?: ReadonlySet<string> }): void {
+  // The group's completed Trials ride along the same way (Academy and Trials 10, REQ-97), empty when not given, and
+  // so do the enemy types it has seen (PRD 12b, REQ-99).
+  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef; completed?: ReadonlySet<string>; seen?: ReadonlySet<string> }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
     this.completed = data?.completed ?? new Set();
+    this.seen = data?.seen ?? new Set();
     this.trial = data?.trial ?? (data?.map ? null : TRIALS[0]);
     this.map = this.trial?.map ?? data!.map!;
   }
@@ -286,7 +291,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()) }; // Swapped for the opener's stats, inventory and gear when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen }; // Swapped for the opener's stats, inventory and gear, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -424,6 +429,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.stats = owner.whelp.stats;
     this.menuContext.inventory = owner.whelp.inventory;
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory);
+    this.menuContext.seen = this.seen;
     this.menu.openMenu();
   }
 
@@ -541,7 +547,7 @@ export class AcademyScene extends Phaser.Scene {
   // the map's start tile (create(), the same placement a map with no dorms already uses). The restart builds every
   // monster afresh at full HP, so each run starts fresh (Academy and Trials 09).
   private startTrial(trial: TrialDef): void {
-    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed });
+    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed, seen: this.seen });
   }
 
   // Each goal's progress this frame (REQ-87), from which monsters and boss are down. Empty on a map that is not a Trial.
@@ -623,7 +629,7 @@ export class AcademyScene extends Phaser.Scene {
         restoreFullHp(p.whelp.stats);
       }
     }
-    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed });
+    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed, seen: this.seen });
   }
 
   // Each joined whelp moves, aims, swings and uses a fixture from its own device (REQ-30). A device that is not
@@ -822,6 +828,8 @@ export class AcademyScene extends Phaser.Scene {
         c.defeated = true;
         // In a Trial a defeated monster stays down (REQ-86), so it gets no return timer.
         this.creatureRespawn[i] = this.trial ? null : randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
+        // The group has now seen this type, whoever landed the blow (PRD 12b, REQ-101). Already seen, nothing changes.
+        this.seen = markSeen(this.seen, c.type.id);
         const killer = this.hitBy[i];
         if (killer) {
           // Counted toward the killer's XP for this run, shown on the results screen (Academy and Trials 12, REQ-90).

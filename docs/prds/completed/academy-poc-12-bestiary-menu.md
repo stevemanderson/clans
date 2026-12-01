@@ -39,4 +39,4 @@ Extends "Open inventory" in the POC overview: the pause menu gains a Bestiary ta
 - **REQ-39:** Open the Bestiary tab: one entry, Blob, with the four stats above. Confirm changes nothing.
 
 ### Open Questions
-- Should unseen enemy types show as "???" until the player has defeated one? The draft shows every type. This matters once there is more than one enemy.
+- Should unseen enemy types show as "???" until the player has defeated one? Resolved by [PRD 12b](academy-poc-12b-bestiary-unseen.md): yes, until the group has defeated one.

@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Academy POC 12b: Bestiary unseen types](2026-12-01-academy-poc-12b-bestiary-unseen.md) — enemy types read "???" until the group defeats one; one group-wide seen set of type ids rides through scene init data like the completed set and reaches the Bestiary through MenuContext · state, scene, menu, entity, test
 - [Academy and Trials 13: Reward items](2026-12-01-academy-and-trials-13-reward-items.md) — first-completion rewards are given when the Trial completes, by a pure giveTrialRewards() over the party: bag, then chest, then dropped, with each part of a split stack listed on the results screen; a repeat run or failure gives none and shows no items line · state, config, entity, scene, inventory, test
 - [Academy and Trials 12: Results and failure screens](2026-12-01-academy-and-trials-12-results-screens.md) — a Trial's end is a frozen "results" or "failed" phase, not a scene restart, until any device's confirm press sends the group home; per-player run XP counts the rise in XP via grantRunXp() around grantXp() · state, scene, entity, phaser, test
 - [Academy and Trials 11: Timer and wipe](2026-12-01-academy-and-trials-11-timer-and-wipe.md) — a Trial timer ticked by frame time past the pause gate, shown atop the goal panel; every joined whelp down at once fails the Trial and returns the group to its dorm rooms at full HP; completion wins a same-frame tie; pure rules in state/trialRun.ts · state, scene, entity, phaser, test

@@ -16,6 +16,9 @@ export interface MenuContext {
   // The whelp's weapon totals when the menu opened. The Stats tab shows these, so a weapon equipped while the menu is open
   // does not show until it closes (PRD 17, REQ-72).
   gearAtOpen: WhelpTotals;
+  // The enemy types the group has defeated, by type id (PRD 12b, REQ-99). Shared by every player, so it is the
+  // same whoever opened the menu. The Bestiary reads it and never changes it.
+  seen: ReadonlySet<string>;
 }
 
 export interface MenuSize {

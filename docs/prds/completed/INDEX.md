@@ -16,6 +16,7 @@ Finished PRDs, each with its code built, in build order within each series.
 - [10 Menu tabs](academy-poc-10-menu-tabs.md) — tab row on the pause menu; switch by mouse click, LB/RB on a controller, or Q/R on the keyboard · completed
 - [11 Stats page](academy-poc-11-stats-menu.md) — three whelp stats (Max HP, Attack, Defence) spent from level-up points on the Stats tab · completed
 - [12 Bestiary](academy-poc-12-bestiary-menu.md) — enemy types with their stats in one config table, shown read-only on the Bestiary tab · completed
+- [12b Bestiary unseen types](academy-poc-12b-bestiary-unseen.md) — enemy types show as "???" in the Bestiary until the group has defeated one · completed
 - [13 Aim with mouse or right stick](academy-poc-13-aim-mouse-and-stick.md) — attacks go where the mouse or right stick points, hitting the nearest creature in the aim cone · completed
 - [14 Melee and ranged weapons](academy-poc-14-melee-and-ranged-weapons.md) — claw (melee swing) and spit (aimed projectile), chosen on the Stats tab · completed
 - [15 Speed stat](academy-poc-15-speed-stat.md) — the whelp gets a Speed stat, spent on the Stats tab, that sets its movement speed · completed
