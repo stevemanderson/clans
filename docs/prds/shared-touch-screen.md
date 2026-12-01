@@ -39,7 +39,7 @@ flowchart TD
 - **REQ-SHARE-3 Compact layout.** With two seats the screen splits down the middle. Each seat has a move stick, ATTACK, USE, BACK and MENU on its own outer edge, and no aim stick: aim follows the whelp's last movement, as it does for a whelp that has never aimed with a stick or mouse (REQ-43). The compact layout is data beside the full layout.
 - **REQ-SHARE-4 Touches stay on their side.** A touch that starts in the left half belongs to the left seat for as long as it is held, even when it is dragged across the middle. Likewise the right.
 - **REQ-SHARE-5 Taps by side.** A menu tap acts only for the seat whose half it lands in, and only when that seat owns the open menu or page (REQ-TOUCH-11).
-- **REQ-SHARE-6 Hide and rotate.** The hide button from [Touch hide toggle](touch-hide-toggle.md) hides both seats' controls. Portrait shows the rotate hint (REQ-TOUCH-19) for both.
+- **REQ-SHARE-6 Hide and rotate.** The hide button from [Touch hide toggle](completed/touch-hide-toggle.md) hides both seats' controls. Portrait shows the rotate hint (REQ-TOUCH-19) for both.
 - **REQ-SHARE-7 Room.** On a 640 by 360 viewport the controls of both seats fit with every target at least 44 CSS pixels, the middle third of the screen stays clear, and no joined whelp's strip text is covered.
 
 ### Edge Cases & Constraints
@@ -61,7 +61,7 @@ flowchart TD
 1. Does a two-seat game need an aim control? If aim-follows-movement plays badly on a tablet, a tap-to-aim or a small aim pad per seat is a later PRD.
 
 ### Where to start
-Build after [Mobile touch controls](completed/mobile-touch-controls.md) and [Touch hide toggle](touch-hide-toggle.md) have merged.
+Build after [Mobile touch controls](completed/mobile-touch-controls.md) and [Touch hide toggle](completed/touch-hide-toggle.md) have merged.
 - `src/config/players.ts:7` and `src/state/players.ts:15`: add the second touch device id beside `KEYBOARD_DEVICE`. `labelFor` in `src/scenes/LobbyScene.ts:138` labels it.
 - The lobby text in `LobbyScene.redraw` gets the touch-players row, and its tap goes through the touch frame's `pointerPressed`.
 - `src/config/touch.ts` (new in the touch PRD): add the compact layout beside the full layout, and a validator over both.

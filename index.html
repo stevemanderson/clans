@@ -30,6 +30,16 @@
         border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
         color: #e8edf5; font: bold 2.6vh monospace; border-radius: 50%;
       }
+      /* Hidden (touch-hide-toggle): sticks and buttons draw nothing and take no touches, so a tap reaches the canvas. Only the toggle stays. */
+      #touch-ui.touch-hidden .touch-stick, #touch-ui.touch-hidden .touch-button { display: none; }
+      .touch-toggle {
+        position: absolute; box-sizing: border-box; pointer-events: auto; touch-action: none;
+        top: calc(1vh + env(safe-area-inset-top, 0px)); right: calc(1vh + env(safe-area-inset-right, 0px));
+        min-width: 11vh; height: 6vh; padding: 0 1vh; display: flex; align-items: center; justify-content: center;
+        border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
+        color: #e8edf5; font: bold 2.2vh monospace; border-radius: 1vh;
+      }
+      .touch-toggle:active { background: rgba(232, 237, 245, 0.35); }
       .touch-button:active { background: rgba(232, 237, 245, 0.35); }
       .touch-knob { width: 45%; height: 45%; border-radius: 50%; background: rgba(232, 237, 245, 0.4); pointer-events: none; }
       /* Portrait: ask for landscape and keep the controls out of the way (REQ-19). No script, so rotating back needs no reload. */

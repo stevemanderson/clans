@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Touch hide toggle](2026-12-01-touch-hide-toggle.md) — a HIDE and SHOW button outside TOUCH_LAYOUT; hiding releases every held control (including stored pointer ids) and the state is a pure loadFlag/saveFlag over an injected store · touch, overlay, storage, state
 - [Mobile touch controls](2026-12-01-mobile-touch-controls.md) — touch is a device source like keyboard and pad: a DOM overlay drawn from layout data checked against the control table, a tap is the touch frame's pointerPressed, stick maths is shared and pure, held controls clear on cancel and blur · input, config, touch, controls, test
 - [Shop 03: Restock after a Trial](2026-12-01-shop-03-restock.md) — a Trial's optional shopRestock (gold and TrialReward items) is added to the shop record on every completion, not only the first, by a pure restockShop() that tops up stacks, loses what doesn't fit and reports whether it added anything; the results screen gets a "new stock" line from runSummary · state, config, scene, results, shop, test
 - [Shop 02: Shopkeeper and shop page](2026-12-01-shop-02-shopkeeper.md) — the shop is a record outside the scene (gold and stock grid) carried through init data; buy() and sell() are pure, all-or-nothing and return a refusal string or null; the shopkeeper is an ownerless fixture on its own obstacle kind; the shop page copies the chest page's layout and the inventory page's submenu · state, config, fixture, scene, menu, shop, test

@@ -53,3 +53,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Shop 02 Shopkeeper and shop page](shop-02-shopkeeper.md) — a shopkeeper in the Academy and a two-grid shop page to buy and sell, one player at a time · completed
 - [Shop 03 Restock after a Trial](shop-03-restock.md) — each completed Trial adds gold and items to the shop, from config · completed
 - [Mobile touch controls](mobile-touch-controls.md) — touch as a third input device (sticks, buttons, taps) behind the one control table, with input sources per device kind · completed
+- [Touch hide toggle](touch-hide-toggle.md) — a HIDE and SHOW button on the touch overlay, remembered between visits · completed

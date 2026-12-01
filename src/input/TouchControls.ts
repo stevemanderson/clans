@@ -12,6 +12,7 @@ import {
   validateTouchLayout,
 } from "../config/touch";
 import { ActionName } from "../config/input";
+import { loadFlag, saveFlag } from "../state/flag";
 import { stripHeight } from "../state/hud";
 import { Vec2 } from "../state/movement";
 import { clampStick } from "../state/stick";
@@ -26,11 +27,27 @@ export interface TouchReading {
 
 const ZERO: Vec2 = { x: 0, y: 0 };
 
+// Where the hidden state is kept on the device (touch-hide-toggle REQ-HIDE-3).
+const HIDDEN_KEY = "clans.touchHidden";
+
+// The device's store, or null where reading it throws (a blocked store): the state then lasts for the session only.
+function deviceStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export class TouchControls {
   private readonly vectors: Record<StickRole, Vec2> = { move: ZERO, aim: ZERO };
   private readonly held = new Set<ActionName>();
   private readonly latched = new Set<ActionName>();
+  // One reset per stick and button: lets go of its touch so it takes the next one, whatever happened to the last.
+  private readonly resets: (() => void)[] = [];
   private readonly root: HTMLElement;
+  private readonly store = deviceStore();
+  private toggle!: HTMLElement;
   private fullscreenTried = false;
 
   constructor(root: HTMLElement) {
@@ -40,19 +57,14 @@ export class TouchControls {
     for (const control of TOUCH_LAYOUT) {
       root.appendChild(control.kind === "stick" ? this.buildStick(control) : this.buildButton(control));
     }
+    this.buildToggle();
     const fit = (): void => {
       root.style.setProperty("--strip", `${stripHeight(document.getElementById("game")?.clientHeight ?? window.innerHeight)}px`); // the game's height, which is inside the safe areas
     };
     fit();
     window.addEventListener("resize", fit);
     // A release that never arrives (the page backgrounded, or rotated while a thumb is down) must not leave a control held.
-    const releaseAll = (): void => {
-      this.held.clear();
-      this.latched.clear();
-      this.vectors.move = ZERO;
-      this.vectors.aim = ZERO;
-      root.querySelectorAll<HTMLElement>(".touch-knob").forEach((k) => (k.style.transform = "translate(0, 0)"));
-    };
+    const releaseAll = (): void => this.releaseAll();
     window.addEventListener("blur", releaseAll);
     window.addEventListener("orientationchange", releaseAll);
     document.addEventListener("visibilitychange", releaseAll);
@@ -67,6 +79,39 @@ export class TouchControls {
     const down = new Set<ActionName>([...this.held, ...this.latched]);
     this.latched.clear();
     return { move: this.vectors.move, aim: this.vectors.aim, down };
+  }
+
+  // Lets go of every stick and button without firing anything: nothing stays held and no tap is latched.
+  private releaseAll(): void {
+    this.held.clear();
+    this.latched.clear();
+    this.vectors.move = ZERO;
+    this.vectors.aim = ZERO;
+    for (const reset of this.resets) {
+      reset();
+    }
+  }
+
+  // The HIDE / SHOW button (touch-hide-toggle REQ-HIDE-1). It is not in TOUCH_LAYOUT: it is not a game control, and it stays when the rest is hidden.
+  private buildToggle(): void {
+    const el = document.createElement("div");
+    el.className = "touch-toggle";
+    this.toggle = el;
+    el.addEventListener("pointerdown", (e) => e.preventDefault());
+    el.addEventListener("click", () => this.setHidden(!this.root.classList.contains("touch-hidden")));
+    this.root.appendChild(el);
+    this.setHidden(loadFlag(this.store, HIDDEN_KEY), false);
+  }
+
+  private setHidden(hidden: boolean, save = true): void {
+    if (hidden) {
+      this.releaseAll(); // before the controls vanish, so a held thumb cannot keep the whelp running (REQ-HIDE-2)
+    }
+    this.root.classList.toggle("touch-hidden", hidden);
+    this.toggle.textContent = hidden ? "SHOW" : "HIDE";
+    if (save) {
+      saveFlag(this.store, HIDDEN_KEY, hidden);
+    }
   }
 
   private place(el: HTMLElement, c: TouchControl): void {
@@ -104,6 +149,10 @@ export class TouchControls {
       this.vectors[c.role] = ZERO;
       knob.style.transform = "translate(0, 0)";
     };
+    this.resets.push(() => {
+      pointerId = null;
+      knob.style.transform = "translate(0, 0)";
+    });
     base.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (pointerId !== null) {
@@ -146,6 +195,9 @@ export class TouchControls {
       pointerId = null;
       this.held.delete(c.action);
     };
+    this.resets.push(() => {
+      pointerId = null;
+    });
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (pointerId !== null) {
