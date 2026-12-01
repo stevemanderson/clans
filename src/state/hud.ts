@@ -56,16 +56,6 @@ export function hudModel(stats: WhelpStats, compact = false, ready = false, acti
   const next = xpToNextLevel(stats.level);
   const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
   const hpFraction = fraction(stats.hp, stats.maxHp);
-  if (next === null) {
-    return {
-      hpText,
-      hpFraction,
-      levelXpText: compact ? `Lv${stats.level} MAX` : `Lv ${stats.level}  XP MAX`,
-      xpFraction: 1,
-      ready,
-      effects,
-    };
-  }
   return {
     hpText,
     hpFraction,

@@ -3,7 +3,7 @@
 // state only, so no Phaser is loaded.
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, trialOutcome } from "../src/state/trialRun";
 import { createWhelpStats } from "../src/state/whelpStats";
-import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL, XP_PER_DEFEAT } from "../src/config/xp";
+import { LEVEL_XP_THRESHOLDS, XP_PER_DEFEAT } from "../src/config/xp";
 
 let failures = 0;
 
@@ -88,14 +88,14 @@ function check(name: string, ok: boolean, detail = ""): void {
   check("the whole reward is counted across the level-up", runXp[0] === XP_PER_DEFEAT, `${runXp[0]}`);
 }
 
-// REQ-90: XP discarded at the level cap is not gained, so it is not counted.
+// REQ-90: with no level cap, XP past the last listed level is gained and counted.
 {
   const runXp = createRunXp(1);
   const stats = createWhelpStats();
-  stats.level = WHELP_MAX_LEVEL;
-  stats.xp = LEVEL_XP_THRESHOLDS[WHELP_MAX_LEVEL];
+  stats.level = 3;
+  stats.xp = LEVEL_XP_THRESHOLDS[3];
   grantRunXp(runXp, 0, stats, XP_PER_DEFEAT);
-  check("a whelp at the cap gains no XP in the run", runXp[0] === 0, `${runXp[0]}`);
+  check("a whelp past the table still gains XP in the run", runXp[0] === XP_PER_DEFEAT, `${runXp[0]}`);
 }
 
 // REQ-90, REQ-92: the screen text for each outcome; a player who gained nothing shows 0.

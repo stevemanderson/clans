@@ -47,8 +47,8 @@ export function createRunXp(playerCount: number): number[] {
 
 // Grants XP to one player's whelp, as grantXp() does, and adds what it gained to that player's count in `runXp`
 // (REQ-90). The count is the total XP granted, including XP that took the whelp over a level threshold, since the
-// whelp's XP is a running total that a level-up does not spend. XP discarded at the level cap is not gained, so it
-// is not counted. Returns the levels reached, as grantXp() does.
+// whelp's XP is a running total that a level-up does not spend. There is no level cap, so every reward is
+// gained and counted. Returns the levels reached, as grantXp() does.
 export function grantRunXp(runXp: number[], player: number, stats: WhelpStats, amount: number): number[] {
   const before = stats.xp;
   const reached = grantXp(stats, amount);

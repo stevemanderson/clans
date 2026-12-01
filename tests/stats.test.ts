@@ -1,7 +1,7 @@
 // Checks for the whelp's stats (PRD 11): the starting values, the points from levels, spending, Attack and Defence.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 // The checks read the starting values and per-point increases from config, so tuning them in playtesting does not break them.
-import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL } from "../src/config/xp";
+import { LEVEL_XP_THRESHOLDS } from "../src/config/xp";
 import { WHELP_START_STATS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT } from "../src/config/stats";
 import { WHELP_PX_PER_SPEED_POINT } from "../src/config/whelp";
 import { createAttackState, stepAttack } from "../src/state/combat";
@@ -56,17 +56,17 @@ const FRAME_SEC = 1 / 60;
   check("a starting Max HP of zero fails at startup", zeroMaxHp.includes("zero"), zeroMaxHp);
 }
 
-// Points (REQ-33): one per level reached, kept until spent, and none past the cap.
+// Points (REQ-33): one per level reached, kept until spent, with no cap.
 {
   const stats = createWhelpStats();
   grantXp(stats, LEVEL_XP_THRESHOLDS[2]);
   check("reaching level 2 grants one point", stats.level === 2 && stats.unspentPoints === 1, `level ${stats.level}, points ${stats.unspentPoints}`);
 
   grantXp(stats, LEVEL_XP_THRESHOLDS[3] - LEVEL_XP_THRESHOLDS[2]);
-  check("reaching level 3 gives two points in total", stats.level === WHELP_MAX_LEVEL && stats.unspentPoints === 2, `level ${stats.level}, points ${stats.unspentPoints}`);
+  check("reaching level 3 gives two points in total", stats.level === 3 && stats.unspentPoints === 2, `level ${stats.level}, points ${stats.unspentPoints}`);
 
   grantXp(stats, 1000);
-  check("XP past the cap grants no more points", stats.unspentPoints === 2, `points ${stats.unspentPoints}`);
+  check("XP past the table keeps granting one point per level", stats.unspentPoints === stats.level - 1 && stats.level > 3, `level ${stats.level}, points ${stats.unspentPoints}`);
 }
 
 // A level-up that crosses two thresholds grants two points, one per level (PRD 11 edge cases).

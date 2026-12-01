@@ -1,9 +1,9 @@
 // Checks for the XP and level rules (PRD 08): the reward, the thresholds, the cap and the HUD text.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 // The checks read the reward and thresholds from config, so tuning them in playtesting does not break them.
-import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL, XP_PER_DEFEAT } from "../src/config/xp";
+import { LEVEL_XP_THRESHOLDS, XP_PER_DEFEAT, XP_PER_LEVEL_BEYOND_TABLE } from "../src/config/xp";
 import { createWhelpStats } from "../src/state/whelpStats";
-import { grantXp, validateXpTable, xpToNextLevel } from "../src/state/xp";
+import { grantXp, validateXpTable, xpForLevel, xpToNextLevel } from "../src/state/xp";
 import { hudModel } from "../src/state/hud";
 import type { WhelpStats } from "../src/state/whelpStats";
 
@@ -63,13 +63,18 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
   check("that reward ends at level 3", stats.level === 3, `level ${stats.level}`);
 }
 
-// At the cap, XP stops rising and does not bank (REQ-25).
+// There is no level cap: past the last listed level XP keeps rising and the level keeps going, one fixed step per level.
 {
-  const stats = whelpAt(WHELP_MAX_LEVEL, threshold3);
-  const reached = grantXp(stats, XP_PER_DEFEAT);
-  check("at the cap the level stays at the cap", stats.level === WHELP_MAX_LEVEL, `level ${stats.level}`);
-  check("at the cap XP does not rise", stats.xp === threshold3, `XP ${stats.xp}, expected ${threshold3}`);
-  check("at the cap no level is reached", reached.length === 0, `reached ${reached.join(",") || "none"}`);
+  const stats = whelpAt(3, threshold3);
+  const reached = grantXp(stats, XP_PER_LEVEL_BEYOND_TABLE);
+  check("past the table the level keeps rising", stats.level === 4 && reached.join(",") === "4", `level ${stats.level}`);
+  check("past the table XP keeps rising", stats.xp === threshold3 + XP_PER_LEVEL_BEYOND_TABLE, `XP ${stats.xp}`);
+  const far = whelpAt(3, threshold3);
+  grantXp(far, XP_PER_LEVEL_BEYOND_TABLE * 10);
+  check("a big reward past the table raises many levels", far.level === 13, `level ${far.level}`);
+  check("each level reached grants a stat point", far.unspentPoints === 10 + (whelpAt(3, threshold3).unspentPoints), `${far.unspentPoints}`);
+  check("a level past the table needs the last step more", xpForLevel(4) === threshold3 + XP_PER_LEVEL_BEYOND_TABLE && xpForLevel(10) === threshold3 + 7 * XP_PER_LEVEL_BEYOND_TABLE);
+  check("level 1 needs no XP", xpForLevel(1) === 0);
 }
 
 // XP past a threshold but short of the cap does not reach the cap early, and an earned overshoot stays on the whelp.
@@ -79,11 +84,11 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
   check("XP earned short of the cap keeps rising", stats.xp === threshold2 + XP_PER_DEFEAT && stats.level === 2, `level ${stats.level}, XP ${stats.xp}`);
 }
 
-// The next threshold: the level's target, and null at the cap (the HUD shows MAX).
+// The next threshold: the level's target. There is always one.
 {
   check("level 1 aims at the level 2 threshold", xpToNextLevel(1) === threshold2, `got ${xpToNextLevel(1)}`);
   check("level 2 aims at the level 3 threshold", xpToNextLevel(2) === threshold3, `got ${xpToNextLevel(2)}`);
-  check("the cap has no next threshold", xpToNextLevel(WHELP_MAX_LEVEL) === null, `got ${xpToNextLevel(WHELP_MAX_LEVEL)}`);
+  check("level 3 aims at the first level past the table", xpToNextLevel(3) === threshold3 + XP_PER_LEVEL_BEYOND_TABLE, `got ${xpToNextLevel(3)}`);
 }
 
 // Threshold table: the real one passes, and a missing or unordered one fails at startup (PRD 08 REQ-24).
@@ -98,7 +103,7 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
 
   const missing = (() => {
     try {
-      validateXpTable({ 2: 30 });
+      validateXpTable({ 2: 30, 4: 90 });
       return "";
     } catch (e) {
       return (e as Error).message;
@@ -117,7 +122,7 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
   check("an unordered threshold throws", unordered.includes("must be more than"), unordered);
 }
 
-// HUD text and bar (REQ-23, REQ-24, REQ-25): the level and XP, the bar, and MAX at the cap.
+// HUD text and bar (REQ-23, REQ-24): the level and XP, and the bar.
 {
   const start = hudModel(createWhelpStats());
   check("HUD at level 1 shows level and XP to the next threshold", start.levelXpText === `Lv 1  XP 0 / ${threshold2}`, start.levelXpText);
@@ -126,9 +131,8 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
   const mid = hudModel(whelpAt(2, threshold2));
   check("HUD at level 2 shows the new level and its XP", mid.levelXpText === `Lv 2  XP ${threshold2} / ${threshold3}`, mid.levelXpText);
 
-  const capped = hudModel(whelpAt(WHELP_MAX_LEVEL, threshold3));
-  check("HUD at the cap shows MAX in place of the next threshold", capped.levelXpText === `Lv ${WHELP_MAX_LEVEL}  XP MAX`, capped.levelXpText);
-  check("HUD XP bar is full at the cap", capped.xpFraction === 1, `fraction ${capped.xpFraction}`);
+  const past = hudModel(whelpAt(3, threshold3));
+  check("HUD past the table shows the next threshold, not MAX", past.levelXpText === `Lv 3  XP ${threshold3} / ${threshold3 + XP_PER_LEVEL_BEYOND_TABLE}`, past.levelXpText);
 }
 
 console.log(failures === 0 ? "All XP checks passed" : `${failures} check(s) failed`);
