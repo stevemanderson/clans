@@ -10,6 +10,7 @@ import { clanAttackBonus } from "./clans";
 import { equippedWeapon, Inventory } from "./inventory";
 import { findWeapon } from "./weapons";
 import { WhelpStats } from "./whelpStats";
+import { armourDefence, armourLines, resistances, Resistances, wornItems } from "./armour";
 
 export interface WhelpTotals {
   // Attack total: what each hit deals (REQ-68).
@@ -22,6 +23,13 @@ export interface WhelpTotals {
   rangeBonus: number;
   // The weapon's status effect, if any (Status effects 01). The Stats tab shows it.
   effect?: EffectDef;
+  // Defence total: the base Defence plus every worn piece's Defence bonus (Status effects 03, REQ-120). Hits on the whelp
+  // pass through it.
+  defence: number;
+  // The gear part of the Defence total, shown in brackets on the Stats tab.
+  defenceBonus: number;
+  // The whelp's resistance to each effect, from what it wears, capped at 1 (REQ-121).
+  resist: Resistances;
 }
 
 // The totals with the weapon in the whelp's weapon slot (REQ-66).
@@ -29,20 +37,26 @@ export interface WhelpTotals {
 export function whelpTotals(stats: WhelpStats, inv: Inventory, clan?: Clan, table: readonly WeaponDef[] = WEAPONS): WhelpTotals {
   const weapon = equippedWeapon(inv, table);
   const attackBonus = clan ? clanAttackBonus(clan, weapon) : weapon.attackBonus;
+  const worn = wornItems(inv);
+  const defenceBonus = armourDefence(worn);
   return {
     attack: stats.attack + attackBonus,
     attackBonus,
     range: WHELP_BASE_RANGE + weapon.range,
     rangeBonus: weapon.range,
     effect: weapon.effect,
+    defence: stats.defence + defenceBonus,
+    defenceBonus,
+    resist: resistances(worn),
   };
 }
 
 // The gear lines a bag item shows in its submenu, above its options (REQ-71). An item with no weapon shows none.
 // With a clan, the Attack line includes its weapon bonus (Clans 02, REQ-130), so it matches the Stats tab.
 export function itemGearLines(item: ItemDef, clan?: Clan, table: readonly WeaponDef[] = WEAPONS): string[] {
+  // A shield or armour piece shows its Defence and resistances (Status effects 03, REQ-123).
   if (item.weaponId === undefined) {
-    return [];
+    return armourLines(item);
   }
   const weapon = findWeapon(item.weaponId, table);
   const attackBonus = clan ? clanAttackBonus(clan, weapon) : weapon.attackBonus;

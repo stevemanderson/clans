@@ -1,5 +1,6 @@
 // Inventory rules (PRD 09, PRD 16). Pure functions with no Phaser import, so they can be checked without a renderer.
 // The bag is a grid of cells. A stackable item shares a cell up to its type's limit (REQ-55). Equipment is one item per slot (REQ-57).
+import { validateArmourItem } from "./armour";
 import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
 import { EQUIPMENT_SLOTS, START_BAG_ITEM_IDS, START_EQUIPPED_ITEM_IDS } from "../config/equipment";
 import { WEAPONS, WeaponDef } from "../config/weapons";
@@ -105,13 +106,7 @@ export function moveStack(from: (BagStack | null)[], cell: number, to: (BagStack
 // so a two-handed item displaced by a one-handed one leaves both hands. Returns the items taken off, each once.
 function wear(inv: Inventory, item: ItemDef): ItemDef[] {
   const slots = itemTypeOf(item).slots;
-  const displaced: ItemDef[] = [];
-  for (const slot of slots) {
-    const held = inv.equipped[slot];
-    if (held && !displaced.some((d) => d.id === held.id)) {
-      displaced.push(held);
-    }
-  }
+  const displaced = displacedBy(inv, item);
   for (const gone of displaced) {
     for (const slot of Object.keys(inv.equipped)) {
       if (inv.equipped[slot]?.id === gone.id) {
@@ -125,11 +120,31 @@ function wear(inv: Inventory, item: ItemDef): ItemDef[] {
   return displaced;
 }
 
+// The items putting this one on would take off, each once, without changing anything.
+function displacedBy(inv: Inventory, item: ItemDef): ItemDef[] {
+  const displaced: ItemDef[] = [];
+  for (const slot of itemTypeOf(item).slots) {
+    const held = inv.equipped[slot];
+    if (held && !displaced.some((d) => d.id === held.id)) {
+      displaced.push(held);
+    }
+  }
+  return displaced;
+}
+
 // Equips the item in a bag cell (REQ-59). It leaves its cell, and the item it displaces goes back to the bag in that same cell,
 // so an equip never needs a free cell. Returns false, and changes nothing, when the cell is empty or its item cannot be equipped.
+// An equip that would leave the weapon slot empty is refused too: a shield over a two-hand weapon would take the weapon off,
+// and the whelp always attacks with something (Status effects 03, out of scope). Equip a one-hand weapon first.
+// An equip that takes off two items (a two-hand weapon over a one-hand weapon and a shield) needs a free bag cell for the
+// second; with none it is refused, and nothing changes.
 export function equipFromBag(inv: Inventory, cell: number): boolean {
   const stack = inv.bag[cell];
-  if (!stack || !isEquipable(stack.item)) {
+  if (!stack || !isEquipable(stack.item) || leavesNoWeapon(inv, stack.item)) {
+    return false;
+  }
+  const extra = displacedBy(inv, stack.item).length - 1;
+  if (extra > 0 && inv.bag.filter((c) => c === null).length < extra) {
     return false;
   }
   inv.bag[cell] = null;
@@ -142,6 +157,17 @@ export function equipFromBag(inv: Inventory, cell: number): boolean {
     }
   });
   return true;
+}
+
+// True when putting this item on would take off the weapon and put none on: it shares a slot with a held weapon (a shield
+// over a two-hand weapon) without filling the weapon slot itself.
+function leavesNoWeapon(inv: Inventory, item: ItemDef): boolean {
+  const slots = itemTypeOf(item).slots;
+  const held = inv.equipped.weapon;
+  if (!held || slots.includes("weapon")) {
+    return false;
+  }
+  return slots.some((slot) => inv.equipped[slot] === held);
 }
 
 // The weapon the whelp attacks with: the one in its weapon slot (REQ-62). Throws when that slot is empty, which the starting loadout rules out.
@@ -224,6 +250,8 @@ export function validateItems(
     if (item.weaponId !== undefined && !weapons.some((w) => w.id === item.weaponId)) {
       throw new Error(`Item ${item.name} names the weapon "${item.weaponId}", which is not in config/weapons.ts.`);
     }
+    // Status effects 03, REQ-120: a shield's or armour's Defence and resistances.
+    validateArmourItem(item);
   }
 
   for (const id of [...startBag, ...startEquipped]) {

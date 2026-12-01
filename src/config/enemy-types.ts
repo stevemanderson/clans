@@ -16,6 +16,9 @@ export interface EnemyType {
   // The item the type wields, by item id (config/items.ts), which must be a weapon (Status effects 02, REQ-116).
   // Left out, the type is unarmed and deals contact damage.
   weapon?: string;
+  // The shields and armour the type wears, by item id (Status effects 03, REQ-122). They give it Defence, which whelp hits
+  // pass through, and resistances, which cut the effects that land on it. Each must fill its own slots.
+  armour?: readonly string[];
   // Speed in pixels per second while roaming, and while chasing the whelp.
   roamSpeed: number;
   chaseSpeed: number;
@@ -29,5 +32,5 @@ export const ENEMY_TYPES: readonly EnemyType[] = [
   // The boss of the second sample Trial (Academy and Trials 10, REQ-85). It behaves like any creature (roam, engage,
   // contact damage); only its stats and colour differ. Placeholder stats, to be tuned in playtesting.
   // It wields a pike (Status effects 02, placeholder), so it swings from up to the pike's Range instead of bumping.
-  { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, attack: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8, weapon: "pike" },
+  { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, attack: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8, weapon: "pike", armour: ["leather-vest"] },
 ];

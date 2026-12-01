@@ -1,6 +1,6 @@
 # PRD: Status effects 03: Armour and resistances
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Whelps can now be poisoned, frozen and stalled (slice 02), but nothing protects against it. The head, chest, legs, feet and off-hand slots have no items to fill them.

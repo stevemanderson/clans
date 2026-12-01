@@ -10,9 +10,7 @@ Each series is built one slice at a time, in the order listed.
 - [Shop 01 Gold and prices](shop-01-gold-and-prices.md) — a buy and sell price on every item, and each player's gold · draft
 - [Shop 02 Shopkeeper and shop page](shop-02-shopkeeper.md) — the shopkeeper and a two-grid shop page to buy and sell, one player at a time · draft
 - [Shop 03 Restock after a Trial](shop-03-restock.md) — each completed Trial adds gold and items to the shop, from config · draft
-- [Status effects](status-effects.md) — series overview: poison, freeze and lightning from weapons, armed and armoured enemies, and stacked resistances · draft
-- [Status effects 03 Armour and resistances](status-effects-03-armour-resistances.md) — shields and armour with Defence and resistances that stack, for whelps and enemies · draft
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, and Status effects 01 and 02 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, and the Status effects overview and 01 to 03 · completed

@@ -3,6 +3,8 @@ import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/sta
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
 import { effectText } from "../state/effects";
+import { resistLine } from "../state/armour";
+import { EFFECT_KINDS } from "../config/effects";
 import { clanAttributeLines } from "../state/clans";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
@@ -44,6 +46,10 @@ export class StatsPage implements MenuPage {
       if (key === "attack") {
         return `${stats.attack + gear.attackBonus} (+${gear.attackBonus})`;
       }
+      // Defence shows its total with the armour's part in brackets, frozen with the rest of the gear (Status effects 03).
+      if (key === "defence") {
+        return `${stats.defence + gear.defenceBonus} (+${gear.defenceBonus})`;
+      }
       return `${stats[key]}`;
     };
     const statLines = WHELP_STAT_ORDER.map((key, i) => {
@@ -54,9 +60,11 @@ export class StatsPage implements MenuPage {
     const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
     // The weapon's status effect, if any, under Range and outside the cursor rows (Status effects 01).
     const effectLines = gear.effect ? [`${NO_CURSOR_MARK}${EFFECT_LABEL.padEnd(LABEL_WIDTH)}${effectText(gear.effect)}`] : [];
+    // The whelp's resistance to each effect, e.g. "Freeze resist 50%" (Status effects 03, REQ-123). Outside the cursor rows.
+    const resistLines = EFFECT_KINDS.map((kind) => `${NO_CURSOR_MARK}${resistLine(kind, gear.resist[kind])}`);
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
     const clanLines = [`Clan: ${this.context.clan.name}`, ...clanAttributeLines(this.context.clan).map((l) => `  ${l}`)];
-    const lines = [...clanLines, "", ...statLines, rangeLine, ...effectLines, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [...clanLines, "", ...statLines, rangeLine, ...effectLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

@@ -83,7 +83,11 @@ export const TRIALS: readonly TrialDef[] = [
     map: TRAINING_GROUND,
     goals: ["defeat-all-monsters"],
     // Placeholder rewards for playtesting (Academy and Trials 13, open question).
-    rewardItems: [{ item: "whelp-scale", count: 5 }],
+    // The Frost shield (Status effects 03, placeholder) so a shield can be had before the shop exists.
+    rewardItems: [
+      { item: "whelp-scale", count: 5 },
+      { item: "frost-shield", count: 1 },
+    ],
   },
   {
     id: "brute-den",
@@ -96,6 +100,11 @@ export const TRIALS: readonly TrialDef[] = [
     rewardItems: [
       { item: "pike", count: 1 },
       { item: "whelp-scale", count: 10 },
+      // Status effects 03, placeholder: the leather set.
+      { item: "leather-cap", count: 1 },
+      { item: "leather-vest", count: 1 },
+      { item: "leather-leggings", count: 1 },
+      { item: "leather-boots", count: 1 },
     ],
   },
 ];

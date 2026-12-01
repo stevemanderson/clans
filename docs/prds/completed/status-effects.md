@@ -1,6 +1,6 @@
 # PRD: Status effects
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Every hit in the game does one thing: it takes HP. Weapons differ only in Attack, Range and cooldown, and creatures differ only in their numbers. There is no way to slow, stall or wear down a target, and nothing to protect against it.
@@ -45,8 +45,8 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Weapon status effects](completed/status-effects-01-weapon-effects.md) | Poison, freeze and lightning on weapons. Whelps' hits apply them to creatures, shown by a tint |
-| 02 | [Enemy weapons](completed/status-effects-02-enemy-weapons.md) | Enemy types wield a weapon and attack with it. Their hits apply its effect to whelps, shown on the HUD strip |
+| 01 | [Weapon status effects](status-effects-01-weapon-effects.md) | Poison, freeze and lightning on weapons. Whelps' hits apply them to creatures, shown by a tint |
+| 02 | [Enemy weapons](status-effects-02-enemy-weapons.md) | Enemy types wield a weapon and attack with it. Their hits apply its effect to whelps, shown on the HUD strip |
 | 03 | [Armour and resistances](status-effects-03-armour-resistances.md) | Shields and armour with Defence and resistances, stacked, worn by whelps and enemies |
 
 ### Requirements

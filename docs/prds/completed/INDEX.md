@@ -43,6 +43,8 @@ Finished PRDs, each with its code built, in build order within each series.
 - [13 Reward items](academy-and-trials-13-reward-items.md) — first-completion rewards into the bag, else the chest, else dropped; the results screen lists where each went · completed
 - [Clans](clans.md) — series overview: choose Shadow or Drone in the lobby, with clan colours and clan attributes · completed
 - [Clans 01 Clan select](clans-01-clan-select.md) — pick a clan right after joining in the lobby; the whelp takes its colour · completed
+- [Status effects](status-effects.md) — series overview: poison, freeze and lightning from weapons, armed and armoured enemies, and stacked resistances · completed
 - [Status effects 01 Weapon status effects](status-effects-01-weapon-effects.md) — weapons apply poison, freeze or lightning to creatures, with their own chance and strength · completed
 - [Clans 02 Clan attributes](clans-02-clan-attributes.md) — Shadow's 25% auto-poison and Drone's +50% sword and pike bonus, as data · completed
 - [Status effects 02 Enemy weapons](status-effects-02-enemy-weapons.md) — enemy types wield weapons and attack with them, and their effects land on whelps · completed
+- [Status effects 03 Armour and resistances](status-effects-03-armour-resistances.md) — shields and armour with Defence and resistances that stack, for whelps and enemies · completed

@@ -49,6 +49,9 @@ export function lightning(chance: number, strength: Partial<Omit<LightningDef, "
   return { kind: "lightning", chance, stallSec: 1, everySec: 5, durationSec: 15, ...strength };
 }
 
+// A lightning stall that resistance cuts below this, in seconds, is skipped (Status effects 03, edge cases): one frame at 60 fps.
+export const MIN_STALL_SEC = 1 / 60;
+
 // The name shown on the inventory and Stats pages.
 export const EFFECT_NAMES: Readonly<Record<EffectKind, string>> = {
   poison: "Poison",

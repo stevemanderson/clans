@@ -25,4 +25,4 @@
 - `src/state/totals.ts`, `src/entities/StatsPage.ts` (the effect line)
 - `tests/effects.test.ts` (new, in `npm test`), `tests/totals.test.ts`
 
-**Links:** [PRD Status effects 01](../../docs/prds/completed/status-effects-01-weapon-effects.md), [Status effects series](../../docs/prds/status-effects.md), [Academy POC 17: weapon stats](2026-11-29-academy-poc-17-weapon-stats.md), [Academy POC 14: melee and ranged weapons](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)
+**Links:** [PRD Status effects 01](../../docs/prds/completed/status-effects-01-weapon-effects.md), [Status effects series](../../docs/prds/completed/status-effects.md), [Academy POC 17: weapon stats](2026-11-29-academy-poc-17-weapon-stats.md), [Academy POC 14: melee and ranged weapons](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)

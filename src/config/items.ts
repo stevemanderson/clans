@@ -1,6 +1,7 @@
 // Items and the bag (PRD 16). Each item has one item type, and the type sets its equipment slots and its submenu options.
 // Adding an item is one entry in ITEMS. Adding a type is one entry in ITEM_TYPES. No Phaser import, so state code can read them too.
 // Item art is a placeholder: the bag shows the first letter of the name.
+import type { EffectKind } from "./effects";
 
 // The bag is a grid of BAG_COLS by BAG_ROWS cells. Every item takes one cell (REQ-55).
 export const BAG_COLS = 6;
@@ -33,6 +34,12 @@ export const ITEM_TYPES: readonly ItemTypeDef[] = [
   { id: "material", slots: [], stackMax: 100, options: [] },
   { id: "one-hand-weapon", slots: ["weapon"], stackMax: 1, options: ["equip"] },
   { id: "two-hand-weapon", slots: ["weapon", "offHand"], stackMax: 1, options: ["equip"] },
+  // Shields and armour (Status effects 03, REQ-120): one slot each.
+  { id: "shield", slots: ["offHand"], stackMax: 1, options: ["equip"] },
+  { id: "head-armour", slots: ["head"], stackMax: 1, options: ["equip"] },
+  { id: "chest-armour", slots: ["chest"], stackMax: 1, options: ["equip"] },
+  { id: "leg-armour", slots: ["legs"], stackMax: 1, options: ["equip"] },
+  { id: "foot-armour", slots: ["feet"], stackMax: 1, options: ["equip"] },
 ];
 
 export interface ItemDef {
@@ -42,6 +49,11 @@ export interface ItemDef {
   type: string;
   // For a weapon: the id of its entry in config/weapons.ts. The whelp attacks with the weapon it has equipped (REQ-62).
   weaponId?: string;
+  // For a shield or armour (Status effects 03, REQ-120): added to the wearer's Defence total.
+  defenceBonus?: number;
+  // For a shield or armour: the wearer's resistance to each effect, from 0 to 1 (0.25 is 25%). Resistances add up across
+  // everything worn, capped at 1 (REQ-121).
+  resist?: Partial<Record<EffectKind, number>>;
 }
 
 export const ITEMS: readonly ItemDef[] = [
@@ -49,6 +61,13 @@ export const ITEMS: readonly ItemDef[] = [
   { id: "sword", name: "Sword", type: "one-hand-weapon", weaponId: "sword" },
   { id: "bow", name: "Bow", type: "two-hand-weapon", weaponId: "bow" },
   { id: "pike", name: "Pike", type: "two-hand-weapon", weaponId: "pike" },
+  // Shields and armour (Status effects 03). Defence and resistances are placeholders, to tune in playtesting.
+  { id: "wooden-shield", name: "Wooden shield", type: "shield", defenceBonus: 1 },
+  { id: "frost-shield", name: "Frost shield", type: "shield", defenceBonus: 1, resist: { freeze: 0.5 } },
+  { id: "leather-cap", name: "Leather cap", type: "head-armour", defenceBonus: 1 },
+  { id: "leather-vest", name: "Leather vest", type: "chest-armour", defenceBonus: 2, resist: { poison: 0.1 } },
+  { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", defenceBonus: 1 },
+  { id: "leather-boots", name: "Leather boots", type: "foot-armour", defenceBonus: 1, resist: { lightning: 0.25 } },
 ];
 
 // The item with this id. Throws when there is none, which validateItems rules out at startup.

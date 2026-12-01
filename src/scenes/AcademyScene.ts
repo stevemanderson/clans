@@ -42,11 +42,12 @@ import { WeaponDef } from "../config/weapons";
 import { EffectDef } from "../config/effects";
 import { ActiveEffects, applyEffect, effectColor, NO_EFFECTS, rollsEffect, stepEffects } from "../state/effects";
 import { enemyAttack, enemyDamageTaken, enemyHitDamage } from "../state/enemy-attack";
+import { armourDefence, resistances, scaleEffect } from "../state/armour";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
-import { enemyWeapon, findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
+import { enemyArmour, enemyWeapon, findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
@@ -748,7 +749,7 @@ export class AcademyScene extends Phaser.Scene {
     };
     playSwingArc(this, p.whelp.position, reachEnd, reach, this.hudCamera);
     if (target >= 0) {
-      damageCreature(this.creatureStates[target], totals.attack);
+      this.hitCreature(target, totals.attack);
       this.creatures[target].flash();
       this.frameHits.push({ creature: target, by: p.whelp });
       this.applyHitEffects(target, [weapon.effect, ...clanHitEffects(p.clan)], p.whelp);
@@ -775,7 +776,7 @@ export class AcademyScene extends Phaser.Scene {
     for (const live of this.projectiles) {
       const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates, width, height);
       if (step.hitIndex >= 0) {
-        damageCreature(this.creatureStates[step.hitIndex], live.state.damage);
+        this.hitCreature(step.hitIndex, live.state.damage);
         this.creatures[step.hitIndex].flash();
         this.frameHits.push({ creature: step.hitIndex, by: live.owner });
         this.applyHitEffects(step.hitIndex, [live.effect, ...live.clanEffects], live.owner);
@@ -801,13 +802,26 @@ export class AcademyScene extends Phaser.Scene {
       if (!effect || applied.has(effect.kind) || !rollsEffect(effect)) {
         continue;
       }
-      applied.add(effect.kind);
       const c = this.creatureStates[index];
-      this.creatureStates[index] = { ...c, effects: applyEffect(c.effects, effect) };
-      if (effect.kind === "poison") {
+      // The creature's armour resistance cuts the effect as it lands, or stops it (Status effects 03, REQ-121). One that
+      // resistance stops did not land, so a later pass of the same kind on this hit still can.
+      const landed = scaleEffect(effect, resistances(enemyArmour(c.type))[effect.kind]);
+      if (!landed) {
+        continue;
+      }
+      applied.add(effect.kind);
+      this.creatureStates[index] = { ...c, effects: applyEffect(c.effects, landed) };
+      if (landed.kind === "poison") {
         this.poisonedBy[index] = by;
       }
     }
+  }
+
+  // A whelp's hit on a creature: the raw damage less the creature's armour Defence, never below zero (Status effects 03,
+  // REQ-122), as an enemy's hits pass through a whelp's Defence.
+  private hitCreature(index: number, raw: number): void {
+    const c = this.creatureStates[index];
+    damageCreature(c, Math.max(0, raw - armourDefence(enemyArmour(c.type))));
   }
 
   // Puts loot on the map at a tile, for the whelp that earned it (PRD 16, REQ-64). It lies there until that whelp walks onto it.
@@ -886,7 +900,9 @@ export class AcademyScene extends Phaser.Scene {
       const weapon = enemyWeapon(c.type);
       if (!weapon) {
         if (step.hit) {
-          takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, target.stats.defence));
+          // The whelp's Defence total includes its armour (Status effects 03, REQ-120).
+          const defence = whelpTotals(target.stats, target.inventory).defence;
+          takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, defence));
         }
         return step.state;
       }
@@ -920,9 +936,14 @@ export class AcademyScene extends Phaser.Scene {
 
   // An enemy hit on a whelp (REQ-117, REQ-118): the raw damage less its Defence, then the weapon's effect if its roll passes.
   private hitWhelp(target: Player, raw: number, effect: EffectDef | undefined): void {
-    takeDamage(target.whelp.stats, enemyDamageTaken(raw, target.whelp.stats.defence));
+    // Its Defence total includes its armour, and its resistances cut the effect as it lands (Status effects 03, REQ-120, REQ-121).
+    const totals = whelpTotals(target.whelp.stats, target.whelp.inventory, target.clan);
+    takeDamage(target.whelp.stats, enemyDamageTaken(raw, totals.defence));
     if (effect && rollsEffect(effect)) {
-      target.effects = applyEffect(target.effects, effect);
+      const landed = scaleEffect(effect, totals.resist[effect.kind]);
+      if (landed) {
+        target.effects = applyEffect(target.effects, landed);
+      }
     }
   }
 

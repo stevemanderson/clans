@@ -22,4 +22,4 @@
 - `src/entities/Whelp.ts` (glow, speed factor), `src/state/hud.ts`, `src/entities/Hud.ts` (effect icons)
 - `tests/enemy-attack.test.ts` (new, in `npm test`)
 
-**Links:** [PRD Status effects 02](../../docs/prds/completed/status-effects-02-enemy-weapons.md), [Status effects series](../../docs/prds/status-effects.md), [Status effects 01](2026-12-01-status-effects-01-weapon-effects.md), [Academy POC 14: melee and ranged weapons](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)
+**Links:** [PRD Status effects 02](../../docs/prds/completed/status-effects-02-enemy-weapons.md), [Status effects series](../../docs/prds/completed/status-effects.md), [Status effects 01](2026-12-01-status-effects-01-weapon-effects.md), [Academy POC 14: melee and ranged weapons](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)

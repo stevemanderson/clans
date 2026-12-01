@@ -1,6 +1,6 @@
 // Enemy type rules (PRD 12). Pure functions with no Phaser import.
 import { ENEMY_TYPES, EnemyType } from "../config/enemy-types";
-import { ITEMS, ItemDef } from "../config/items";
+import { ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef } from "../config/items";
 import { WEAPONS, WeaponDef } from "../config/weapons";
 
 // The type a spawn names. Throws at startup when no entry has that id, so a bad spawn never becomes a creature with missing stats (PRD 12, edge cases).
@@ -19,6 +19,7 @@ export function validateEnemyTypes(
   types: readonly EnemyType[] = ENEMY_TYPES,
   items: readonly ItemDef[] = ITEMS,
   weapons: readonly WeaponDef[] = WEAPONS,
+  itemTypes: readonly ItemTypeDef[] = ITEM_TYPES,
 ): void {
   const seen = new Set<string>();
   for (const t of types) {
@@ -29,6 +30,7 @@ export function validateEnemyTypes(
     if (!(typeof t.attack === "number" && Number.isFinite(t.attack) && t.attack >= 0)) {
       throw new Error(`Enemy type "${t.id}" needs an Attack of 0 or more. Set it in config/enemy-types.ts.`);
     }
+    validateEnemyArmour(t, items, itemTypes);
     if (t.weapon === undefined) {
       continue;
     }
@@ -43,6 +45,34 @@ export function validateEnemyTypes(
       throw new Error(`Enemy type "${t.id}" wields "${t.weapon}", whose weapon "${item.weaponId}" is not in config/weapons.ts. Fix the item in config/items.ts.`);
     }
   }
+}
+
+// An armoured type's armour (Status effects 03, REQ-122): each id is an item that is a shield or armour (it fills slots and
+// is not a weapon), and no two fill the same slot. Every error names the type.
+function validateEnemyArmour(t: EnemyType, items: readonly ItemDef[], itemTypes: readonly ItemTypeDef[]): void {
+  const filled = new Map<string, string>();
+  for (const id of t.armour ?? []) {
+    const item = items.find((i) => i.id === id);
+    if (!item) {
+      throw new Error(`Enemy type "${t.id}" wears "${id}", which is not an item. Name an item in config/items.ts.`);
+    }
+    const slots = itemTypes.find((type) => type.id === item.type)?.slots ?? [];
+    if (slots.length === 0 || item.weaponId !== undefined) {
+      throw new Error(`Enemy type "${t.id}" wears "${id}", which is not a shield or armour. Fix config/enemy-types.ts.`);
+    }
+    for (const slot of slots) {
+      const other = filled.get(slot);
+      if (other) {
+        throw new Error(`Enemy type "${t.id}" wears "${other}" and "${id}" in the same ${slot} slot. Fix config/enemy-types.ts.`);
+      }
+      filled.set(slot, id);
+    }
+  }
+}
+
+// The items an armoured type wears (Status effects 03), or none. validateEnemyTypes rules out a bad id at startup.
+export function enemyArmour(t: EnemyType, items: readonly ItemDef[] = ITEMS): ItemDef[] {
+  return (t.armour ?? []).flatMap((id) => items.filter((i) => i.id === id));
 }
 
 // The weapon an armed type wields, or null when it is unarmed (Status effects 02). validateEnemyTypes rules out a bad item
@@ -75,9 +105,16 @@ export function bestiaryLines(types: readonly EnemyType[], seen: ReadonlySet<str
       `  ${"Speed".padEnd(LABEL_WIDTH)}${known ? `${t.roamSpeed} roam / ${t.chaseSpeed} chase` : UNSEEN_TEXT}`,
       // The weapon, by its item name, or None (Status effects 02, REQ-119). Every type has the row, so the height is fixed.
       `  ${"Weapon".padEnd(LABEL_WIDTH)}${known ? weaponName(t) : UNSEEN_TEXT}`,
+      // What it wears, by item name, or None (Status effects 03, REQ-122).
+      `  ${"Armour".padEnd(LABEL_WIDTH)}${known ? armourNames(t) : UNSEEN_TEXT}`,
     ];
     return i === 0 ? entry : ["", ...entry];
   });
+}
+
+function armourNames(t: EnemyType): string {
+  const names = enemyArmour(t).map((i) => i.name);
+  return names.length > 0 ? names.join(", ") : "None";
 }
 
 function weaponName(t: EnemyType): string {
