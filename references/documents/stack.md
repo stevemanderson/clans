@@ -20,6 +20,14 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `npm run preview`: serve the production build.
 - `npm test`: bundles every suite listed in the `test` script of `package.json` and runs each under Node (pure state only, no Phaser). esbuild comes from Vite; there is no separate test runner yet. A new suite goes into that script.
 
+## Release to the cluster
+
+The game runs at `clans.arbres.home` (home network only) from the `clans` namespace. The arbres repo defines it in `jsonnet/applications/clans/` and `argo-apps/clans/`.
+
+- `Dockerfile.web` builds in two stages: `npm ci`, `npm test` and `npm run build` on node 22, then `dist/` is served by `nginx-unprivileged` on port 8080 with `nginx.web.conf` (CSP, cache headers). `references/` stays in the build context because `tests/controls.test.ts` reads `references/documents/controls.md`.
+- `scripts/release.sh <X.Y.Z> "<name>"`, run on a clean `main`, bumps `package.json` and the lockfile, commits, then builds and pushes `registry.arbres.home/clans/web:<X.Y.Z>`. It doesn't push git or touch arbres.
+- Then push `main`, set `local version` in arbres' `jsonnet/applications/clans/app.jsonnet`, run `task build-app name=clans`, commit and sync.
+
 ## Layout
 
 - `index.html`: host page with a `#game` container.
