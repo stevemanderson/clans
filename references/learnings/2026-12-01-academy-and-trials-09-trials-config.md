@@ -21,4 +21,4 @@
 - `src/scenes/AcademyScene.ts` (`trial` field; `init()` takes a Trial; `startTrial()` passes it; `respawnCreatures()` skipped in a Trial; `respawnWhelp()` uses the start tile; the boss spawns)
 - `tests/trials.test.ts` (new: the shipped table, every bad case naming the Trial; slice 07's Trials checks moved here from `tests/phase.test.ts`), other tests import `TRAINING_GROUND` from `config/trials`
 
-**Links:** [PRD: Academy and Trials 09](../../docs/prds/completed/academy-and-trials-09-trials-config.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 09](../../docs/prds/completed/academy-and-trials-09-trials-config.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

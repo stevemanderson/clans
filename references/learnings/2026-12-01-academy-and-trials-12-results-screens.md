@@ -20,4 +20,4 @@
 - `src/scenes/AcademyScene.ts` (`runXp`, `completedOnReturn`, `showResults()`, `updateResults()`; `completeTrial()`/`failTrial()` open the screen)
 - `tests/trial-run.test.ts`, `tests/phase.test.ts` (XP counts, across a level-up and at the cap, screen text, dismiss rule)
 
-**Links:** [PRD: Academy and Trials 12](../../docs/prds/completed/academy-and-trials-12-results-screens.md), [series overview](../../docs/prds/academy-and-trials.md), [slice 11](2026-12-01-academy-and-trials-11-timer-and-wipe.md)
+**Links:** [PRD: Academy and Trials 12](../../docs/prds/completed/academy-and-trials-12-results-screens.md), [series overview](../../docs/prds/completed/academy-and-trials.md), [slice 11](2026-12-01-academy-and-trials-11-timer-and-wipe.md)

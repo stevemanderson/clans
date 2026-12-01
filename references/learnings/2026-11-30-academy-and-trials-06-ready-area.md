@@ -22,4 +22,4 @@
 - `tests/maps.test.ts` (ready-area startup checks), `tests/camera.test.ts` (ready model checks)
 - `package.json` (`test` script)
 
-**Links:** [PRD: Academy and Trials 06](../../docs/prds/completed/academy-and-trials-06-ready-area.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 06](../../docs/prds/completed/academy-and-trials-06-ready-area.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

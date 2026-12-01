@@ -24,4 +24,4 @@
 - `src/state/party.ts` (`joinParty()` removed, now unused)
 - `tests/maps.test.ts`, `tests/party.test.ts`
 
-**Links:** [PRD: Academy and Trials 03](../../docs/prds/completed/academy-and-trials-03-academy-hub-map.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 03](../../docs/prds/completed/academy-and-trials-03-academy-hub-map.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

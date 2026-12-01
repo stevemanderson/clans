@@ -21,4 +21,4 @@
 - `tests/phase.test.ts` (new), `tests/ready.test.ts` (re-enter rule)
 - `package.json` (`test` script)
 
-**Links:** [PRD: Academy and Trials 07](../../docs/prds/completed/academy-and-trials-07-trial-select.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 07](../../docs/prds/completed/academy-and-trials-07-trial-select.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

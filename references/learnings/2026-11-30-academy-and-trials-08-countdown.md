@@ -18,4 +18,4 @@
 - `src/scenes/AcademyScene.ts` (`openCountdown()`, `updateCountdown()`; `updateTrialSelect()`'s pick now opens the countdown instead of starting the Trial directly)
 - `tests/phase.test.ts` (`stepCountdown()` ticked through its three steps, the end, and cancel)
 
-**Links:** [PRD: Academy and Trials 08](../../docs/prds/completed/academy-and-trials-08-countdown.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 08](../../docs/prds/completed/academy-and-trials-08-countdown.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

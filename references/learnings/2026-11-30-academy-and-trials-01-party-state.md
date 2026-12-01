@@ -18,4 +18,4 @@
 - `src/scenes/AcademyScene.ts` — `init()` takes `{ party }`; `addWhelp`, `joinNewWhelp` and `newPlayer` thread a `PartyMember` through
 - `src/scenes/LobbyScene.ts` — builds the party with `createParty` and passes it to `AcademyScene`
 
-**Links:** [PRD: Academy and Trials 01](../../docs/prds/completed/academy-and-trials-01-party-state.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 01](../../docs/prds/completed/academy-and-trials-01-party-state.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

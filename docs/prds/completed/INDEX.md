@@ -25,6 +25,7 @@ Finished PRDs, each with its code built, in build order within each series.
 - [02 Shared camera and HUD strips](same-screen-multiplayer-02-shared-camera-and-hud.md) — one camera for every whelp, one HUD strip per whelp · completed
 - [03 Per-whelp progression and respawn](same-screen-multiplayer-03-per-whelp-progression.md) — own XP, loot and respawn for each whelp; creatures shared · completed
 - [04 Player colors](same-screen-multiplayer-04-player-colors.md) — each joined whelp and its HUD portrait get a color from a palette, by join order · completed
+- [Academy and Trials](academy-and-trials.md) — series overview: the core loop of a safe Academy hub with dorm rooms, a shared Trial select at the front door, and Trials as config-driven dungeon runs with goals, results and rewards · completed
 - [Standard controls](controls-standard.md) — one control table for every device, controller model profiles as data, and a generated control reference · completed
 - [01 Party outlives the scene](academy-and-trials-01-party-state.md) — whelp progress held in one party record outside the scene, so it survives a map change · completed
 - [02 Maps as data](academy-and-trials-02-maps-as-data.md) — one scene runs any map definition; the training ground becomes the first · completed
@@ -38,3 +39,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · completed
 - [11 Timer and wipe](academy-and-trials-11-timer-and-wipe.md) — a Trial timer the pause menu freezes; the Trial fails when every whelp is down · completed
 - [12 Results and failure screens](academy-and-trials-12-results-screens.md) — time and per-player XP after a run; confirm returns to the dorm rooms · completed
+- [13 Reward items](academy-and-trials-13-reward-items.md) — first-completion rewards into the bag, else the chest, else dropped; the results screen lists where each went · completed

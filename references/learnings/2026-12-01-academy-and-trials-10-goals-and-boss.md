@@ -25,4 +25,4 @@
 - `src/scenes/AcademyScene.ts` (`completed` field and init data; `goals()`, `checkGoals()`, `completeTrial()`; `checkDoor()` removed)
 - `tests/trials.test.ts` (both Trials, each goal type, both goals, same-frame finish, the completed set and mark), `tests/bestiary.test.ts` (the boss), `tests/maps.test.ts` (door checks removed)
 
-**Links:** [PRD: Academy and Trials 10](../../docs/prds/completed/academy-and-trials-10-goals-and-boss.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 10](../../docs/prds/completed/academy-and-trials-10-goals-and-boss.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

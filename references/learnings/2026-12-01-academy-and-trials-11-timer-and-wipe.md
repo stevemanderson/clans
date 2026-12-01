@@ -18,4 +18,4 @@
 - `src/scenes/AcademyScene.ts` (`trialSeconds`; `checkTrialEnd()`, `failTrial()`, `returnToAcademy()`)
 - `tests/trial-run.test.ts` (new; timer tick, pause hold, format, wipe rule, same-frame tie), `package.json` (test script)
 
-**Links:** [PRD: Academy and Trials 11](../../docs/prds/completed/academy-and-trials-11-timer-and-wipe.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 11](../../docs/prds/completed/academy-and-trials-11-timer-and-wipe.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

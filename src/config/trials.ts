@@ -11,7 +11,8 @@ import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
 export const TRIAL_GOAL_TYPES = ["defeat-all-monsters", "defeat-the-boss"] as const;
 export type TrialGoalType = (typeof TRIAL_GOAL_TYPES)[number];
 
-// One reward: an item id from config/items.ts and how many of it. Slice 13 gives them out.
+// One reward: an item id from config/items.ts and how many of it. Each player gets every reward the first time the
+// group completes the Trial (Academy and Trials 13, REQ-91; giveTrialRewards() in state/rewards.ts).
 export interface TrialReward {
   item: string;
   count: number;
@@ -81,7 +82,8 @@ export const TRIALS: readonly TrialDef[] = [
     description: "Fight the blobs roaming the open ground outside the Academy.",
     map: TRAINING_GROUND,
     goals: ["defeat-all-monsters"],
-    rewardItems: [],
+    // Placeholder rewards for playtesting (Academy and Trials 13, open question).
+    rewardItems: [{ item: "whelp-scale", count: 5 }],
   },
   {
     id: "brute-den",
@@ -90,6 +92,10 @@ export const TRIALS: readonly TrialDef[] = [
     map: BRUTE_DEN,
     boss: { col: 33, row: 15, type: "brute" },
     goals: ["defeat-the-boss"],
-    rewardItems: [],
+    // Placeholder rewards for playtesting (Academy and Trials 13, open question).
+    rewardItems: [
+      { item: "pike", count: 1 },
+      { item: "whelp-scale", count: 10 },
+    ],
   },
 ];

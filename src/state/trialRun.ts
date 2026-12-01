@@ -1,6 +1,7 @@
 // The Trial timer and the wipe rule (Academy and Trials 11, REQ-89, REQ-98), and the XP each player gained in the run
 // (Academy and Trials 12, REQ-90, REQ-92). Pure functions with no Phaser import, so the run's clock, its end and its
 // results can be checked without a scene.
+import { rewardLine, RewardGrant } from "./rewards";
 import { WhelpStats } from "./whelpStats";
 import { grantXp } from "./xp";
 
@@ -58,19 +59,28 @@ export function grantRunXp(runXp: number[], player: number, stats: WhelpStats, a
 }
 
 // The text of the results or failure screen (REQ-90, REQ-92): the Trial's name, the outcome, the run's time, and one
-// line per player with the XP gained in this run. Slice 13 adds the reward items to the completed screen.
+// line per player with the XP gained in this run. Under each player's XP line, the reward items they got and where
+// each went (Academy and Trials 13, REQ-91): empty, so no line shows, on a failure or when they got none.
 export interface RunSummary {
   trialName: string;
   heading: string;
   time: string;
   players: string[];
+  items: string[];
 }
 
-export function runSummary(trialName: string, outcome: TrialOutcome, elapsedSec: number, runXp: readonly number[]): RunSummary {
+export function runSummary(
+  trialName: string,
+  outcome: TrialOutcome,
+  elapsedSec: number,
+  runXp: readonly number[],
+  rewards: readonly (readonly RewardGrant[])[] = [],
+): RunSummary {
   return {
     trialName,
     heading: outcome === "complete" ? "Trial complete" : "Trial failed",
     time: `Time ${formatTrialTime(elapsedSec)}`,
     players: runXp.map((xp, i) => `Player ${i + 1}  +${xp} XP`),
+    items: runXp.map((_, i) => (outcome === "complete" ? rewardLine(rewards[i] ?? []) : "")),
   };
 }

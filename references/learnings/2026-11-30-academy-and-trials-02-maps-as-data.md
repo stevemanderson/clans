@@ -25,4 +25,4 @@
 - `src/scenes/AcademyScene.ts` — `init()` takes `{ party, map }`; `create()`, `drawMap()`, `followWhelps()`, `joinNewWhelp()`, `respawnWhelp()`, `addWhelp()`, `freshCreatureStates()`, `stepProjectiles()` and `swing()` (the safe-map attack no-op) all read `this.map`
 - `tests/obstacles.test.ts`, `tests/creature.test.ts`, `tests/combat.test.ts`, `tests/bestiary.test.ts`, `tests/projectile.test.ts` — updated for the new signatures, reading sizes from `TRAINING_GROUND` instead of the old constants
 
-**Links:** [PRD: Academy and Trials 02](../../docs/prds/completed/academy-and-trials-02-maps-as-data.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 02](../../docs/prds/completed/academy-and-trials-02-maps-as-data.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

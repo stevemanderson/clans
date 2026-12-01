@@ -79,6 +79,12 @@ export function addItem(inv: Inventory, item: ItemDef, count: number): number {
   return addToGrid(inv.bag, item, count);
 }
 
+// Adds `count` of an item to any cell grid, such as a chest (Academy and Trials 13, REQ-91), by the bag's rules.
+// Returns how many did not fit.
+export function addToCells(grid: (BagStack | null)[], item: ItemDef, count: number): number {
+  return addToGrid(grid, item, count);
+}
+
 // Moves the whole stack in `from[cell]` to `to`, topping up matching stacks there first and then filling the
 // first empty cell (REQ-79). Whatever doesn't fit stays in `from[cell]`. Returns false, and changes nothing,
 // when the cell was empty or nothing fit in `to` (the chest page then shows "No room").

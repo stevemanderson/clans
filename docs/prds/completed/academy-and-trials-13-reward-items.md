@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 13: Reward items
 
-Status: draft. 2026-11-30
+Status: completed. 2026-12-01
 
 ### Problem
 Completing a Trial gives only the XP from its fights. The Trial table lists reward items, but nobody receives them.

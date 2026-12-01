@@ -56,6 +56,7 @@ import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
 import { goalProgress, GoalProgress, markCompleted, trialComplete, trialDefeats, validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
+import { giveTrialRewards, RewardGrant } from "../state/rewards";
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
@@ -578,9 +579,12 @@ export class AcademyScene extends Phaser.Scene {
 
   // The Trial is complete (REQ-87, REQ-97): the results screen shows (Academy and Trials 12, REQ-90), and once it
   // is dismissed the group returns to its dorm rooms, keeping its progress, with the Trial in the completed set.
+  // Each player gets the Trial's reward items now, the first time the group completes it (Academy and Trials 13,
+  // REQ-91): into the bag, else their chest, else dropped. A repeat run gives none.
   private completeTrial(trial: TrialDef): void {
     this.completedOnReturn = markCompleted(this.completed, trial.id);
-    this.showResults(trial, "complete");
+    const rewards = giveTrialRewards(this.party, trial.rewardItems, !this.completed.has(trial.id));
+    this.showResults(trial, "complete", rewards);
   }
 
   // The Trial failed (REQ-98): every whelp is down. The failure screen shows (Academy and Trials 12, REQ-92), and once
@@ -593,12 +597,12 @@ export class AcademyScene extends Phaser.Scene {
 
   // Opens the results or failure screen with the run's time and each player's XP gained (REQ-90, REQ-92). Play stops
   // from this frame: update() returns before anything moves while the phase is "results" or "failed".
-  private showResults(trial: TrialDef, outcome: TrialOutcome): void {
+  private showResults(trial: TrialDef, outcome: TrialOutcome, rewards: RewardGrant[][] = []): void {
     this.phase = outcome === "complete" ? "results" : "failed";
     // update() skips the HUD on the frame the Trial ends, and play stays frozen after it, so draw the strips once
     // here: they show under the screen with this frame's final HP and XP, not the frame before's.
     this.updateHud();
-    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp), outcome === "complete");
+    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp, rewards), outcome === "complete");
   }
 
   // Any joined device's confirm press dismisses the screen and sends the group home (REQ-93). A press, not a held

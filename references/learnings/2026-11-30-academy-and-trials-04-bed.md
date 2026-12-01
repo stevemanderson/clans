@@ -24,4 +24,4 @@
 - `tests/maps.test.ts` (bed startup checks)
 - `package.json` (`test` script)
 
-**Links:** [PRD: Academy and Trials 04](../../docs/prds/completed/academy-and-trials-04-bed.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 04](../../docs/prds/completed/academy-and-trials-04-bed.md), [series overview](../../docs/prds/completed/academy-and-trials.md)

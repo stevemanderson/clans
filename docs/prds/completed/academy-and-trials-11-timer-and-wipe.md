@@ -12,7 +12,7 @@ A Trial timer runs on screen from the end of the countdown, and the pause menu f
 - **Players:** see how long a run is taking, and get sent home when the whole group falls.
 
 ### Product Fit
-Slice 11 of [`academy-and-trials.md`](../academy-and-trials.md). It gives the run its losing end, and is built and merged together with slice 10. Slice 12 shows the time on the results and failure screens.
+Slice 11 of [`academy-and-trials.md`](academy-and-trials.md). It gives the run its losing end, and is built and merged together with slice 10. Slice 12 shows the time on the results and failure screens.
 
 ### User Journeys Affected
 Adds the failure path to **Academy and Trials: the core loop**.

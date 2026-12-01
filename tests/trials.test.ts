@@ -28,7 +28,7 @@ check("the shipped Trial table passes its startup check", errorOf(() => validate
 check("the first Trial is the training ground", TRIALS[0].id === "training-ground");
 check("every Trial has a name and a description", TRIALS.every((t) => t.name.trim() && t.description.trim()));
 check("the training ground's goal is defeat all monsters", TRIALS[0].goals.join() === "defeat-all-monsters");
-check("the training ground has no reward items yet", TRIALS[0].rewardItems.length === 0);
+check("the training ground gives reward items (REQ-91)", TRIALS[0].rewardItems.length > 0);
 check("the training ground has no boss", TRIALS[0].boss === undefined);
 check("the training ground keeps its four monsters", TRAINING_GROUND.creatureSpawns.length === 4);
 check("the training ground keeps its 80 by 60 size", TRAINING_GROUND.cols === 80 && TRAINING_GROUND.rows === 60);

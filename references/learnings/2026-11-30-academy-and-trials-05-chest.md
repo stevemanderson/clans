@@ -27,4 +27,4 @@
 - `src/scenes/AcademyScene.ts` (`chestContext`, `chest`, `chestOwner`, `updateChest()`, `openChest()`, `closeChest()`, `useFixture()`)
 - `tests/inventory.test.ts`, `tests/maps.test.ts`, `tests/fixtures.test.ts`
 
-**Links:** [PRD: Academy and Trials 05](../../docs/prds/completed/academy-and-trials-05-chest.md), [series overview](../../docs/prds/academy-and-trials.md)
+**Links:** [PRD: Academy and Trials 05](../../docs/prds/completed/academy-and-trials-05-chest.md), [series overview](../../docs/prds/completed/academy-and-trials.md)
