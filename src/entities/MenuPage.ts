@@ -22,6 +22,8 @@ export interface MenuContext {
   seen: ReadonlySet<string>;
   // The opener's clan (Clans 01, REQ-127). The Stats tab shows its name and attributes (Clans 02, REQ-128).
   clan: Clan;
+  // The opener's gold (Shop 01, REQ-103). The Inventory tab shows it.
+  gold: number;
 }
 
 export interface MenuSize {

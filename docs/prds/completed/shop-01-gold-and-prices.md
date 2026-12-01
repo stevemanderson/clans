@@ -1,6 +1,6 @@
 # PRD: Shop 01: Gold and prices
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Items have no value, and players have no money. The shop (slice 02) needs both before it can trade.

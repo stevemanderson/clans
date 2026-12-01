@@ -1,8 +1,9 @@
 // The party: one record per joined device, outside any scene (Academy and Trials 01, REQ-94). Each member holds the
-// whelp's progress — stats (level, XP, HP, stat points) and inventory (bag and equipment) — and its device, colour and clan.
+// whelp's progress — stats (level, XP, HP, stat points), inventory (bag and equipment) and gold — and its device, colour and clan.
 // Plain functions with no Phaser import, so a scene can start again with the same party and keep everything in it.
 import { DeviceId, whelpColor } from "./players";
 import { CLANS } from "../config/clans";
+import { START_GOLD } from "../config/items";
 import { findClan } from "./clans";
 import { BagStack, createChest, createStartingInventory, Inventory } from "./inventory";
 import { createWhelpStats, WhelpStats } from "./whelpStats";
@@ -19,6 +20,8 @@ export interface PartyMember {
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
   chest: (BagStack | null)[];
+  // This member's own gold (Shop 01, REQ-103). Starts at START_GOLD and lives in memory, like the chest.
+  gold: number;
 }
 
 // One member per joined device, in join order. The first to join is the starting whelp.
@@ -35,6 +38,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number, clan: str
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
     chest: createChest(),
+    gold: START_GOLD,
   };
 }
 

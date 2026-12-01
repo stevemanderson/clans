@@ -6,7 +6,7 @@ import { KEYBOARD_DEVICE, WHELP_COLORS } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
-import { ItemDef } from "../config/items";
+import { ItemDef, START_GOLD } from "../config/items";
 import { WHELP_RESPAWN_SEC } from "../config/respawn";
 import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/creature";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
@@ -54,7 +54,7 @@ import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
-import { createParty, Party, PartyMember } from "../state/party";
+import { createParty, findMember, Party, PartyMember } from "../state/party";
 import { clanHitEffects, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
@@ -318,7 +318,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0] }; // Swapped for the opener's stats, inventory, gear and clan, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -460,6 +460,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory, owner.clan);
     this.menuContext.seen = this.seen;
     this.menuContext.clan = owner.clan;
+    this.menuContext.gold = findMember(this.party, owner.device)?.gold ?? START_GOLD;
     this.menu.openMenu();
   }
 

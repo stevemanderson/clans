@@ -131,10 +131,10 @@ function cellOf(inv: ReturnType<typeof createInventory>, id: string): number {
     errorOf(() => validateItems([...ITEM_TYPES, stackingEquipable])).includes("must not stack"),
   );
 
-  const orphan: ItemDef = { id: "ghost", name: "Ghost", type: "no-such-type" };
+  const orphan: ItemDef = { id: "ghost", name: "Ghost", type: "no-such-type", price: 0 };
   check("an item with an unknown type fails at startup", errorOf(() => validateItems(ITEM_TYPES, [...ITEMS, orphan])).includes("no-such-type"));
 
-  const badWeapon: ItemDef = { id: "axe", name: "Axe", type: "one-hand-weapon", weaponId: "axe" };
+  const badWeapon: ItemDef = { id: "axe", name: "Axe", type: "one-hand-weapon", price: 0, weaponId: "axe" };
   check(
     "an item naming a missing weapon fails at startup",
     errorOf(() => validateItems(ITEM_TYPES, [...ITEMS, badWeapon])).includes("axe"),

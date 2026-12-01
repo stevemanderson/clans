@@ -80,8 +80,8 @@ const cellOf = (inv: ReturnType<typeof createInventory>, id: string): number => 
 
 // Float sums: 0.1 + 0.2 poison resist is 30%, so a tick of 10 becomes 7, not 6.
 {
-  const a: ItemDef = { id: "a", name: "A", type: "head-armour", resist: { poison: 0.1 } };
-  const b: ItemDef = { id: "b", name: "B", type: "chest-armour", resist: { poison: 0.2 } };
+  const a: ItemDef = { id: "a", name: "A", type: "head-armour", price: 0, resist: { poison: 0.1 } };
+  const b: ItemDef = { id: "b", name: "B", type: "chest-armour", price: 0, resist: { poison: 0.2 } };
   const p = scaleEffect(poison(1, { ticks: [10] }), resistances([a, b]).poison);
   check("30% off a tick of 10 leaves 7", p?.kind === "poison" && p.ticks.join() === "7", p?.kind === "poison" ? p.ticks.join() : "");
 }
@@ -89,7 +89,7 @@ const cellOf = (inv: ReturnType<typeof createInventory>, id: string): number => 
 // REQ-121: resistances add up across worn items, capped at 1; Defence bonuses add up.
 {
   const shield = itemDef("frost-shield");
-  const half: ItemDef = { id: "x", name: "X", type: "chest-armour", resist: { freeze: 0.5, poison: 0.2 } };
+  const half: ItemDef = { id: "x", name: "X", type: "chest-armour", price: 0, resist: { freeze: 0.5, poison: 0.2 } };
   const r = resistances([shield, half]);
   check("two 50% freeze pieces sum to 100%", r.freeze === 1);
   check("the sum is capped at 100%", resistances([shield, half, { ...half, id: "y" }]).freeze === 1);

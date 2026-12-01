@@ -4,7 +4,7 @@ import { padDevice, whelpColor } from "../src/state/players";
 import { KEYBOARD_DEVICE } from "../src/config/players";
 import { CLANS } from "../src/config/clans";
 import { createParty, findMember } from "../src/state/party";
-import { itemDef } from "../src/config/items";
+import { itemDef, START_GOLD } from "../src/config/items";
 import { addItem } from "../src/state/inventory";
 import { grantXp } from "../src/state/xp";
 import { spendPoint } from "../src/state/whelpStats";
@@ -61,6 +61,18 @@ function check(name: string, ok: boolean, detail = ""): void {
   const other = findMember(party, padDevice(0))!;
   check("a different device's member is untouched", other.stats.xp === 0 && other.stats.level === 1);
   check("an unjoined device has no member", findMember(party, padDevice(1)) === undefined);
+}
+
+// Shop 01, REQ-103: each member has their own gold, starting at START_GOLD (0), and a scene restarted with the same
+// party finds it kept: the scene reads gold back from the party record by device (openMenu), so the record is what keeps it.
+{
+  check("the start gold is 0", START_GOLD === 0, `${START_GOLD}`);
+  const party = createParty([KEYBOARD_DEVICE, padDevice(0)]);
+  check("every member starts with the start gold", party.every((m) => m.gold === START_GOLD));
+  findMember(party, KEYBOARD_DEVICE)!.gold = 37;
+  const afterRestart = findMember(party, KEYBOARD_DEVICE)!;
+  check("a change to a member's gold is kept in the party record", afterRestart.gold === 37, `${afterRestart.gold}`);
+  check("each member's gold is their own", findMember(party, padDevice(0))!.gold === START_GOLD);
 }
 
 // Edge case: the game started without the lobby gets a one-member party for the keyboard.

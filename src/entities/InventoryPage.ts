@@ -3,6 +3,7 @@ import { EQUIPMENT_SLOTS } from "../config/equipment";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, ITEM_OPTION_LABELS, ItemDef, ItemOption } from "../config/items";
 import { itemGearLines } from "../state/totals";
 import { equipFromBag, itemTypeOf } from "../state/inventory";
+import { sellPrice } from "../state/prices";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
@@ -106,7 +107,7 @@ export class InventoryPage implements MenuPage {
     for (const t of [...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.submenu]) {
       t.setFontSize(fontPx);
     }
-    this.detail.setFontSize(fontPx).setText(this.describe());
+    this.detail.setFontSize(fontPx).setText(this.detailText());
 
     const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
     const width = bagW + this.colGap() + blockW;
@@ -270,7 +271,7 @@ export class InventoryPage implements MenuPage {
     if (this.submenuShown) {
       this.drawSubmenu(cursorRect);
     }
-    this.detail.setText(this.describe());
+    this.detail.setText(this.detailText());
     this.applyVisibility();
   }
 
@@ -308,7 +309,13 @@ export class InventoryPage implements MenuPage {
     this.submenu.setVisible(this.shown && this.submenuShown);
   }
 
-  // The line under the grid: what the cursor is on.
+  // The three lines under the grid: what the cursor is on, its sell price (Shop 01, REQ-102), then the opener's gold
+  // (REQ-103). Always three lines, so the height measured at layout holds, and each line is short enough to fit the page.
+  private detailText(): string {
+    return `${this.describe()}\n${this.sellLine()}\nGold: ${this.context.gold}`;
+  }
+
+  // What the cursor is on.
   private describe(): string {
     const inv = this.context.inventory;
     if (this.cursor < BAG_CELLS) {
@@ -324,6 +331,17 @@ export class InventoryPage implements MenuPage {
     return `${slot.name}: ${item ? item.name : EMPTY_SLOT_TEXT}`;
   }
 
+  // The sell price of the item under the cursor, or a blank line when there is none. A stack gives the price of one.
+  private sellLine(): string {
+    const inv = this.context.inventory;
+    if (this.cursor < BAG_CELLS) {
+      const stack = inv.bag[this.cursor];
+      return stack ? sellText(stack.item, itemTypeOf(stack.item).stackMax > 1) : "";
+    }
+    const item = inv.equipped[EQUIPMENT_SLOTS[this.cursor - BAG_CELLS].id];
+    return item ? sellText(item, false) : "";
+  }
+
   private colGap(): number {
     return Math.round(this.fontPx * COLUMN_GAP_EM);
   }
@@ -331,4 +349,9 @@ export class InventoryPage implements MenuPage {
   private detailGap(): number {
     return Math.round(this.fontPx * DETAIL_GAP_EM);
   }
+}
+
+// "Sells for 5 gold", or "Sells for 1 gold each" for a stack.
+function sellText(item: ItemDef, each: boolean): string {
+  return `Sells for ${sellPrice(item)} gold${each ? " each" : ""}`;
 }

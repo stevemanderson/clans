@@ -1,6 +1,7 @@
 // Inventory rules (PRD 09, PRD 16). Pure functions with no Phaser import, so they can be checked without a renderer.
 // The bag is a grid of cells. A stackable item shares a cell up to its type's limit (REQ-55). Equipment is one item per slot (REQ-57).
 import { validateArmourItem } from "./armour";
+import { validatePrice } from "./prices";
 import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
 import { EQUIPMENT_SLOTS, START_BAG_ITEM_IDS, START_EQUIPPED_ITEM_IDS } from "../config/equipment";
 import { WEAPONS, WeaponDef } from "../config/weapons";
@@ -252,6 +253,8 @@ export function validateItems(
     }
     // Status effects 03, REQ-120: a shield's or armour's Defence and resistances.
     validateArmourItem(item);
+    // Shop 01, REQ-102: every item has a whole-number price of 0 or more.
+    validatePrice(item);
   }
 
   for (const id of [...startBag, ...startEquipped]) {

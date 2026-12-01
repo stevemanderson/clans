@@ -14,6 +14,11 @@ export const CHEST_COLS = 12;
 export const CHEST_ROWS = 12;
 export const CHEST_CELLS = CHEST_COLS * CHEST_ROWS;
 
+// Gold and prices (Shop 01, REQ-102, REQ-103). An item sells for SELL_RATIO of its buy price, rounded down.
+// Each player starts with START_GOLD.
+export const SELL_RATIO = 0.5;
+export const START_GOLD = 0;
+
 // A submenu option. Each one is a behaviour the inventory page knows (REQ-58).
 export type ItemOption = "equip";
 
@@ -47,6 +52,8 @@ export interface ItemDef {
   name: string;
   // The id of the item type in ITEM_TYPES.
   type: string;
+  // What the item costs to buy, in gold: a whole number of 0 or more (Shop 01, REQ-102). It sells for less (SELL_RATIO).
+  price: number;
   // For a weapon: the id of its entry in config/weapons.ts. The whelp attacks with the weapon it has equipped (REQ-62).
   weaponId?: string;
   // For a shield or armour (Status effects 03, REQ-120): added to the wearer's Defence total.
@@ -57,17 +64,18 @@ export interface ItemDef {
 }
 
 export const ITEMS: readonly ItemDef[] = [
-  { id: "whelp-scale", name: "Whelp scale", type: "material" },
-  { id: "sword", name: "Sword", type: "one-hand-weapon", weaponId: "sword" },
-  { id: "bow", name: "Bow", type: "two-hand-weapon", weaponId: "bow" },
-  { id: "pike", name: "Pike", type: "two-hand-weapon", weaponId: "pike" },
+  { id: "whelp-scale", name: "Whelp scale", type: "material", price: 2 },
+  { id: "sword", name: "Sword", type: "one-hand-weapon", price: 20, weaponId: "sword" },
+  { id: "bow", name: "Bow", type: "two-hand-weapon", price: 30, weaponId: "bow" },
+  { id: "pike", name: "Pike", type: "two-hand-weapon", price: 25, weaponId: "pike" },
+  // Prices are placeholders (Shop 01), to tune in playtesting.
   // Shields and armour (Status effects 03). Defence and resistances are placeholders, to tune in playtesting.
-  { id: "wooden-shield", name: "Wooden shield", type: "shield", defenceBonus: 1 },
-  { id: "frost-shield", name: "Frost shield", type: "shield", defenceBonus: 1, resist: { freeze: 0.5 } },
-  { id: "leather-cap", name: "Leather cap", type: "head-armour", defenceBonus: 1 },
-  { id: "leather-vest", name: "Leather vest", type: "chest-armour", defenceBonus: 2, resist: { poison: 0.1 } },
-  { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", defenceBonus: 1 },
-  { id: "leather-boots", name: "Leather boots", type: "foot-armour", defenceBonus: 1, resist: { lightning: 0.25 } },
+  { id: "wooden-shield", name: "Wooden shield", type: "shield", price: 15, defenceBonus: 1 },
+  { id: "frost-shield", name: "Frost shield", type: "shield", price: 40, defenceBonus: 1, resist: { freeze: 0.5 } },
+  { id: "leather-cap", name: "Leather cap", type: "head-armour", price: 10, defenceBonus: 1 },
+  { id: "leather-vest", name: "Leather vest", type: "chest-armour", price: 20, defenceBonus: 2, resist: { poison: 0.1 } },
+  { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", price: 15, defenceBonus: 1 },
+  { id: "leather-boots", name: "Leather boots", type: "foot-armour", price: 12, defenceBonus: 1, resist: { lightning: 0.25 } },
 ];
 
 // The item with this id. Throws when there is none, which validateItems rules out at startup.
