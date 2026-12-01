@@ -2,6 +2,7 @@
 // a whelp's progress outside any scene. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { padDevice, whelpColor } from "../src/state/players";
 import { KEYBOARD_DEVICE } from "../src/config/players";
+import { CLANS } from "../src/config/clans";
 import { createParty, findMember } from "../src/state/party";
 import { itemDef } from "../src/config/items";
 import { addItem } from "../src/state/inventory";
@@ -23,6 +24,21 @@ function check(name: string, ok: boolean, detail = ""): void {
   check("members keep join order", party[0].device === KEYBOARD_DEVICE && party[1].device === padDevice(0));
   check("colour follows join order", party[0].color === whelpColor(0) && party[1].color === whelpColor(1));
   check("a fresh member starts at level 1 with an empty-ish starting bag", party[0].stats.level === 1 && party[0].stats.xp === 0);
+}
+
+// Clans 01, REQ-127: each member holds the clan its slot locked, two members may share a clan, and a member with no
+// clan given takes the first.
+{
+  const party = createParty([KEYBOARD_DEVICE, padDevice(0), padDevice(1)], ["drone", "shadow", "shadow"]);
+  check("members hold their clans", party.map((m) => m.clan).join(",") === "drone,shadow,shadow", party.map((m) => m.clan).join(","));
+  check("a member with no clan given takes the first", createParty([KEYBOARD_DEVICE])[0].clan === CLANS[0].id);
+  let threw = false;
+  try {
+    createParty([KEYBOARD_DEVICE], ["nope"]);
+  } catch {
+    threw = true;
+  }
+  check("an unknown clan id fails when the party is built", threw);
 }
 
 // REQ-94: a party lookup returns the same member, so a change to it is kept.

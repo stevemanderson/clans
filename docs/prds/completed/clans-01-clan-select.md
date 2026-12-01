@@ -1,6 +1,6 @@
 # PRD: Clans 01: Clan select
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A player joins in the lobby with a button press and gets the same whelp as everyone else, set apart only by a colour picked by join order.

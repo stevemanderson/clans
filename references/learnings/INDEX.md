@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Clans 01: Clan select](2026-12-01-clans-01-clan-select.md) — a lobby slot's whole lifecycle (open, choosing, locked) is one pure stepClanChoice() stepped once a frame per device, so the join press never locks; the clan colours the body and markings, and the join colour moves to the outline · state, config, scene, entity, lobby, test
 - [Academy POC 12b: Bestiary unseen types](2026-12-01-academy-poc-12b-bestiary-unseen.md) — enemy types read "???" until the group defeats one; one group-wide seen set of type ids rides through scene init data like the completed set and reaches the Bestiary through MenuContext · state, scene, menu, entity, test
 - [Academy and Trials 13: Reward items](2026-12-01-academy-and-trials-13-reward-items.md) — first-completion rewards are given when the Trial completes, by a pure giveTrialRewards() over the party: bag, then chest, then dropped, with each part of a split stack listed on the results screen; a repeat run or failure gives none and shows no items line · state, config, entity, scene, inventory, test
 - [Academy and Trials 12: Results and failure screens](2026-12-01-academy-and-trials-12-results-screens.md) — a Trial's end is a frozen "results" or "failed" phase, not a scene restart, until any device's confirm press sends the group home; per-player run XP counts the rise in XP via grantRunXp() around grantXp() · state, scene, entity, phaser, test

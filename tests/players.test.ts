@@ -19,10 +19,14 @@ function check(name: string, ok: boolean, detail = ""): void {
   check("a join with four whelps in is refused", !canJoin(4));
 }
 
-// Lobby start (same-screen-multiplayer-01): the game starts once at least one device has joined.
+// Lobby start (same-screen-multiplayer-01, Clans 01 REQ-125): the game starts once at least one device has joined and
+// every joined device has locked a clan.
 {
-  check("the lobby cannot start with nobody joined", !canStart(0));
-  check("the lobby starts with one device joined", canStart(1));
+  check("the lobby cannot start with nobody joined", !canStart(0, 0));
+  check("the lobby starts with one device joined and locked", canStart(1, 1));
+  check("one player still has to lock a clan", !canStart(1, 0));
+  check("a second device joined but not locked holds the start", !canStart(2, 1));
+  check("two devices both locked can start", canStart(2, 2));
 }
 
 // Device ids: a joystick keeps its browser index, so the same joystick maps to the same id (REQ-37).

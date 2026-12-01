@@ -49,7 +49,8 @@ export class StatsPage implements MenuPage {
     });
     const rangeMark = SPENDABLE_COUNT === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
     const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
-    const lines = [...statLines, rangeLine, "", `Points to spend: ${stats.unspentPoints}`];
+    // The clan heads the page and takes no cursor row (Clans 01, REQ-127).
+    const lines = [`Clan: ${this.context.clanName}`, "", ...statLines, rangeLine, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

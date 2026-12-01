@@ -6,12 +6,19 @@ import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { BagStack, Inventory } from "../state/inventory";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
-// Placeholder sprite: a small body in the whelp's colour with a dark outline and two eyes.
-// Swap this drawing (or the colours) to change the art; nothing else depends on it.
+// Placeholder sprite: a small body in the clan's colour with a band of the clan's markings, an outline in the player's
+// join colour, and two eyes (Clans 01, REQ-126). Swap this drawing (or the colours) to change the art; nothing else depends on it.
 const SPRITE_KEY_PREFIX = "whelp-placeholder-";
 const SPRITE_SIZE = WHELP_SIZE;
-const OUTLINE_COLOR = 0x1a1020;
 const EYE_COLOR = 0xffffff;
+
+// The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
+// whelps of the same clan are still told apart (REQ-126).
+export interface WhelpColors {
+  body: number;
+  marking: number;
+  outline: number;
+}
 
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
@@ -34,7 +41,7 @@ export class Whelp {
   constructor(
     scene: Phaser.Scene,
     tile: TileCoord,
-    bodyColor: number,
+    colors: WhelpColors,
     stats: WhelpStats,
     inventory: Inventory,
     chest: (BagStack | null)[],
@@ -48,7 +55,7 @@ export class Whelp {
     this.inventory = inventory;
     this.chest = chest;
     this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
-    const spriteKey = ensureSpriteTexture(scene, bodyColor);
+    const spriteKey = ensureSpriteTexture(scene, colors);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
     this.position = {
@@ -78,9 +85,9 @@ export class Whelp {
   }
 }
 
-// One texture per body colour, made the first time a whelp of that colour is added. Returns the texture key.
-function ensureSpriteTexture(scene: Phaser.Scene, bodyColor: number): string {
-  const key = `${SPRITE_KEY_PREFIX}${bodyColor.toString(16)}`;
+// One texture per set of colours, made the first time a whelp in those colours is added. Returns the texture key.
+function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors): string {
+  const key = `${SPRITE_KEY_PREFIX}${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
   if (scene.textures.exists(key)) {
     return key;
   }
@@ -88,11 +95,13 @@ function ensureSpriteTexture(scene: Phaser.Scene, bodyColor: number): string {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
   const s = SPRITE_SIZE;
 
-  // Outline first, then the body inset by one pixel, then two eyes.
-  g.fillStyle(OUTLINE_COLOR, 1);
+  // Outline first, then the body inset by one pixel, then a band of markings across the lower body, then two eyes.
+  g.fillStyle(colors.outline, 1);
   g.fillRect(0, 0, s, s);
-  g.fillStyle(bodyColor, 1);
+  g.fillStyle(colors.body, 1);
   g.fillRect(1, 1, s - 2, s - 2);
+  g.fillStyle(colors.marking, 1);
+  g.fillRect(2, 8, s - 4, 2);
   g.fillStyle(EYE_COLOR, 1);
   g.fillRect(3, 4, 2, 2);
   g.fillRect(7, 4, 2, 2);

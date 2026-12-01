@@ -27,9 +27,10 @@ export function whelpColor(joinIndex: number): number {
   return WHELP_COLORS[joinIndex % WHELP_COLORS.length];
 }
 
-// True when the game can start: at least one device has joined the lobby (same-screen-multiplayer-01).
-export function canStart(joinedCount: number): boolean {
-  return joinedCount > 0;
+// True when the game can start: at least one device has joined the lobby (same-screen-multiplayer-01), and every joined
+// device has locked its clan (Clans 01, REQ-125).
+export function canStart(joinedCount: number, lockedCount: number): boolean {
+  return joinedCount > 0 && lockedCount === joinedCount;
 }
 
 // The tile a point sits in.

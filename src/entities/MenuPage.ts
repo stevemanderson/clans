@@ -19,6 +19,8 @@ export interface MenuContext {
   // The enemy types the group has defeated, by type id (PRD 12b, REQ-99). Shared by every player, so it is the
   // same whoever opened the menu. The Bestiary reads it and never changes it.
   seen: ReadonlySet<string>;
+  // The opener's clan name (Clans 01, REQ-127). The Stats tab shows it.
+  clanName: string;
 }
 
 export interface MenuSize {

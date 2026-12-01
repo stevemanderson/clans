@@ -1,7 +1,9 @@
 // The party: one record per joined device, outside any scene (Academy and Trials 01, REQ-94). Each member holds the
-// whelp's progress — stats (level, XP, HP, stat points) and inventory (bag and equipment) — and its device and colour.
+// whelp's progress — stats (level, XP, HP, stat points) and inventory (bag and equipment) — and its device, colour and clan.
 // Plain functions with no Phaser import, so a scene can start again with the same party and keep everything in it.
 import { DeviceId, whelpColor } from "./players";
+import { CLANS } from "../config/clans";
+import { findClan } from "./clans";
 import { BagStack, createChest, createStartingInventory, Inventory } from "./inventory";
 import { createWhelpStats, WhelpStats } from "./whelpStats";
 
@@ -11,6 +13,8 @@ export interface PartyMember {
   device: DeviceId;
   // By join order (same-screen-multiplayer-04); set once, when the member joins the party.
   color: number;
+  // The clan id picked in the lobby (Clans 01, REQ-127), from config/clans.ts. Set once; it does not change after the lobby.
+  clan: string;
   stats: WhelpStats;
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
@@ -20,20 +24,24 @@ export interface PartyMember {
 // One member per joined device, in join order. The first to join is the starting whelp.
 export type Party = PartyMember[];
 
-// A new member for a device, with a fresh whelp (starting stats and starting inventory) and its join colour.
-export function createPartyMember(device: DeviceId, joinIndex: number): PartyMember {
+// A new member for a device, with a fresh whelp (starting stats and starting inventory), its join colour and its clan.
+export function createPartyMember(device: DeviceId, joinIndex: number, clan: string = CLANS[0].id): PartyMember {
+  // An unknown clan id fails here, when the party is built, not later when the Academy draws the whelp.
+  findClan(clan);
   return {
     device,
     color: whelpColor(joinIndex),
+    clan,
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
     chest: createChest(),
   };
 }
 
-// A party for the devices that joined the lobby, in join order (REQ-94). Given no devices, the party is empty.
-export function createParty(devices: readonly DeviceId[]): Party {
-  return devices.map((device, i) => createPartyMember(device, i));
+// A party for the devices that joined the lobby, in join order (REQ-94), each with the clan id at the same place in
+// `clans` (Clans 01, REQ-127). A device with no clan given takes the first clan. Given no devices, the party is empty.
+export function createParty(devices: readonly DeviceId[], clans: readonly string[] = []): Party {
+  return devices.map((device, i) => createPartyMember(device, i, clans[i]));
 }
 
 // The member for a device, or undefined when that device has not joined the party.

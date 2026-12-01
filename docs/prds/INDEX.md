@@ -15,9 +15,8 @@ Each series is built one slice at a time, in the order listed. Clans 02 needs St
 - [Status effects 02 Enemy weapons](status-effects-02-enemy-weapons.md) — enemy types wield weapons and attack with them, and their effects land on whelps · draft
 - [Status effects 03 Armour and resistances](status-effects-03-armour-resistances.md) — shields and armour with Defence and resistances that stack, for whelps and enemies · draft
 - [Clans](clans.md) — series overview: choose Shadow or Drone in the lobby, with clan colours and clan attributes · draft
-- [Clans 01 Clan select](clans-01-clan-select.md) — pick a clan right after joining in the lobby; the whelp takes its colour · draft
 - [Clans 02 Clan attributes](clans-02-clan-attributes.md) — Shadow's 25% auto-poison and Drone's +50% sword and pike bonus, as data · draft
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, and Clans 01 · completed

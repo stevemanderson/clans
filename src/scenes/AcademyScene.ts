@@ -51,6 +51,7 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
+import { findClan } from "../state/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
@@ -291,7 +292,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen }; // Swapped for the opener's stats, inventory and gear, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clanName: "" }; // Swapped for the opener's stats, inventory, gear and clan name, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -430,6 +431,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.inventory = owner.whelp.inventory;
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory);
     this.menuContext.seen = this.seen;
+    this.menuContext.clanName = findClan(this.party[owner.owner].clan).name;
     this.menu.openMenu();
   }
 
@@ -907,8 +909,11 @@ export class AcademyScene extends Phaser.Scene {
   // Its sprite is kept off the HUD camera, which draws only the strips. The strip's slot number is its place in
   // join order (the lobby lists joined devices in that same order).
   private addWhelp(tile: TileCoord, member: PartyMember): Whelp {
-    // The colour follows join order, and the strip's portrait takes the same colour (same-screen-multiplayer-04).
-    const whelp = new Whelp(this, tile, member.color, member.stats, member.inventory, member.chest, this.gridSize);
+    // The body and markings take the member's clan colours, and the outline its join colour (Clans 01, REQ-126). The
+    // strip's portrait keeps the join colour (same-screen-multiplayer-04), so players stay told apart.
+    const clan = findClan(member.clan);
+    const colors = { body: clan.color, marking: clan.marking, outline: member.color };
+    const whelp = new Whelp(this, tile, colors, member.stats, member.inventory, member.chest, this.gridSize);
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);

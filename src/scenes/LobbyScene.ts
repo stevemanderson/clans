@@ -4,16 +4,22 @@ import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
 import { createParty } from "../state/party";
+import { CLANS } from "../config/clans";
+import { ClanChoice, clanChoiceText, stepClanChoice, validateClans } from "../state/clans";
 
-// One joined device in the lobby. Its label is what the slot shows.
+// One joined device in the lobby. Its label is what the slot shows, and its choice is the clan it is on and whether
+// it is locked (Clans 01, REQ-125).
 interface Entry {
   device: DeviceId;
   label: string;
+  choice: ClanChoice;
 }
 
 // The first screen (same-screen-multiplayer-01). Each device joins with its confirm input, up to four, and any joined device
 // presses start (the menu action: Start on a joystick, ESC or I on the keyboard) to begin the game with everyone who has joined.
-// A joystick that is unplugged in the lobby frees its slot.
+// A joystick that is unplugged in the lobby frees its slot, and its clan choice with it.
+// Each joined device picks its whelp's clan with left and right, locks it with confirm and unlocks it with cancel (Clans 01,
+// REQ-125). Start works only once every joined device has locked a clan.
 export class LobbyScene extends Phaser.Scene {
   private actions!: InputActions;
   private joined: Entry[] = [];
@@ -26,6 +32,8 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create(): void {
+    // The clan table is checked before the lobby offers it (Clans 01, REQ-124).
+    validateClans();
     this.joined = [];
     this.messageSec = 0;
     this.lastText = "";
@@ -51,13 +59,24 @@ export class LobbyScene extends Phaser.Scene {
     const live = new Set(this.actions.devices());
     this.joined = this.joined.filter((e) => live.has(e.device));
 
+    // Each device steps its slot once a frame (state/clans.ts), so the press that joins a slot cannot also lock it.
     for (const device of this.actions.devices()) {
       const frame = this.actions.frame(device);
-      if (!frame || this.joined.some((e) => e.device === device) || !frame.pressed.has("confirm")) {
+      if (!frame) {
+        continue;
+      }
+      const entry = this.joined.find((e) => e.device === device);
+      if (entry) {
+        entry.choice = stepClanChoice(entry.choice, frame.pressed);
+        continue;
+      }
+      // An open slot's confirm joins it, choosing the first clan.
+      const choice = stepClanChoice(undefined, frame.pressed);
+      if (!choice) {
         continue;
       }
       if (canJoin(this.joined.length)) {
-        this.joined.push({ device, label: labelFor(device) });
+        this.joined.push({ device, label: labelFor(device), choice });
       } else {
         this.messageSec = JOIN_MESSAGE_SEC;
       }
@@ -66,9 +85,14 @@ export class LobbyScene extends Phaser.Scene {
     // Any joined device's start begins the game with everyone who has joined. The Academy gets the party, built
     // here in join order, so each whelp's progress lives outside the scene from the start (Academy and Trials 01,
     // REQ-94), and starts in the Academy's dorm rooms, not the training ground (Academy and Trials 03, REQ-76).
+    // Each member takes the clan its slot locked (Clans 01, REQ-127).
     const starter = this.joined.find((e) => this.actions.frame(e.device)?.pressed.has("menu"));
-    if (starter && canStart(this.joined.length)) {
-      this.scene.start("AcademyScene", { party: createParty(this.joined.map((e) => e.device)), map: ACADEMY });
+    if (starter && canStart(this.joined.length, this.lockedCount())) {
+      const party = createParty(
+        this.joined.map((e) => e.device),
+        this.joined.map((e) => CLANS[e.choice.clanIndex].id),
+      );
+      this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
     }
 
@@ -79,8 +103,9 @@ export class LobbyScene extends Phaser.Scene {
     const slots: string[] = [];
     for (let i = 0; i < MAX_WHELPS; i++) {
       const entry = this.joined[i];
-      slots.push(`${i + 1}  ${entry ? entry.label : "-- open --"}`);
+      slots.push(`${i + 1}  ${entry ? `${entry.label}  ${clanChoiceText(entry.choice)}` : "-- open --"}`);
     }
+    const allLocked = canStart(this.joined.length, this.lockedCount());
     const lines = [
       "CLANS: THE ACADEMY",
       "",
@@ -88,7 +113,8 @@ export class LobbyScene extends Phaser.Scene {
       ...slots,
       "",
       "Join: A on a joystick, or Enter or E on the keyboard",
-      this.joined.length > 0 ? "Start: any joined device presses Start (ESC or I)" : "",
+      this.joined.length > 0 ? "Clan: left and right to change, confirm to lock, cancel to unlock" : "",
+      this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a clan",
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
     ];
     const next = lines.join("\n");
@@ -96,6 +122,10 @@ export class LobbyScene extends Phaser.Scene {
       this.lastText = next;
       this.text.setText(next);
     }
+  }
+
+  private lockedCount(): number {
+    return this.joined.filter((e) => e.choice.locked).length;
   }
 
   private layout(width: number, height: number): void {
