@@ -1,9 +1,9 @@
+# references/documents/controls.md is read by tests/controls.test.ts inside the image build, so references/ is not ignored.
 .git
 node_modules
 dist
 tmp
 docs
-references
 tests/.build
 scripts/.build
 *.log
