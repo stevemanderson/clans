@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 11: Timer and wipe
 
-Status: draft. 2026-11-30
+Status: completed. 2026-12-01
 
 ### Problem
 A Trial has no clock, and a group that can't win is stuck in it. Every whelp can be down at once, and the run just waits for the respawns.
@@ -12,7 +12,7 @@ A Trial timer runs on screen from the end of the countdown, and the pause menu f
 - **Players:** see how long a run is taking, and get sent home when the whole group falls.
 
 ### Product Fit
-Slice 11 of `academy-and-trials.md`. It gives the run its losing end, and is built and merged together with slice 10. Slice 12 shows the time on the results and failure screens.
+Slice 11 of [`academy-and-trials.md`](../academy-and-trials.md). It gives the run its losing end, and is built and merged together with slice 10. Slice 12 shows the time on the results and failure screens.
 
 ### User Journeys Affected
 Adds the failure path to **Academy and Trials: the core loop**.

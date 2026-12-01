@@ -11,8 +11,10 @@ const MARGIN_PX = 8;
 const PAD_PX = 4;
 
 // A Trial's goal progress (Academy and Trials 10, REQ-87): one line per goal in a small panel fixed to the top-left
-// of the screen, over the map. Drawn by the HUD camera at zoom 1, like the HUD strips (entities/Hud.ts), so it stays
-// put while the map camera moves. A plain view: the lines come from goalProgress() in state/trials.ts.
+// of the screen, over the map. The Trial timer (Academy and Trials 11, REQ-89) is the panel's first line, above
+// them. Drawn by the HUD camera at zoom 1, like the HUD strips (entities/Hud.ts), so it stays put while the map
+// camera moves. A plain view: the lines come from goalProgress() in state/trials.ts, and the time
+// from formatTrialTime() in state/trialRun.ts.
 export class GoalPanel {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly g: Phaser.GameObjects.Graphics;
@@ -20,10 +22,10 @@ export class GoalPanel {
   private shown: string[] = [];
   private fontPx = 0;
 
-  // One text object per goal; the number of goals is fixed for the run.
+  // One text object for the time, then one per goal; the number of goals is fixed for the run.
   constructor(scene: Phaser.Scene, goalCount: number) {
     this.g = scene.add.graphics().setDepth(0);
-    this.lines = Array.from({ length: goalCount }, () =>
+    this.lines = Array.from({ length: goalCount + 1 }, () =>
       scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(1),
     );
     this.objects = [this.g, ...this.lines];
@@ -35,8 +37,10 @@ export class GoalPanel {
     this.shown = [];
   }
 
-  // Shows each goal's line, in green once met. Redraws only when a line changed.
-  update(goals: readonly { text: string; met: boolean }[]): void {
+  // Shows the time, then each goal's line, in green once met. Redraws only when a line changed, so the time
+  // redraws once a second.
+  update(time: string, goalLines: readonly { text: string; met: boolean }[]): void {
+    const goals = [{ text: `Time ${time}`, met: false }, ...goalLines];
     // The met flag is part of the key, since it changes the colour.
     const next = goals.map((goal) => `${goal.met}|${goal.text}`);
     if (next.length === this.shown.length && next.every((line, i) => line === this.shown[i])) {

@@ -36,3 +36,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [08 Countdown](academy-and-trials-08-countdown.md) — a cancellable 3-2-1 countdown over the menu between a pick and the Trial starting · completed
 - [09 Trials from config](academy-and-trials-09-trials-config.md) — the Trial table and its startup checks; no monster respawn; whelps respawn at the start tile · completed
 - [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · completed
+- [11 Timer and wipe](academy-and-trials-11-timer-and-wipe.md) — a Trial timer the pause menu freezes; the Trial fails when every whelp is down · completed
