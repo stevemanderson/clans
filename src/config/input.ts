@@ -46,7 +46,7 @@ export const CONTROLS: readonly ControlRow[] = [
   { id: "down", label: "Move down", keyboard: ["DOWN", "S"], mouse: null, touch: "Left stick", pad: { index: 13, name: "D-pad down" } },
   { id: "left", label: "Move left", keyboard: ["LEFT", "A"], mouse: null, touch: "Left stick", pad: { index: 14, name: "D-pad left" } },
   { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, touch: "Left stick", pad: { index: 15, name: "D-pad right" } },
-  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer", touch: "Automatic; hold ATTACK and drag", pad: { index: null, name: "Right stick" } },
+  { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer, else automatic", touch: "Automatic; hold ATTACK and drag", pad: { index: null, name: "Right stick, else automatic" } },
   { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", touch: "ATTACK button", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
   { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, touch: "MENU button", pad: { index: 9, name: "Start" } }, // Start / +
   { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, touch: "USE button", pad: { index: 0, name: "A" } },
@@ -124,3 +124,7 @@ export const GAMEPAD_BUTTONS: Readonly<Record<ActionName, number | null>> = byAc
 
 // Stick deflection below this length (0 to 1) counts as zero, so stick drift does not move the whelp.
 export const STICK_DEAD_ZONE = 0.2;
+
+// Seconds the mouse stays a manual aim after it last moved over the canvas (shared-one-button-combat REQ-2). Holding the left
+// button keeps it manual too. After that the aim goes back to the nearest creature in reach, or the way the whelp moves.
+export const MOUSE_AIM_HOLD_SEC = 1;

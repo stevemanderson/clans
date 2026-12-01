@@ -55,7 +55,7 @@ const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "menu", 
   }
   const aim = CONTROLS.find((row) => row.id === "aim");
   check("aim has a mouse binding on the keyboard device", aim?.mouse !== null && aim?.mouse !== undefined);
-  check("aim has a standard pad binding (the right stick)", aim?.pad.name === "Right stick");
+  check("aim has a standard pad binding (the right stick)", aim?.pad.name.startsWith("Right stick") === true);
   check("the table lists each action once", new Set(CONTROLS.map((row) => row.id)).size === CONTROLS.length);
 }
 

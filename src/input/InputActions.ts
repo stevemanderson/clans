@@ -4,6 +4,7 @@ import {
   ButtonAction,
   DirectionAction,
   KEYBOARD_BINDINGS,
+  MOUSE_AIM_HOLD_SEC,
   STICK_DEAD_ZONE,
   gamepadButtonIndex,
 } from "../config/input";
@@ -12,6 +13,7 @@ import { TouchReading, touchControls } from "./TouchControls";
 import { pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
 import { newPresses } from "../state/menu";
+import { stepMouseHold } from "../state/aim";
 import { length, Vec2 } from "../state/movement";
 
 const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
@@ -22,10 +24,8 @@ export interface DeviceFrame {
   move: Vec2;
   // Unit aim from the joystick's right stick past the dead zone, or null (PRD 13, REQ-41). On the touch device, the drag on ATTACK.
   stickAim: Vec2 | null;
-  // True when the aim follows the movement and the nearest creature unless stickAim says otherwise: the touch device, which has
-  // no standing aim input (touch-one-button-combat REQ-2 to REQ-4).
-  autoAim: boolean;
-  // The mouse pointer's world point, on the keyboard device only, when the mouse moved this frame over the canvas (PRD 13, REQ-40).
+  // The mouse pointer's world point right now, on the keyboard device only, and only while the mouse is a manual aim: it moved over
+  // the canvas within MOUSE_AIM_HOLD_SEC, or the left button is down. Otherwise null (shared-one-button-combat REQ-2, REQ-5).
   pointer: Vec2 | null;
   // Actions held this frame: buttons, and directions when pushed. The mouse click counts as attack on the keyboard device.
   down: ReadonlySet<ActionName>;
@@ -48,10 +48,11 @@ export class InputActions {
   private readonly downLast = new Map<DeviceId, Set<ActionName>>();
   // True until the first update of this scene has run. A button held from the previous scene is not a press then.
   private firstFrame = true;
-  // Mouse aim (PRD 13): the pointer counts only while it is over the canvas, and only when it moved this frame,
-  // so a pointer resting on the canvas does not override a stick aim, and the aim holds when the pointer leaves.
+  // Mouse aim: the pointer counts only while it is over the canvas, and as a manual aim only for MOUSE_AIM_HOLD_SEC after it moves
+  // (or while the button is down), so a pointer left resting does not keep the aim from turning to a creature.
   private pointerOnCanvas = false;
   private lastPointer: Vec2 | null = null;
+  private mouseHoldSec = 0;
   // The last mouse click since the previous update, in screen pixels, so a click between two frames is still seen once.
   private click: Vec2 | null = null;
   // The same for a tap, which belongs to the touch device only (REQ-3).
@@ -119,9 +120,12 @@ export class InputActions {
 
     const pointer = this.scene.input.activePointer;
     const mouse = this.pointerOnCanvas && !pointer.wasTouch;
-    const moved = this.lastPointer === null || pointer.x !== this.lastPointer.x || pointer.y !== this.lastPointer.y;
+    const moved = this.lastPointer !== null && (pointer.x !== this.lastPointer.x || pointer.y !== this.lastPointer.y);
     this.lastPointer = { x: pointer.x, y: pointer.y };
-    const pointerWorld = mouse && moved ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
+    // A click shorter than a frame still aims: this.click holds it until the keyboard source has read it.
+    const buttonDown = mouse && (pointer.leftButtonDown() || this.click !== null);
+    this.mouseHoldSec = stepMouseHold(this.mouseHoldSec, MOUSE_AIM_HOLD_SEC, mouse, moved, buttonDown, this.scene.game.loop.delta / 1000);
+    const pointerWorld = this.mouseHoldSec > 0 ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
 
     this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld));
     this.click = null;
@@ -161,7 +165,6 @@ export class InputActions {
     return {
       move: this.keyboardDirection(),
       stickAim: null,
-      autoAim: false,
       pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
       pointerPressed: this.click,
       down,
@@ -180,7 +183,7 @@ export class InputActions {
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: this.stickAim(pad), autoAim: false, pointer: null, pointerPressed: null, down };
+    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down };
   }
 
   // The on-screen controls: a move stick through the same dead zone as a pad's, buttons (ATTACK also aims by a drag), and a tap on the canvas.
@@ -190,7 +193,7 @@ export class InputActions {
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), autoAim: true, pointer: null, pointerPressed: this.tap, down };
+    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down };
   }
 
   private keyboardHeld(action: ActionName): boolean {

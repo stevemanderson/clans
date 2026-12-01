@@ -1,5 +1,5 @@
 // Aim for the attack (PRD 13). Pure functions with no Phaser import, so they can be checked without a renderer.
-// The input layer turns the mouse and the right stick into directions; this module decides which one the aim follows.
+// The input layer turns the mouse, the sticks and a touch drag into directions; this module decides which one the aim follows.
 import { AIM_CONE_HALF_ANGLE_DEG } from "../config/combat";
 import { WHELP_SIZE } from "../config/whelp";
 import { isInAttackRange } from "./combat";
@@ -8,8 +8,6 @@ import { length, Vec2 } from "./movement";
 export interface AimState {
   // Unit vector the attack goes along.
   dir: Vec2;
-  // False until a mouse or stick aim has set it. Until then the aim follows the whelp's last movement (REQ-43).
-  aimed: boolean;
 }
 
 // The whelp starts facing down (REQ-43). Y grows downward on the screen.
@@ -19,7 +17,7 @@ const CONE_COS = Math.cos((AIM_CONE_HALF_ANGLE_DEG * Math.PI) / 180);
 const EPSILON = 1e-9;
 
 export function createAimState(): AimState {
-  return { dir: { ...START_DIR }, aimed: false };
+  return { dir: { ...START_DIR } };
 }
 
 // The unit vector along v, or null when v has no length.
@@ -39,25 +37,6 @@ export function mouseAimDir(origin: Vec2, pointer: Vec2): Vec2 | null {
     return null;
   }
   return unitOrNull(toPointer);
-}
-
-// Advances the aim one frame. A stick aim, or a mouse aim this frame, sets the aim, and the stick wins if both do.
-// When neither does, the aim holds. Before anything has aimed, it follows the direction the whelp is moving (REQ-43).
-// stickDir and mouseDir are unit vectors or null (null: no aim input this frame); moveDir is the movement input.
-export function stepAim(a: AimState, stickDir: Vec2 | null, mouseDir: Vec2 | null, moveDir: Vec2): AimState {
-  if (stickDir) {
-    return { dir: stickDir, aimed: true };
-  }
-  if (mouseDir) {
-    return { dir: mouseDir, aimed: true };
-  }
-  if (!a.aimed) {
-    const moving = unitOrNull(moveDir);
-    if (moving) {
-      return { dir: moving, aimed: false };
-    }
-  }
-  return a;
 }
 
 // Unit direction from the whelp to the nearest living creature within `reachPx`, or null when none is in reach or the nearest
@@ -84,18 +63,18 @@ export function nearestCreatureDir(
   return best ? unitOrNull(best) : null;
 }
 
-// Advances the aim one frame for a device with no standing aim input (touch-one-button-combat REQ-2 to REQ-4, REQ-9). It names no
+// Advances the aim one frame, for every device (touch-one-button-combat REQ-2 to REQ-4, REQ-9; shared-one-button-combat REQ-1). It names no
 // device: a manual aim (a drag past the dead zone, or a stick) wins, then the direction to a close creature, then the way the whelp
 // is moving. With none of them the aim holds. Every argument is a unit vector or null, except moveDir, which is the movement input.
 export function stepAutoAim(a: AimState, manualDir: Vec2 | null, targetDir: Vec2 | null, moveDir: Vec2): AimState {
   if (manualDir) {
-    return { dir: manualDir, aimed: true };
+    return { dir: manualDir };
   }
   if (targetDir) {
-    return { dir: targetDir, aimed: false };
+    return { dir: targetDir };
   }
   const moving = unitOrNull(moveDir);
-  return moving ? { dir: moving, aimed: false } : a;
+  return moving ? { dir: moving } : a;
 }
 
 // True when the creature's centre lies inside the cone centred on `aim` (REQ-42). The cone's half-angle is one config value.
@@ -130,4 +109,17 @@ export function nearestInAim(
     }
   });
   return best;
+}
+
+// How long the mouse stays a manual aim after it last moved (shared-one-button-combat REQ-2). Seconds left after this frame:
+// the full hold while the pointer moved over the canvas or the button is down, zero once it leaves the canvas, and otherwise
+// the old value counting down. The mouse is a manual aim exactly while this is above zero.
+export function stepMouseHold(remainingSec: number, holdSec: number, onCanvas: boolean, moved: boolean, buttonDown: boolean, dtSec: number): number {
+  if (!onCanvas) {
+    return 0;
+  }
+  if (moved || buttonDown) {
+    return holdSec;
+  }
+  return Math.max(0, remainingSec - dtSec);
 }

@@ -1,6 +1,6 @@
 // Renders the control reference (references/documents/controls.md) from the table in ./input. Pure: no Phaser, no file access.
 // `npm run controls:doc` writes the result to the file, and the controls test fails when the file is out of date.
-import { CONTROLS, KEY_LABELS, PAD_PROFILES, validateProfiles } from "./input";
+import { CONTROLS, KEY_LABELS, MOUSE_AIM_HOLD_SEC, PAD_PROFILES, validateProfiles } from "./input";
 import { TOUCH_LAYOUT, validateTouchLayout } from "./touch";
 
 function keyText(keys: readonly string[]): string {
@@ -38,7 +38,8 @@ export function renderControlsDoc(): string {
     "",
     "Notes:",
     "",
-    "- On a pad, the left stick or the D-pad moves, and the right stick aims. On the keyboard, the mouse pointer aims.",
+    `- Every device aims the same way. A manual aim wins while it is used: the right stick on a pad, the mouse pointer on the keyboard (for ${MOUSE_AIM_HOLD_SEC} s after it moves, or while the button is down), a drag on ATTACK on touch. Otherwise the whelp turns to the nearest creature in its weapon's reach, and otherwise it faces the way it moves. So the movement keys and the attack key are enough to fight.`,
+    "- On a pad, the left stick or the D-pad moves.",
     "- On a touch screen, the left stick moves and ATTACK is one button. The whelp faces the way it moves and turns to a creature in reach; holding ATTACK and dragging aims by hand. Taps on the canvas work as mouse clicks do. The touch controls show only on a phone or tablet, or with `?touch=1` in the URL.",
     "- A pad uses the column of the first model whose id text it contains. A pad that matches no model uses the standard gamepad column.",
     "- Controls the table does not list for a model keep their standard gamepad binding.",

@@ -1,7 +1,7 @@
 // Checks for the aim rules (PRD 13): the default facing, mouse and stick aim, the aim cone and the nearest-in-aim pick.
 // Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { AIM_CONE_HALF_ANGLE_DEG } from "../src/config/combat";
-import { createAimState, inAimCone, nearestCreatureDir, nearestInAim, stepAim, stepAutoAim } from "../src/state/aim";
+import { createAimState, inAimCone, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, stepMouseHold } from "../src/state/aim";
 import { findWeapon, rangePx } from "../src/state/weapons";
 import { Vec2 } from "../src/state/movement";
 
@@ -29,35 +29,10 @@ function at(angleDeg: number, dist = 10): Vec2 {
 // 0 degrees is +x (right); 90 is +y (down on screen).
 const near = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
 
-// REQ-43: no aim input yet means facing down, and movement sets the aim until an aim input does.
+// REQ-43 (now shared-one-button-combat REQ-1): the whelp starts facing down.
 {
   const start = createAimState();
-  check("REQ-43: starts facing down", near(start.dir, DOWN) && !start.aimed);
-  const held = stepAim(start, null, null, NONE);
-  check("REQ-43: attack with no input stays down", near(held.dir, DOWN));
-  const moved = stepAim(start, null, null, RIGHT);
-  check("REQ-43: moving right before any aim sets the aim right", near(moved.dir, RIGHT) && !moved.aimed);
-  const aimedLeft = stepAim(moved, LEFT, null, UP);
-  const afterMove = stepAim(aimedLeft, null, null, DOWN);
-  check("REQ-43: once aimed, movement no longer changes the aim", near(afterMove.dir, LEFT) && afterMove.aimed);
-}
-
-// REQ-40: a mouse aim sets the direction on the frame it arrives; a still pointer (null) holds it.
-{
-  const aimed = stepAim(createAimState(), null, UP, NONE);
-  check("REQ-40: mouse aim up sets the aim up", near(aimed.dir, UP) && aimed.aimed);
-  const held = stepAim(aimed, null, null, NONE);
-  check("REQ-40: no mouse input holds the aim", near(held.dir, UP));
-}
-
-// REQ-41: a stick aim sets the direction; released, it holds. The stick wins over the mouse on the same frame.
-{
-  const left = stepAim(createAimState(), LEFT, null, NONE);
-  check("REQ-41: stick pushed left sets the aim left", near(left.dir, LEFT));
-  const released = stepAim(left, null, null, NONE);
-  check("REQ-41: stick released keeps the aim left", near(released.dir, LEFT));
-  const both = stepAim(createAimState(), RIGHT, UP, NONE);
-  check("REQ-41: stick beats mouse on the same frame", near(both.dir, RIGHT));
+  check("REQ-43: starts facing down", near(start.dir, DOWN));
 }
 
 // REQ-42 and its edge cases: the cone is centred on the aim, its half-angle is the config value, and the edge on the line counts.
@@ -120,13 +95,48 @@ const near = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.a
   check("REQ-3: a tie goes to the first in the list", tie !== null && near(tie, DOWN));
   check("REQ-3: a creature on the whelp's centre gives none", nearestCreatureDir(WHELP, [{ position: { ...WHELP }, defeated: false }], reach) === null);
   const toCreature = stepAutoAim(moved, null, upRight, LEFT);
-  check("REQ-3: the creature beats the way the whelp moves", near(toCreature.dir, upRight) && !toCreature.aimed);
+  check("REQ-3: the creature beats the way the whelp moves", near(toCreature.dir, upRight));
   check("REQ-3: no creature and no move holds the aim", stepAutoAim(toCreature, null, null, NONE) === toCreature);
 
   const dragged = stepAutoAim(toCreature, DOWN, upRight, LEFT);
-  check("REQ-4: a manual aim beats a close creature and the move", near(dragged.dir, DOWN) && dragged.aimed);
+  check("REQ-4: a manual aim beats a close creature and the move", near(dragged.dir, DOWN));
   const back = stepAutoAim(dragged, null, upRight, NONE);
   check("REQ-4: back inside the dead zone hands the aim to the creature", near(back.dir, upRight));
+}
+
+// shared-one-button-combat REQ-2: the mouse is a manual aim for a second after it moves, or while the button is down.
+{
+  const hold = 1;
+  const moved = stepMouseHold(0, hold, true, true, false, 0.016);
+  check("REQ-2: a mouse move starts the full hold", moved === hold);
+  const at09 = stepMouseHold(stepMouseHold(moved, hold, true, false, false, 0.5), hold, true, false, false, 0.4);
+  check("REQ-2: still manual 0.9 s after it moved", at09 > 0, `${at09}`);
+  const at11 = stepMouseHold(at09, hold, true, false, false, 0.2);
+  check("REQ-2: auto again 1.1 s after it moved", at11 === 0);
+  check("REQ-2: the button down keeps it manual with no movement", stepMouseHold(0.1, hold, true, false, true, 0.5) === hold);
+  check("REQ-2: leaving the canvas ends it at once", stepMouseHold(0.9, hold, false, true, true, 0.016) === 0);
+  check("REQ-2: a still pointer that was never moved stays auto", stepMouseHold(0, hold, true, false, false, 0.016) === 0);
+}
+
+// shared-one-button-combat REQ-5: a pointer at a fixed world point gives a new direction as the whelp moves.
+{
+  const pointer = { x: 200, y: 100 };
+  const before = mouseAimDir({ x: 100, y: 100 }, pointer);
+  const after = mouseAimDir({ x: 200, y: 200 }, pointer);
+  check("REQ-5: the direction follows the whelp, not the move of the pointer", before !== null && after !== null && near(before, RIGHT) && near(after, UP));
+}
+
+// shared-one-button-combat REQ-3, REQ-4: a stick or a mouse direction is manual; with none, a creature then the move decide.
+{
+  const toCreature = { x: 0, y: -1 };
+  const keyboardOnly = stepAutoAim(createAimState(), null, toCreature, RIGHT);
+  check("REQ-4: no manual aim, a creature in reach wins over the move", near(keyboardOnly.dir, UP));
+  const walking = stepAutoAim(createAimState(), null, null, RIGHT);
+  check("REQ-4: no manual aim and no creature, the aim follows the move", near(walking.dir, RIGHT));
+  const stick = stepAutoAim(walking, LEFT, toCreature, RIGHT);
+  check("REQ-3: a stick past the dead zone beats the creature and the move", near(stick.dir, LEFT));
+  const released = stepAutoAim(stick, null, null, NONE);
+  check("REQ-3: released with nothing else, the aim holds", near(released.dir, LEFT));
 }
 
 console.log(failures === 0 ? "\nAll aim checks passed." : `\n${failures} aim check(s) FAILED.`);

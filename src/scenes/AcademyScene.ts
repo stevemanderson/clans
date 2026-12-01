@@ -34,7 +34,7 @@ import {
   isInContact,
   stepCreature,
 } from "../state/creature";
-import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAim, stepAutoAim } from "../state/aim";
+import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim } from "../state/aim";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
 import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
 import { rangePx, validateWeapons } from "../state/weapons";
@@ -746,14 +746,11 @@ export class AcademyScene extends Phaser.Scene {
       if (!fx.stalled) {
         p.whelp.move(frame.move, dtSec, this.whelpBlocked, fx.speedFactor);
       }
-      if (frame.autoAim) {
-        // Touch has no standing aim: a drag on ATTACK, else the nearest creature in reach, else the way it moves (touch-one-button-combat).
-        const reach = rangePx(whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan).range);
-        p.aim = stepAutoAim(p.aim, frame.stickAim, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
-      } else {
-        const mouseDir = frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null;
-        p.aim = stepAim(p.aim, frame.stickAim, mouseDir, frame.move);
-      }
+      // One aim for every device: a manual aim (a stick, a drag on ATTACK, or the mouse while it is in use), else the nearest creature
+      // in reach, else the way the whelp moves (shared-one-button-combat REQ-1).
+      const reach = rangePx(whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan).range);
+      const manual = frame.stickAim ?? (frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null);
+      p.aim = stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
       // A stalled whelp cannot swing, but its weapon cooldown still runs down.
       this.swing(p, frame, dtSec, fx.stalled);
       this.useFixture(p, frame);
