@@ -22,6 +22,10 @@ export interface WhelpColors {
 
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
+// The effect glow (Status effects 02, REQ-118): a square of the effect's colour this many pixels wider than the sprite on
+// each side, just behind it, as on creatures (entities/Creature.ts). Above creatures (9), below the whelp.
+const GLOW_PX = 2;
+const GLOW_DEPTH = WHELP_DEPTH - 0.5;
 
 // One whelp on the map (PRD 02, extended by same-screen-multiplayer-01, -03 and -04). Each whelp shows and moves a
 // party member's progress (Academy and Trials 01): its stats and inventory live in the party, outside the scene, so
@@ -33,6 +37,9 @@ export class Whelp {
   // This whelp's room chest (Academy and Trials 05, REQ-79), the same reference as its owner's party.chest.
   readonly chest: (BagStack | null)[];
   readonly sprite: Phaser.GameObjects.Image;
+  // The effect glow behind the sprite (Status effects 02). Map-space, like the sprite.
+  readonly glow: Phaser.GameObjects.Graphics;
+  private glowColor: number | null = null;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
   // Movement bounds for this whelp's map (Academy and Trials 02), set once from the grid it was made on.
@@ -63,6 +70,24 @@ export class Whelp {
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
     this.sprite = scene.add.image(this.position.x, this.position.y, spriteKey).setDepth(WHELP_DEPTH);
+    this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
+  }
+
+  // Shows the whelp's effect colour this frame (Status effects 02, REQ-118), or none. Hidden while the whelp is down.
+  showEffect(color: number | null): void {
+    const visible = color !== null && this.sprite.visible;
+    this.glow.setVisible(visible);
+    if (!visible) {
+      return;
+    }
+    this.glow.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+    if (color !== this.glowColor) {
+      this.glowColor = color;
+      const half = SPRITE_SIZE / 2 + GLOW_PX;
+      this.glow.clear();
+      this.glow.fillStyle(color, 1);
+      this.glow.fillRect(-half, -half, half * 2, half * 2);
+    }
   }
 
   // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.
@@ -78,9 +103,10 @@ export class Whelp {
 
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
   // and at any position isBlocked reports (obstacles, PRD 05).
-  move(dir: Vec2, dtSec: number, isBlocked: Blocked): void {
+  // `speedFactor` slows it while frozen (Status effects 02, REQ-118).
+  move(dir: Vec2, dtSec: number, isBlocked: Blocked, speedFactor = 1): void {
     // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
-    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats), dtSec, this.bounds, isBlocked);
+    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats) * speedFactor, dtSec, this.bounds, isBlocked);
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
   }
 }

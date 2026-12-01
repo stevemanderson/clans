@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { HudModel, HudSlot, hudModel, isCompactSlot } from "../state/hud";
 import { WhelpStats } from "../state/whelpStats";
+import { EFFECT_COLORS } from "../config/effects";
+import type { ActiveEffects } from "../state/effects";
 
 const STRIP_COLOR = 0x141826;
 const STRIP_EDGE_COLOR = 0x2c3450;
@@ -18,6 +20,8 @@ const CHAR_WIDTH_EM = 0.62;
 const READY_LABEL = "READY";
 const READY_BG_COLOR = 0x4caf50;
 const READY_TEXT_COLOR = "#0b140b";
+// Space between the effect icons, and between them and the READY badge (Status effects 02).
+const EFFECT_ICON_GAP_PX = 2;
 
 // One whelp's status strip (PRD 04, REQ-34): device slot number, HP bar and numbers, level and XP bar.
 // Each joined whelp has one. The strips share the bottom band, each in its own slot (`layout`).
@@ -37,6 +41,7 @@ export class HudStrip {
   private height = 0;
   private compact = false;
   private ready = false;
+  private effects: ActiveEffects = {};
   private model: HudModel | null = null;
   private stats: WhelpStats | null = null;
 
@@ -65,18 +70,19 @@ export class HudStrip {
       // The text format depends on the slot width, so rebuild the values now rather than leave the old format up for a frame.
       this.compact = compact;
       if (this.stats) {
-        this.model = hudModel(this.stats, compact, this.ready);
+        this.model = hudModel(this.stats, compact, this.ready, this.effects);
       }
     }
     this.redraw();
   }
 
-  // Shows the whelp's values for this frame, including whether it stands in the ready area (REQ-80).
-  // Redraws only when a value changed.
-  update(stats: WhelpStats, ready: boolean): void {
+  // Shows the whelp's values for this frame, including whether it stands in the ready area (REQ-80) and the effects on it
+  // (Status effects 02, REQ-118). Redraws only when a value changed.
+  update(stats: WhelpStats, ready: boolean, effects: ActiveEffects = {}): void {
     this.stats = stats;
     this.ready = ready;
-    const next = hudModel(stats, this.compact, ready);
+    this.effects = effects;
+    const next = hudModel(stats, this.compact, ready, effects);
     if (this.model && sameModel(this.model, next)) {
       return;
     }
@@ -107,6 +113,8 @@ export class HudStrip {
     const pad = Math.max(2, Math.round(Math.min(h, width) * 0.1));
 
     // The ready mark (REQ-80): a badge in the strip's top-right corner, sized to fit even the compact slot.
+    let badgeLeft = x + width - pad;
+    let badgeH = Math.max(6, Math.round(h * 0.16));
     if (m.ready) {
       const fontPx = Math.max(7, Math.min(Math.round(h * 0.18), Math.floor((width - pad * 2) / (READY_LABEL.length * CHAR_WIDTH_EM))));
       this.readyText.setFontSize(fontPx).setText(READY_LABEL).setVisible(true);
@@ -115,9 +123,20 @@ export class HudStrip {
       g.fillStyle(READY_BG_COLOR, 1);
       g.fillRect(x + width - pad - bw, top + pad, bw, bh);
       this.readyText.setPosition(x + width - pad - 2, top + pad + 1);
+      badgeLeft -= bw + EFFECT_ICON_GAP_PX;
+      badgeH = bh;
     } else {
       this.readyText.setVisible(false);
     }
+    // One small square per effect on the whelp, in its effect's colour, to the left of the READY badge (Status effects 02, REQ-118).
+    const icon = badgeH;
+    m.effects.forEach((kind, i) => {
+      const ix = badgeLeft - (i + 1) * icon - i * EFFECT_ICON_GAP_PX;
+      g.fillStyle(STRIP_EDGE_COLOR, 1);
+      g.fillRect(ix - 1, top + pad - 1, icon + 2, icon + 2);
+      g.fillStyle(EFFECT_COLORS[kind], 1);
+      g.fillRect(ix, top + pad, icon, icon);
+    });
     let left: number;
     let hpLine: string;
     if (this.compact) {
@@ -194,6 +213,7 @@ function sameModel(a: HudModel, b: HudModel): boolean {
     a.hpFraction === b.hpFraction &&
     a.levelXpText === b.levelXpText &&
     a.xpFraction === b.xpFraction &&
-    a.ready === b.ready
+    a.ready === b.ready &&
+    a.effects.join() === b.effects.join()
   );
 }

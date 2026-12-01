@@ -40,12 +40,13 @@ import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
 import { EffectDef } from "../config/effects";
-import { applyEffect, rollsEffect, stepEffects } from "../state/effects";
+import { ActiveEffects, applyEffect, effectColor, NO_EFFECTS, rollsEffect, stepEffects } from "../state/effects";
+import { enemyAttack, enemyDamageTaken, enemyHitDamage } from "../state/enemy-attack";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
-import { findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
+import { enemyWeapon, findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
@@ -83,6 +84,8 @@ interface Player {
   owner: number;
   // The member's clan (Clans 01), whose attributes change this whelp's hits (Clans 02).
   clan: Clan;
+  // Status effects on the whelp from enemy hits (Status effects 02, REQ-118). Scene-only: cleared when it goes down.
+  effects: ActiveEffects;
   whelp: Whelp;
   attack: AttackState;
   aim: AimState;
@@ -98,6 +101,13 @@ interface LiveProjectile {
   effect?: EffectDef;
   // The shooter's clan on-hit effects, rolled on the hit too (Clans 02, REQ-129).
   clanEffects: EffectDef[];
+}
+
+// One enemy projectile in flight (Status effects 02). Its damage is the enemy's raw hit; the whelp's Defence comes off when it lands.
+interface EnemyProjectile {
+  state: ProjectileState;
+  shape: Projectile;
+  effect?: EffectDef;
 }
 
 // Loot lying on the map, with the whelp that earned it and the tile it lies on (PRD 16, REQ-64).
@@ -180,6 +190,8 @@ export class AcademyScene extends Phaser.Scene {
   private poisonedBy: (Whelp | undefined)[] = [];
   // Spit projectiles in flight. A whelp's own projectiles are cleared when it respawns (PRD 14).
   private projectiles: LiveProjectile[] = [];
+  // Enemy projectiles in flight (Status effects 02, REQ-117). They hit whelps only, and fly on when their target goes down.
+  private enemyProjectiles: EnemyProjectile[] = [];
   // Loot on the map, dropped when a bag was full at a defeat (PRD 16, REQ-64). Each waits for its owner to walk onto it.
   private groundLoot: GroundDrop[] = [];
   // The hits landed this frame, in frame order. The first hit on each creature is the one credited (REQ-32 edge case).
@@ -249,6 +261,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hitBy = [];
     this.poisonedBy = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
     this.groundLoot = [];
     this.frameHits = [];
     this.trialSeconds = 0;
@@ -385,6 +398,7 @@ export class AcademyScene extends Phaser.Scene {
     this.movePlayers(dtSec);
     this.pickUpLoot();
     this.stepProjectiles(dtSec);
+    this.stepEnemyProjectiles(dtSec);
     this.creditFrameHits();
     this.stepCreatures(dtSec);
     this.settleDefeats(dtSec);
@@ -393,6 +407,7 @@ export class AcademyScene extends Phaser.Scene {
       this.respawnCreatures(dtSec);
     }
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i], this.time.now / 1000));
+    this.players.forEach((p) => p.whelp.showEffect(effectColor(p.effects, this.time.now / 1000)));
     if (this.checkTrialEnd()) {
       return;
     }
@@ -651,14 +666,27 @@ export class AcademyScene extends Phaser.Scene {
   // (REQ-35). The hits of the frame are credited once all whelps have acted (REQ-32).
   private movePlayers(dtSec: number): void {
     for (const p of this.players) {
-      const frame = this.actions.frame(p.device);
-      if (!frame || p.respawn !== null) {
+      if (p.respawn !== null) {
         continue;
       }
-      p.whelp.move(frame.move, dtSec, this.whelpBlocked);
+      // The whelp's effects step first (Status effects 02, REQ-118): poison takes HP, ignoring Defence, freeze slows it,
+      // and while stalled it neither moves nor attacks. A whelp that poison brings to 0 goes down in settleDefeats.
+      const fx = stepEffects(p.effects, dtSec);
+      p.effects = fx.effects;
+      if (fx.poisonDamage > 0) {
+        takeDamage(p.whelp.stats, fx.poisonDamage);
+      }
+      const frame = this.actions.frame(p.device);
+      if (!frame) {
+        continue;
+      }
+      if (!fx.stalled) {
+        p.whelp.move(frame.move, dtSec, this.whelpBlocked, fx.speedFactor);
+      }
       const mouseDir = frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null;
       p.aim = stepAim(p.aim, frame.stickAim, mouseDir, frame.move);
-      this.swing(p, frame, dtSec);
+      // A stalled whelp cannot swing, but its weapon cooldown still runs down.
+      this.swing(p, frame, dtSec, fx.stalled);
       this.useFixture(p, frame);
     }
   }
@@ -696,12 +724,12 @@ export class AcademyScene extends Phaser.Scene {
   // its reach and inside the aim cone (REQ-42, REQ-45). A ranged attack, the bow, fires one projectile along the aim (REQ-46).
   // The attack is decided first, so a creature's HP is down before the outcome is decided. A melee swing with no creature is a miss.
   // A safe map has no creatures and no loot, so the attack input does nothing on it (Academy and Trials 02, scope).
-  private swing(p: Player, frame: DeviceFrame, dtSec: number): void {
+  private swing(p: Player, frame: DeviceFrame, dtSec: number, stalled = false): void {
     if (this.map.safe) {
       return;
     }
     const weapon = equippedWeapon(p.whelp.inventory);
-    const swing = stepAttack(p.attack, dtSec, frame.down.has("attack"), weapon.cooldownSec);
+    const swing = stepAttack(p.attack, dtSec, !stalled && frame.down.has("attack"), weapon.cooldownSec);
     p.attack = swing.attack;
     if (!swing.swung) {
       return;
@@ -829,8 +857,11 @@ export class AcademyScene extends Phaser.Scene {
   // Each living creature's effects step first (Status effects 01), even with no whelp up: poison deals its damage, and
   // freeze and lightning set how the creature moves this frame. A tick that takes the creature to 0 HP is the killing
   // blow, so its poisoner gets the credit (edge cases); a hit this frame that already took it to 0 keeps it (REQ-32).
+  // An armed creature (Status effects 02, REQ-117) attacks with its weapon instead of by contact.
   private stepCreatures(dtSec: number): void {
-    const targets = this.players.filter((p) => p.respawn === null).map((p) => p.whelp);
+    // A whelp brought to 0 HP earlier this frame (e.g. by poison) goes down in settleDefeats, so it is no target already.
+    const up = this.players.filter((p) => p.respawn === null && p.whelp.stats.hp > 0);
+    const targets = up.map((p) => p.whelp);
     const positions = targets.map((w) => w.position);
     this.creatureStates = this.creatureStates.map((before, i) => {
       if (before.defeated) {
@@ -849,13 +880,73 @@ export class AcademyScene extends Phaser.Scene {
       if (targets.length === 0) {
         return c;
       }
-      const target = targets[nearestWhelpIndex(c.position, positions)];
+      const targetPlayer = up[nearestWhelpIndex(c.position, positions)];
+      const target = targetPlayer.whelp;
       const step = stepCreature(c, target.position, dtSec, this.creatureEnv, fx);
-      if (step.hit) {
-        takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, target.stats.defence));
+      const weapon = enemyWeapon(c.type);
+      if (!weapon) {
+        if (step.hit) {
+          takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, target.stats.defence));
+        }
+        return step.state;
       }
-      return step.state;
+      const attack = enemyAttack(step.state, target.position, weapon, dtSec, this.blockedTiles, fx.stalled);
+      const state = { ...step.state, attackCooldownSec: attack.attackCooldownSec };
+      if (attack.attacked) {
+        this.enemyStrike(state, targetPlayer, weapon);
+      }
+      return state;
     });
+  }
+
+  // An armed creature's swing or shot at its target whelp (Status effects 02, REQ-117). A melee weapon hits that whelp at
+  // once, drawn with the whelp's swing arc; a ranged one fires a projectile at the whelp's position.
+  private enemyStrike(c: CreatureState, target: Player, weapon: WeaponDef): void {
+    const raw = enemyHitDamage(c.type, weapon);
+    const reach = rangePx(weapon.range);
+    if (weapon.kind === "melee") {
+      playSwingArc(this, c.position, target.whelp.position, reach, this.hudCamera);
+      this.hitWhelp(target, raw, weapon.effect);
+      return;
+    }
+    const to = { x: target.whelp.position.x - c.position.x, y: target.whelp.position.y - c.position.y };
+    const dist = Math.hypot(to.x, to.y) || 1;
+    const state = createProjectile(c.position, { x: to.x / dist, y: to.y / dist }, weapon, raw, reach, "enemy");
+    const shape = new Projectile(this);
+    shape.show(state);
+    this.hudCamera.ignore(shape.objects);
+    this.enemyProjectiles.push({ state, shape, effect: weapon.effect });
+  }
+
+  // An enemy hit on a whelp (REQ-117, REQ-118): the raw damage less its Defence, then the weapon's effect if its roll passes.
+  private hitWhelp(target: Player, raw: number, effect: EffectDef | undefined): void {
+    takeDamage(target.whelp.stats, enemyDamageTaken(raw, target.whelp.stats.defence));
+    if (effect && rollsEffect(effect)) {
+      target.effects = applyEffect(target.effects, effect);
+    }
+  }
+
+  // Each enemy projectile moves one frame. It stops at a wall, at the first whelp that is up (which takes the hit), at the map
+  // edge or at the end of its reach. It never hits a creature. Past the pause gate, so menus freeze it.
+  private stepEnemyProjectiles(dtSec: number): void {
+    const { width, height } = mapSizePx(this.map);
+    // A whelp at 0 HP that has not gone down yet this frame is passed over too, so the shot flies on (edge cases).
+    const targets = this.players.map((p) => ({ position: p.whelp.position, defeated: p.respawn !== null || p.whelp.stats.hp <= 0 }));
+    const alive: EnemyProjectile[] = [];
+    for (const live of this.enemyProjectiles) {
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, targets, width, height);
+      if (step.hitIndex >= 0) {
+        this.hitWhelp(this.players[step.hitIndex], live.state.damage, live.effect);
+      }
+      if (step.state) {
+        live.state = step.state;
+        live.shape.show(step.state);
+        alive.push(live);
+      } else {
+        live.shape.destroy();
+      }
+    }
+    this.enemyProjectiles = alive;
   }
 
   // A whelp at 0 HP falls and is off the map until its timer runs out (REQ-35). The shared creatures keep their HP, so one whelp
@@ -867,6 +958,8 @@ export class AcademyScene extends Phaser.Scene {
         p.respawn = WHELP_RESPAWN_SEC;
         p.attack = createAttackState();
         p.whelp.setDown(true);
+        // A down whelp carries no effects, so it respawns clean (Status effects 02, edge cases).
+        p.effects = NO_EFFECTS;
       }
     }
 
@@ -943,6 +1036,7 @@ export class AcademyScene extends Phaser.Scene {
     this.clearProjectilesOf(p.whelp);
     p.respawn = null;
     p.whelp.setDown(false);
+    p.effects = NO_EFFECTS;
   }
 
   // The open tile nearest `from` that no other whelp holds (REQ-28, edge cases). Pass `exclude` to ignore that whelp.
@@ -964,7 +1058,7 @@ export class AcademyScene extends Phaser.Scene {
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
-    this.hudCamera.ignore(whelp.sprite);
+    this.hudCamera.ignore([whelp.sprite, whelp.glow]);
     this.cameras.main.ignore(strip.objects);
     this.layoutHud(this.scale.width, this.scale.height);
     return whelp;
@@ -996,7 +1090,7 @@ export class AcademyScene extends Phaser.Scene {
   // computed once a frame by computeReady().
   private updateHud(): void {
     this.hudStrips.forEach((strip, i) => {
-      strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false);
+      strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false, this.players[i]?.effects);
     });
   }
 
@@ -1075,7 +1169,7 @@ export class AcademyScene extends Phaser.Scene {
 }
 
 function newPlayer(owner: number, member: PartyMember, whelp: Whelp): Player {
-  return { device: member.device, owner, clan: findClan(member.clan), whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
+  return { device: member.device, owner, clan: findClan(member.clan), effects: NO_EFFECTS, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
 }
 
 // The world point at the centre of a tile.

@@ -1,6 +1,8 @@
 import { HUD_COMPACT_BELOW_PX, HUD_MAX_STRIP_PX, HUD_MIN_STRIP_PX, HUD_STRIP_RATIO } from "../config/hud";
 import { xpToNextLevel } from "./xp";
 import { WhelpStats } from "./whelpStats";
+import { EFFECT_KINDS, EffectKind } from "../config/effects";
+import type { ActiveEffects } from "./effects";
 
 // Pure HUD rules (PRD 04, REQ-34). No Phaser import, so the values can be checked without a renderer.
 
@@ -42,12 +44,15 @@ export interface HudModel {
   xpFraction: number;
   // Whether this whelp's strip shows the ready mark (Academy and Trials 06, REQ-80): placeholder, the word READY.
   ready: boolean;
+  // The effects on the whelp, in EFFECT_KINDS order (Status effects 02, REQ-118). The strip shows one icon for each.
+  effects: EffectKind[];
 }
 
 // Derives a whelp's HUD values from its state. Read every frame, so a change shows the same frame.
 // At the cap the XP bar is full and the text reads MAX in place of the next threshold (PRD 08).
 // `compact` gives the short text for a narrow slot (PRD 02): "HP 12/20" and "Lv2 30/60".
-export function hudModel(stats: WhelpStats, compact = false, ready = false): HudModel {
+export function hudModel(stats: WhelpStats, compact = false, ready = false, active: ActiveEffects = {}): HudModel {
+  const effects = EFFECT_KINDS.filter((k) => active[k] !== undefined);
   const next = xpToNextLevel(stats.level);
   const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
   const hpFraction = fraction(stats.hp, stats.maxHp);
@@ -58,6 +63,7 @@ export function hudModel(stats: WhelpStats, compact = false, ready = false): Hud
       levelXpText: compact ? `Lv${stats.level} MAX` : `Lv ${stats.level}  XP MAX`,
       xpFraction: 1,
       ready,
+      effects,
     };
   }
   return {
@@ -66,6 +72,7 @@ export function hudModel(stats: WhelpStats, compact = false, ready = false): Hud
     levelXpText: compact ? `Lv${stats.level} ${stats.xp}/${next}` : `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
     xpFraction: fraction(stats.xp, next),
     ready,
+    effects,
   };
 }
 

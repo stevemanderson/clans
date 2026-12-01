@@ -6,7 +6,8 @@ import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 const TEXT_COLOR = "#e8edf5";
 const FONT_FAMILY = "monospace";
 
-// The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage and speed (roam and chase).
+// The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage, speed (roam and chase)
+// and weapon (Status effects 02, REQ-119).
 // A type the group has not defeated yet shows "???" in their place (PRD 12b, REQ-100).
 // Read-only: the page draws from the enemy type table and the seen record, and takes no input. Every input does nothing
 // here, so cancel closes the menu.

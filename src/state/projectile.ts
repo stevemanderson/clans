@@ -1,5 +1,6 @@
 // Projectile rules for ranged weapons (PRD 14, spit). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { CREATURE_SIZE } from "../config/creature";
+import { WHELP_SIZE } from "../config/whelp";
 import { TILE_SIZE } from "../config/map";
 import { PROJECTILE_RADIUS_PX, WeaponDef } from "../config/weapons";
 import { boxHitsBlockedTile } from "./obstacles";
@@ -9,8 +10,13 @@ import { length, Vec2 } from "./movement";
 const SAMPLE_PX = 1;
 // Reach left below this is float rounding, not reach (see stepProjectile).
 const REACH_EPSILON_PX = 1e-9;
-// A creature is touched when the projectile's centre comes within the creature's half-size plus the projectile radius.
+// A target is touched when the projectile's centre comes within the target's half-size plus the projectile radius.
 const CREATURE_TOUCH_PX = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
+const WHELP_TOUCH_PX = WHELP_SIZE / 2 + PROJECTILE_RADIUS_PX;
+
+// Who fired a projectile (Status effects 02). A whelp's shots hit creatures, an enemy's hit whelps, and neither hits its
+// own side: the caller passes the other side as the targets.
+export type ProjectileSide = "whelp" | "enemy";
 
 export interface ProjectileState {
   position: Vec2;
@@ -19,8 +25,10 @@ export interface ProjectileState {
   speedPx: number;
   // Distance left before the projectile is removed at the end of its reach (REQ-46).
   reachLeftPx: number;
-  // Damage to the first creature it hits: the whelp's Attack total when it was fired (PRD 17, REQ-68).
+  // Damage to the first target it hits: the shooter's Attack total when it was fired (PRD 17, REQ-68). For an enemy's shot,
+  // the whelp's Defence comes off when it lands (Status effects 02, REQ-117).
   damage: number;
+  side: ProjectileSide;
 }
 
 export interface ProjectileStep {
@@ -37,7 +45,15 @@ export interface ProjectileTarget {
 
 // A projectile fired from `origin` along `dir` (a unit vector), with the weapon's speed (REQ-46), the whelp's Range total in
 // pixels as its reach (PRD 17, REQ-69), and the whelp's Attack total as its damage (PRD 17, REQ-68).
-export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, damage: number, reachPx: number): ProjectileState {
+// `side` is the shooter's side: a whelp's by default, or an enemy's (Status effects 02).
+export function createProjectile(
+  origin: Vec2,
+  dir: Vec2,
+  weapon: WeaponDef,
+  damage: number,
+  reachPx: number,
+  side: ProjectileSide = "whelp",
+): ProjectileState {
   if (weapon.kind !== "ranged" || !weapon.projectileSpeedPx) {
     throw new Error(`Weapon ${weapon.name} is not a ranged weapon with a projectile speed. Fix config/weapons.ts.`);
   }
@@ -47,6 +63,7 @@ export function createProjectile(origin: Vec2, dir: Vec2, weapon: WeaponDef, dam
     speedPx: weapon.projectileSpeedPx,
     reachLeftPx: reachPx,
     damage,
+    side,
   };
 }
 
@@ -64,7 +81,7 @@ export function stepProjectile(
   const move = Math.min(p.speedPx * dtSec, p.reachLeftPx);
   const end: Vec2 = { x: p.position.x + p.dir.x * move, y: p.position.y + p.dir.y * move };
 
-  const touch = firstTouch(p.position, end, blocked, targets);
+  const touch = firstTouch(p.position, end, blocked, targets, p.side === "enemy" ? WHELP_TOUCH_PX : CREATURE_TOUCH_PX);
   if (touch.kind === "obstacle") {
     return { state: null, hitIndex: -1 };
   }
@@ -84,7 +101,13 @@ type Touch = { kind: "none" } | { kind: "obstacle" } | { kind: "creature"; index
 
 // The first thing the path from a to b touches, walking it in small steps: an obstacle tile, or else a living creature.
 // Where both are at the same step, the obstacle wins, since the projectile stops at the wall first.
-function firstTouch(a: Vec2, b: Vec2, blocked: ReadonlySet<string>, targets: ReadonlyArray<ProjectileTarget>): Touch {
+function firstTouch(
+  a: Vec2,
+  b: Vec2,
+  blocked: ReadonlySet<string>,
+  targets: ReadonlyArray<ProjectileTarget>,
+  touchPx: number,
+): Touch {
   const steps = Math.max(1, Math.ceil(length({ x: b.x - a.x, y: b.y - a.y }) / SAMPLE_PX));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -99,7 +122,7 @@ function firstTouch(a: Vec2, b: Vec2, blocked: ReadonlySet<string>, targets: Rea
         return;
       }
       const dist = length({ x: c.position.x - point.x, y: c.position.y - point.y });
-      if (dist <= CREATURE_TOUCH_PX && dist < bestDist) {
+      if (dist <= touchPx && dist < bestDist) {
         best = index;
         bestDist = dist;
       }

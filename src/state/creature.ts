@@ -31,6 +31,8 @@ export interface CreatureState {
   retargetInSec: number;
   // Time until the creature can hit the whelp again. Zero means it can hit now.
   cooldownSec: number;
+  // An armed creature's weapon cooldown (Status effects 02), stepped by enemyAttack() in state/enemy-attack.ts.
+  attackCooldownSec: number;
   // Time spent engaged without moving, e.g. wedged on a wall corner.
   stuckSec: number;
   // Set after the creature gives up a stuck engagement. Cleared when the whelp leaves engagement range.
@@ -117,6 +119,7 @@ export function createCreatureState(spawn: Vec2, type: EnemyType, pickTarget: ()
     target: pickTarget(),
     retargetInSec: CREATURE_RETARGET_SEC,
     cooldownSec: 0,
+    attackCooldownSec: 0,
     stuckSec: 0,
     gaveUp: false,
     hp: type.maxHp,
@@ -209,6 +212,7 @@ export function stepCreature(
           hp: c.hp,
           defeated: c.defeated,
           effects: c.effects,
+          attackCooldownSec: c.attackCooldownSec,
         }
       : {
           type: c.type,
@@ -222,6 +226,7 @@ export function stepCreature(
           hp: c.hp,
           defeated: c.defeated,
           effects: c.effects,
+          attackCooldownSec: c.attackCooldownSec,
         },
     hit,
   };

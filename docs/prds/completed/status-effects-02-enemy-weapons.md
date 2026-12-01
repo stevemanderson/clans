@@ -1,6 +1,6 @@
 # PRD: Status effects 02: Enemy weapons
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Creatures only bump into whelps for contact damage. They can't carry a weapon, so nothing can poison, freeze or stall a whelp, and every enemy fights the same way.
