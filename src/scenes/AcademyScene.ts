@@ -387,22 +387,27 @@ export class AcademyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = delta / 1000;
     this.actions.update();
+    // A held direction repeats only while a menu, a page or a list is up. Each branch below says so for the next frame.
+    this.actions.setMenuOpen(false);
 
     // While the Trial select menu is open, nothing else runs, and neither the pause menu nor a chest can open
     // (Academy and Trials 07, REQ-81, edge cases).
     if (this.phase === "trialSelect") {
+      this.actions.setMenuOpen(true);
       this.updateTrialSelect();
       return;
     }
     // The Countdown phase (Academy and Trials 08, REQ-83) also freezes play; a cancel returns to Trial select
     // rather than the Academy, so it is kept separate from the trialSelect branch above.
     if (this.phase === "countdown") {
+      this.actions.setMenuOpen(true);
       this.updateCountdown(dtSec);
       return;
     }
     // The results and failure screens hold play still, and the pause menu can't open over them, since this returns
     // before the menu gate (Academy and Trials 12, edge cases). The Trial timer stops with them.
     if (this.phase === "results" || this.phase === "failed") {
+      this.actions.setMenuOpen(true);
       this.updateResults();
       return;
     }
@@ -410,13 +415,8 @@ export class AcademyScene extends Phaser.Scene {
     // While the menu, a chest or the shop is open, nothing else runs: no whelp moves, and every creature holds still
     // (PRD 09, REQ-27; Academy and Trials 05, REQ-79; Shop 02, REQ-108). Each gets the opener's presses, so it
     // responds only to that device (REQ-36), and only one of them is ever open at once.
-    if (this.updateMenu()) {
-      return;
-    }
-    if (this.updateChest()) {
-      return;
-    }
-    if (this.updateShop()) {
+    if (this.updateMenu() || this.updateChest() || this.updateShop()) {
+      this.actions.setMenuOpen(true);
       return;
     }
 

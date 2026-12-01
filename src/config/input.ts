@@ -128,3 +128,8 @@ export const STICK_DEAD_ZONE = 0.2;
 // Seconds the mouse stays a manual aim after it last moved over the canvas (shared-one-button-combat REQ-2). Holding the left
 // button keeps it manual too. After that the aim goes back to the nearest creature in reach, or the way the whelp moves.
 export const MOUSE_AIM_HOLD_SEC = 1;
+
+// Holding a direction in a menu steps once at once, then after MENU_REPEAT_DELAY_SEC again every MENU_REPEAT_INTERVAL_SEC
+// until it is let go (menu-hold-to-repeat REQ-1). Placeholders, to be tuned in play.
+export const MENU_REPEAT_DELAY_SEC = 0.35;
+export const MENU_REPEAT_INTERVAL_SEC = 0.09;

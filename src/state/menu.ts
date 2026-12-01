@@ -102,6 +102,69 @@ export function nearestInDirection(from: number, points: readonly Point[], dir: 
   return best;
 }
 
+// A held direction's repeat clock for one frame (menu-hold-to-repeat REQ-1, REQ-2, REQ-7). `heldSec` is how long it has been held
+// before this frame, or null when it was not held; `down` is whether it is held now. Returns the clock for next frame (null once
+// let go) and whether the direction steps again this frame. The press itself is not counted here (newPresses finds it): the first
+// repeat is when the hold passes `delaySec`, then one every `intervalSec`. A frame longer than the interval gives one step, so the
+// cursor never jumps.
+export function stepRepeat(
+  heldSec: number | null,
+  down: boolean,
+  dtSec: number,
+  delaySec: number,
+  intervalSec: number,
+): { heldSec: number | null; step: boolean } {
+  if (!down) {
+    return { heldSec: null, step: false };
+  }
+  if (heldSec === null) {
+    return { heldSec: 0, step: false };
+  }
+  const now = heldSec + dtSec;
+  if (now < delaySec) {
+    return { heldSec: now, step: false };
+  }
+  const interval = Math.max(intervalSec, 0.001); // an interval of 0 or less would divide by zero
+  const index = (t: number): number => (t < delaySec ? -1 : Math.floor((t - delaySec) / interval));
+  return { heldSec: now, step: index(now) > index(heldSec) };
+}
+
+// The repeat clocks of every held direction, one per key (a device and a direction, say "pad:0:up"), so two devices or two
+// directions never share a clock (menu-hold-to-repeat REQ-3). A clock starts only on a real press made while a menu is up, so a
+// direction held from before the menu opened, or from before the scene started, never repeats until it is let go and pressed again.
+export class RepeatClocks {
+  private readonly held = new Map<string, number>();
+
+  // One frame for one key. `down` is whether it is held, `active` whether a menu is up, and `newPress` whether it went down this
+  // frame. Returns true when the key steps again this frame. The press itself is not a repeat.
+  step(key: string, down: boolean, active: boolean, newPress: boolean, dtSec: number, delaySec: number, intervalSec: number): boolean {
+    if (!down || !active) {
+      this.held.delete(key);
+      return false;
+    }
+    if (newPress) {
+      this.held.set(key, 0);
+      return false;
+    }
+    const before = this.held.get(key);
+    if (before === undefined) {
+      return false; // held since before the menu was up: waits for a new press
+    }
+    const next = stepRepeat(before, true, dtSec, delaySec, intervalSec);
+    this.held.set(key, next.heldSec ?? 0);
+    return next.step;
+  }
+
+  // Forgets every key that starts with `prefix`, such as a device that has gone.
+  forget(prefix: string): void {
+    for (const key of [...this.held.keys()]) {
+      if (key.startsWith(prefix)) {
+        this.held.delete(key);
+      }
+    }
+  }
+}
+
 // The actions that went down this frame: held now, and not held last frame. On the first frame after a scene starts
 // there is no last frame, so a button still held from the screen before (a confirm that dismissed the results screen)
 // is not a new press: it counts only once it is let go and pressed again. Otherwise a whelp starting beside its own

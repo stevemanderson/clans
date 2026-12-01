@@ -4,6 +4,8 @@ import {
   ButtonAction,
   DirectionAction,
   KEYBOARD_BINDINGS,
+  MENU_REPEAT_DELAY_SEC,
+  MENU_REPEAT_INTERVAL_SEC,
   MOUSE_AIM_HOLD_SEC,
   STICK_DEAD_ZONE,
   gamepadButtonIndex,
@@ -12,10 +14,11 @@ import { TOUCH_DEVICE } from "../config/players";
 import { TouchReading, touchControls } from "./TouchControls";
 import { pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
-import { newPresses } from "../state/menu";
+import { newPresses, RepeatClocks } from "../state/menu";
 import { stepMouseHold } from "../state/aim";
 import { length, Vec2 } from "../state/movement";
 
+const DIRECTIONS: readonly DirectionAction[] = ["up", "down", "left", "right"];
 const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
 
 // One device's input for this frame (same-screen-multiplayer-01). Game logic reads these, never a key name or button index.
@@ -46,6 +49,9 @@ export class InputActions {
   private readonly frames = new Map<DeviceId, DeviceFrame>();
   // What each device held last frame, to find the presses.
   private readonly downLast = new Map<DeviceId, Set<ActionName>>();
+  // The repeat clock of each device's directions (menu-hold-to-repeat). A clock starts only on a press made while a menu is up.
+  private readonly repeats = new RepeatClocks();
+  private menuOpen = false;
   // True until the first update of this scene has run. A button held from the previous scene is not a press then.
   private firstFrame = true;
   // Mouse aim: the pointer counts only while it is over the canvas, and as a manual aim only for MOUSE_AIM_HOLD_SEC after it moves
@@ -104,6 +110,12 @@ export class InputActions {
     }
   };
 
+  // The scene says whether a menu, a page or a list is up, for the next frame's direction repeats. Repeats exist only there. It
+  // takes effect one frame late, which is harmless: play reads no direction press, and a clock only starts on a press.
+  setMenuOpen(open: boolean): void {
+    this.menuOpen = open;
+  }
+
   // Devices that can act this frame: the keyboard, every connected joystick, and the touch controls where they exist.
   devices(): DeviceId[] {
     return [...this.frames.keys()];
@@ -144,6 +156,7 @@ export class InputActions {
     for (const device of [...this.downLast.keys()]) {
       if (!this.frames.has(device)) {
         this.downLast.delete(device);
+        this.repeats.forget(`${device}:`);
       }
     }
     this.firstFrame = false;
@@ -152,8 +165,21 @@ export class InputActions {
   private record(device: DeviceId, part: Omit<DeviceFrame, "pressed">): void {
     const last = this.downLast.get(device) ?? new Set<ActionName>();
     const pressed = newPresses(part.down, last, this.firstFrame);
+    this.addRepeats(device, part.down, pressed);
     this.downLast.set(device, new Set(part.down));
     this.frames.set(device, { ...part, pressed });
+  }
+
+  // A direction held in a menu steps again after the delay and then every interval (menu-hold-to-repeat REQ-1 to REQ-4). Only the
+  // four directions repeat, each on its own clock per device. The repeat is added to this frame's presses.
+  private addRepeats(device: DeviceId, down: ReadonlySet<ActionName>, pressed: Set<ActionName>): void {
+    const dtSec = this.scene.game.loop.delta / 1000;
+    for (const dir of DIRECTIONS) {
+      const newPress = pressed.has(dir);
+      if (this.repeats.step(`${device}:${dir}`, down.has(dir), this.menuOpen, newPress, dtSec, MENU_REPEAT_DELAY_SEC, MENU_REPEAT_INTERVAL_SEC)) {
+        pressed.add(dir);
+      }
+    }
   }
 
   // The keyboard and the mouse (the mouse is the keyboard device's pointer).
