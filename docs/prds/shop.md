@@ -52,7 +52,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | # | PRD | Adds |
 |---|---|---|
 | 01 | [Gold and prices](completed/shop-01-gold-and-prices.md) | A buy price on every item, a sell price of half, and each player's gold shown on the inventory page |
-| 02 | [Shopkeeper and shop page](shop-02-shopkeeper.md) | The shopkeeper in the Academy, the two-grid shop page, buying and selling, one player at a time |
+| 02 | [Shopkeeper and shop page](completed/shop-02-shopkeeper.md) | The shopkeeper in the Academy, the two-grid shop page, buying and selling, one player at a time |
 | 03 | [Restock after a Trial](shop-03-restock.md) | Each completed Trial adds gold and items to the shopkeeper, from that Trial's config |
 
 ### Requirements

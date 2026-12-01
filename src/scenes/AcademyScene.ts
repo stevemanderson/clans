@@ -14,6 +14,7 @@ import { GoalPanel } from "../entities/GoalPanel";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
+import { ShopContext, ShopPage } from "../entities/ShopPage";
 import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
 import { ResultsScreen } from "../entities/ResultsScreen";
@@ -55,6 +56,7 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, findMember, Party, PartyMember } from "../state/party";
+import { createShop, Shop, validateShopConfig } from "../state/shop";
 import { clanHitEffects, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
@@ -218,6 +220,13 @@ export class AcademyScene extends Phaser.Scene {
   private chest!: ChestPage;
   // The player whose device opened a chest (Academy and Trials 05, REQ-79), or null while none is open.
   private chestOwner: Player | null = null;
+  // The shop record (Shop 02, REQ-107): the shopkeeper's gold and stock. Lives outside the scene and rides through
+  // init data like the completed set, so it is as the group left it after a Trial.
+  private shop!: Shop;
+  private shopContext!: ShopContext;
+  private shopPage!: ShopPage;
+  // The player whose device opened the shop (Shop 02, REQ-108), or null while it is closed.
+  private shopOwner: Player | null = null;
   // The group phase (Academy and Trials 07, REQ-81, REQ-82): every joined whelp is always in the same phase.
   // Set from the map on create; moves to "trialSelect" when every joined whelp is ready, and to "trial" by
   // restarting the scene on the picked Trial's map.
@@ -243,10 +252,18 @@ export class AcademyScene extends Phaser.Scene {
   // The lobby also picks the map to run (Academy and Trials 02, REQ-95). A Trial run passes its Trial instead, and
   // plays that Trial's map (Academy and Trials 09, REQ-84). Started with neither, this plays the first Trial.
   // The group's completed Trials ride along the same way (Academy and Trials 10, REQ-97), empty when not given, and
-  // so do the enemy types it has seen (PRD 12b, REQ-99).
-  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef; completed?: ReadonlySet<string>; seen?: ReadonlySet<string> }): void {
+  // so do the enemy types it has seen (PRD 12b, REQ-99) and the shop (Shop 02, REQ-107), fresh from config when not given.
+  init(data?: {
+    party?: Party;
+    map?: MapDef;
+    trial?: TrialDef;
+    completed?: ReadonlySet<string>;
+    seen?: ReadonlySet<string>;
+    shop?: Shop;
+  }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
     this.completed = data?.completed ?? new Set();
+    this.shop = data?.shop ?? createShop();
     this.seen = data?.seen ?? new Set();
     this.trial = data?.trial ?? (data?.map ? null : TRIALS[0]);
     this.map = this.trial?.map ?? data!.map!;
@@ -259,6 +276,7 @@ export class AcademyScene extends Phaser.Scene {
     this.players = [];
     this.menuOwner = null;
     this.chestOwner = null;
+    this.shopOwner = null;
     this.hitBy = [];
     this.poisonedBy = [];
     this.projectiles = [];
@@ -284,6 +302,7 @@ export class AcademyScene extends Phaser.Scene {
     validateWeapons();
     validateItems();
     validateTrials();
+    validateShopConfig();
     // The map definition drives size, obstacles, start and respawn tiles, and creature spawns (Academy and Trials 02, REQ-95).
     validateMap(this.map);
     const spawn = this.map.start;
@@ -296,6 +315,10 @@ export class AcademyScene extends Phaser.Scene {
       { kind: "bed" as const, owner: dorm.owner, tile: dorm.bed },
       { kind: "chest" as const, owner: dorm.owner, tile: dorm.chest },
     ]);
+    // The shopkeeper has no owner, so any whelp can use it (Shop 02, REQ-104).
+    if (this.map.shopkeeper) {
+      this.fixtures.push({ kind: "shop", owner: null, tile: this.map.shopkeeper });
+    }
 
     // Roam targets are open tile centres.
     const roamTiles = openTileCentres(blockedTiles, grid, TILE_SIZE);
@@ -322,6 +345,8 @@ export class AcademyScene extends Phaser.Scene {
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
+    this.shopContext = { member: null, shop: this.shop }; // Set to the opener's member and clan when the shop opens (REQ-104).
+    this.shopPage = new ShopPage(this, this.shopContext);
     this.trialSelect = new TrialSelect(this, TRIALS, this.completed);
     this.goalPanel = this.trial ? new GoalPanel(this, this.trial.goals.length) : null;
     this.results = new ResultsScreen(this, this.party.map((m) => m.color));
@@ -329,6 +354,7 @@ export class AcademyScene extends Phaser.Scene {
     this.cameras.main.ignore([
       ...this.menu.objects,
       ...this.chest.objects,
+      ...this.shopPage.objects,
       ...this.trialSelect.objects,
       ...(this.goalPanel?.objects ?? []),
       ...this.results.objects,
@@ -381,13 +407,16 @@ export class AcademyScene extends Phaser.Scene {
       return;
     }
 
-    // While the menu or a chest is open, nothing else runs: no whelp moves, and every creature holds still
-    // (PRD 09, REQ-27; Academy and Trials 05, REQ-79). Each gets the opener's presses, so it responds only to
-    // that device (REQ-36), and only one of the two is ever open at once.
+    // While the menu, a chest or the shop is open, nothing else runs: no whelp moves, and every creature holds still
+    // (PRD 09, REQ-27; Academy and Trials 05, REQ-79; Shop 02, REQ-108). Each gets the opener's presses, so it
+    // responds only to that device (REQ-36), and only one of them is ever open at once.
     if (this.updateMenu()) {
       return;
     }
     if (this.updateChest()) {
+      return;
+    }
+    if (this.updateShop()) {
       return;
     }
 
@@ -430,8 +459,8 @@ export class AcademyScene extends Phaser.Scene {
   // True while the menu is open.
   private updateMenu(): boolean {
     if (!this.menuOwner) {
-      // A whelp that is down cannot open the menu (REQ-35), and a chest already open takes the one page there is.
-      if (!this.chestOwner) {
+      // A whelp that is down cannot open the menu (REQ-35), and a chest or the shop already open takes the one page there is.
+      if (!this.pageOpen()) {
         const opener = this.players.find((p) => p.respawn === null && this.actions.frame(p.device)?.pressed.has("menu"));
         if (opener) {
           this.openMenu(opener);
@@ -492,6 +521,36 @@ export class AcademyScene extends Phaser.Scene {
   private closeChest(): void {
     this.chestOwner = null;
     this.chest.closeChest();
+  }
+
+  // True while any full-screen page is open: the pause menu, a chest or the shop. Only one is ever open (REQ-108).
+  private pageOpen(): boolean {
+    return this.menuOwner !== null || this.chestOwner !== null || this.shopOwner !== null;
+  }
+
+  // One shop page at a time, like a chest (Shop 02, REQ-108). Only the opener's device drives it. Cancel closes the
+  // submenu first, then the page.
+  private updateShop(): boolean {
+    if (!this.shopOwner) {
+      return false;
+    }
+    const close = this.shopPage.frame(menuPresses(this.actions.frame(this.shopOwner.device)));
+    if (close) {
+      this.closeShop();
+    }
+    return true;
+  }
+
+  private openShop(owner: Player): void {
+    this.shopOwner = owner;
+    this.shopContext.member = findMember(this.party, owner.device) ?? null;
+    this.shopContext.clan = owner.clan;
+    this.shopPage.openShop();
+  }
+
+  private closeShop(): void {
+    this.shopOwner = null;
+    this.shopPage.closeShop();
   }
 
   // Each joined whelp's readiness this frame, with the re-enter rule applied (Academy and Trials 06, REQ-80;
@@ -578,7 +637,7 @@ export class AcademyScene extends Phaser.Scene {
   // the map's start tile (create(), the same placement a map with no dorms already uses). The restart builds every
   // monster afresh at full HP, so each run starts fresh (Academy and Trials 09).
   private startTrial(trial: TrialDef): void {
-    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed, seen: this.seen });
+    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed, seen: this.seen, shop: this.shop });
   }
 
   // Each goal's progress this frame (REQ-87), from which monsters and boss are down. Empty on a map that is not a Trial.
@@ -660,7 +719,7 @@ export class AcademyScene extends Phaser.Scene {
         restoreFullHp(p.whelp.stats);
       }
     }
-    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed, seen: this.seen });
+    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed, seen: this.seen, shop: this.shop });
   }
 
   // Each joined whelp moves, aims, swings and uses a fixture from its own device (REQ-30). A device that is not
@@ -696,8 +755,9 @@ export class AcademyScene extends Phaser.Scene {
   // The use action (Academy and Trials 04, REQ-78; extended by Academy and Trials 05, REQ-79): on a confirm
   // press, a whelp next to a fixture (any of the eight tiles around it) uses the nearest one, if it owns it.
   // Using a fixture that is not this whelp's own does nothing. A bed heals its owner to full HP and shows
-  // "Rested" feedback, even already at full HP. A chest opens the chest page, unless one is already open this
-  // frame (two owners could otherwise both use their own chest in the same frame's player loop).
+  // "Rested" feedback, even already at full HP. A chest opens the chest page, and the shopkeeper the shop page (Shop 02,
+  // REQ-104), unless a page is already open this frame: two whelps could otherwise both open one in the same frame's
+  // player loop, and the first in the loop wins.
   private useFixture(p: Player, frame: DeviceFrame): void {
     if (!frame.pressed.has("confirm")) {
       return;
@@ -709,8 +769,10 @@ export class AcademyScene extends Phaser.Scene {
     if (fixture.kind === "bed") {
       restoreFullHp(p.whelp.stats);
       playRestedText(this, p.whelp.position, this.hudCamera);
-    } else if (fixture.kind === "chest" && !this.chestOwner) {
+    } else if (fixture.kind === "chest" && !this.pageOpen()) {
       this.openChest(p);
+    } else if (fixture.kind === "shop" && !this.pageOpen()) {
+      this.openShop(p);
     }
   }
 
@@ -1124,6 +1186,7 @@ export class AcademyScene extends Phaser.Scene {
     this.layoutHud(width, height);
     this.menu.layout(width, height);
     this.chest.layout(width, height);
+    this.shopPage.layout(width, height);
     this.trialSelect.layout(width, height);
     this.results.layout(width, height);
     if (this.goalPanel) {

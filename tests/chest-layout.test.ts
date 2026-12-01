@@ -36,6 +36,12 @@ check("a 6-row page fits 1280 by 720", fits(1280, 720, 6));
 check("a 6-row page on 1280 by 720 keeps the menus' font", chestPageFontPx(1280, 720, 6) === 29);
 check("a 12-row page on 1280 by 720 shrinks the font", chestPageFontPx(1280, 720, 12) < 29);
 
+// Shop 02: the shop page has a gold line above its 6-row grids and three detail lines below (five text lines in all).
+for (const [w, h] of [[1280, 720], [800, 450]]) {
+  const font = chestPageFontPx(w, h, 6, 5);
+  check(`the shop page fits ${w} by ${h}`, Math.ceil(font * chestPageHeightEm(6, 5)) <= h - GUTTER_PX * 2, `font ${font}px`);
+}
+
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);
   process.exit(1);

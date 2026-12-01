@@ -242,6 +242,31 @@ check("the academy has a ready area", (ACADEMY.readyArea ?? []).length > 0);
   check("the error names the map", (message ?? "").includes(SMALL_MAP.name), message ?? "no error");
 }
 
+// Shop 02, REQ-104: the Academy's shopkeeper is in the hall, clear of the dorms and the ready area, and reachable.
+{
+  const keeper = ACADEMY.shopkeeper!;
+  check("the academy has a shopkeeper", ACADEMY.shopkeeper !== undefined);
+  check(
+    "the shopkeeper blocks movement",
+    ACADEMY.obstacles.some((o) => o.kind === "shopkeeper" && o.col === keeper.col && o.row === keeper.row),
+  );
+  const moveTo = (tile: { col: number; row: number }): MapDef => ({
+    ...ACADEMY,
+    shopkeeper: tile,
+    obstacles: [...ACADEMY.obstacles.filter((o) => o.kind !== "shopkeeper"), { kind: "shopkeeper" as const, ...tile }],
+  });
+  const inDorm = errorOf(() => validateMap(moveTo({ col: 4, row: 3 })));
+  check("a shopkeeper inside a dorm fails at startup", (inDorm ?? "").includes("inside dorm 1"), inDorm ?? "no error");
+  const noObstacle = errorOf(() => validateMap({ ...ACADEMY, obstacles: ACADEMY.obstacles.filter((o) => o.kind !== "shopkeeper") }));
+  check("a shopkeeper with no obstacle fails at startup", (noObstacle ?? "").includes("no \"shopkeeper\" obstacle"), noObstacle ?? "no error");
+  const outside = errorOf(() => validateMap({ ...ACADEMY, shopkeeper: { col: 99, row: 3 } }));
+  check("a shopkeeper outside the map fails at startup", (outside ?? "").includes("outside the map"), outside ?? "no error");
+  const ringed = moveTo({ col: 11, row: 8 });
+  const walls = [-1, 0, 1].flatMap((dc) => [-1, 0, 1].filter((dr) => dc !== 0 || dr !== 0).map((dr) => ({ kind: "wall" as const, col: 11 + dc, row: 8 + dr })));
+  const sealed = errorOf(() => validateMap({ ...ringed, obstacles: [...ringed.obstacles, ...walls] }));
+  check("a walled-in shopkeeper fails at startup", (sealed ?? "").includes("shopkeeper"), sealed ?? "no error");
+}
+
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);
   process.exit(1);

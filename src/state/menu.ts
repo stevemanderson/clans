@@ -101,3 +101,11 @@ export function nearestInDirection(from: number, points: readonly Point[], dir: 
   });
   return best;
 }
+
+// The actions that went down this frame: held now, and not held last frame. On the first frame after a scene starts
+// there is no last frame, so a button still held from the screen before (a confirm that dismissed the results screen)
+// is not a new press: it counts only once it is let go and pressed again. Otherwise a whelp starting beside its own
+// chest would open it.
+export function newPresses<T>(down: ReadonlySet<T>, last: ReadonlySet<T>, firstFrame: boolean): Set<T> {
+  return firstFrame ? new Set<T>() : new Set([...down].filter((name) => !last.has(name)));
+}

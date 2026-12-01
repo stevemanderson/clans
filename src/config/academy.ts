@@ -88,6 +88,10 @@ export const ACADEMY_DORMS: readonly DormRoom[] = [
   { owner: 3, tiles: floor(18, 21, 13, 15), spawn: { col: 19, row: 14 }, bed: { col: 21, row: 14 }, chest: { col: 18, row: 14 } },
 ];
 
+// The shopkeeper (Shop 02, REQ-104): in the main hall, outside the dorm rooms and clear of the ready area. Any
+// whelp's confirm input next to it (any of the eight tiles around it) opens the shop page. It blocks movement.
+export const ACADEMY_SHOPKEEPER: MapTile = { col: 11, row: 3 };
+
 // Walls: the outer boundary (with the front door gap) and each dorm room's ring (with its doorway gap), plus
 // each dorm's bed (Academy and Trials 04, REQ-78) and chest (Academy and Trials 05, REQ-79), which block
 // movement like any other obstacle. Checked at startup by validateMap() in state/maps.ts: every dorm and the
@@ -101,4 +105,5 @@ export const ACADEMY_OBSTACLES: readonly ObstaclePlacement[] = [
   ...wallRing(17, 22, 12, 16, DORM4_GAP),
   ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "bed", col: dorm.bed.col, row: dorm.bed.row })),
   ...ACADEMY_DORMS.map((dorm): ObstaclePlacement => ({ kind: "chest", col: dorm.chest.col, row: dorm.chest.row })),
+  { kind: "shopkeeper", col: ACADEMY_SHOPKEEPER.col, row: ACADEMY_SHOPKEEPER.row },
 ];

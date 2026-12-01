@@ -3,11 +3,12 @@
 import { MapTile } from "../config/maps";
 import { TileCoord } from "./obstacles";
 
-// One usable fixture: a bed or a chest. owner is the dorm it belongs to (REQ-78, REQ-79 edge cases: using
-// another player's fixture, or an unowned room's, does nothing).
+// One usable fixture: a bed, a chest or the shopkeeper. owner is the dorm it belongs to (REQ-78, REQ-79 edge cases:
+// using another player's fixture, or an unowned room's, does nothing). The shopkeeper has no owner (null): any whelp
+// can use it (Shop 02, REQ-104).
 export interface Fixture {
-  kind: "bed" | "chest";
-  owner: number;
+  kind: "bed" | "chest" | "shop";
+  owner: number | null;
   tile: MapTile;
 }
 
@@ -53,7 +54,7 @@ export function nearestFixture(whelpTile: TileCoord, fixtures: readonly Fixture[
   return best;
 }
 
-// True when `owner` (the whelp's join order) owns this fixture.
+// True when `owner` (the whelp's join order) may use this fixture: it owns it, or the fixture has no owner.
 export function ownsFixture(owner: number, fixture: Fixture): boolean {
-  return fixture.owner === owner;
+  return fixture.owner === null || fixture.owner === owner;
 }
