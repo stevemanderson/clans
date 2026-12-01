@@ -1,6 +1,6 @@
 # PRD: Shop 03: Restock after a Trial
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 The shopkeeper's gold and stock are finite (slice 02). Once players have sold enough, the shopkeeper runs out of gold, and nothing new ever comes in.

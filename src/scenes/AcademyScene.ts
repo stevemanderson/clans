@@ -56,7 +56,7 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, findMember, Party, PartyMember } from "../state/party";
-import { createShop, Shop, validateShopConfig } from "../state/shop";
+import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
 import { clanHitEffects, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
@@ -676,11 +676,13 @@ export class AcademyScene extends Phaser.Scene {
   // The Trial is complete (REQ-87, REQ-97): the results screen shows (Academy and Trials 12, REQ-90), and once it
   // is dismissed the group returns to its dorm rooms, keeping its progress, with the Trial in the completed set.
   // Each player gets the Trial's reward items now, the first time the group completes it (Academy and Trials 13,
-  // REQ-91): into the bag, else their chest, else dropped. A repeat run gives none.
+  // REQ-91): into the bag, else their chest, else dropped. A repeat run gives none. The Trial's shop restock is added
+  // on every completion (Shop 03, REQ-109), to the shop record the group takes home.
   private completeTrial(trial: TrialDef): void {
     this.completedOnReturn = markCompleted(this.completed, trial.id);
     const rewards = giveTrialRewards(this.party, trial.rewardItems, !this.completed.has(trial.id));
-    this.showResults(trial, "complete", rewards);
+    const restocked = restockShop(this.shop, trial.shopRestock);
+    this.showResults(trial, "complete", rewards, restocked);
   }
 
   // The Trial failed (REQ-98): every whelp is down. The failure screen shows (Academy and Trials 12, REQ-92), and once
@@ -693,12 +695,12 @@ export class AcademyScene extends Phaser.Scene {
 
   // Opens the results or failure screen with the run's time and each player's XP gained (REQ-90, REQ-92). Play stops
   // from this frame: update() returns before anything moves while the phase is "results" or "failed".
-  private showResults(trial: TrialDef, outcome: TrialOutcome, rewards: RewardGrant[][] = []): void {
+  private showResults(trial: TrialDef, outcome: TrialOutcome, rewards: RewardGrant[][] = [], shopRestocked = false): void {
     this.phase = outcome === "complete" ? "results" : "failed";
     // update() skips the HUD on the frame the Trial ends, and play stays frozen after it, so draw the strips once
     // here: they show under the screen with this frame's final HP and XP, not the frame before's.
     this.updateHud();
-    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp, rewards), outcome === "complete");
+    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp, rewards, shopRestocked), outcome === "complete");
   }
 
   // Any joined device's confirm press dismisses the screen and sends the group home (REQ-93). A press, not a held

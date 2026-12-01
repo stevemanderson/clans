@@ -23,4 +23,4 @@
 - `src/input/InputActions.ts` and `src/state/menu.ts` (`newPresses`), with a check in `tests/controls.test.ts`
 - `tests/shop.test.ts` (new), `tests/fixtures.test.ts`, `tests/maps.test.ts`, `tests/chest-layout.test.ts`, `package.json` (test list)
 
-**Links:** [PRD Shop 02](../../docs/prds/completed/shop-02-shopkeeper.md), [Shop series](../../docs/prds/shop.md), [Shop 01: Gold and prices](2026-12-01-shop-01-gold-and-prices.md), [Academy and Trials 05: chest](../../docs/prds/completed/academy-and-trials-05-chest.md)
+**Links:** [PRD Shop 02](../../docs/prds/completed/shop-02-shopkeeper.md), [Shop series](../../docs/prds/completed/shop.md), [Shop 01: Gold and prices](2026-12-01-shop-01-gold-and-prices.md), [Academy and Trials 05: chest](../../docs/prds/completed/academy-and-trials-05-chest.md)

@@ -30,6 +30,8 @@ export class ResultsScreen {
   private readonly time: Phaser.GameObjects.Text;
   private readonly players: Phaser.GameObjects.Text[];
   private readonly items: Phaser.GameObjects.Text[];
+  // "The shop has new stock" (Shop 03, REQ-109), hidden when empty.
+  private readonly shopLine: Phaser.GameObjects.Text;
   private readonly hint: Phaser.GameObjects.Text;
   private isOpen = false;
   private width = 0;
@@ -48,8 +50,9 @@ export class ResultsScreen {
     this.items = playerColors.map((color) =>
       scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: cssColor(color), align: "center" }).setDepth(MENU_TEXT_DEPTH),
     );
+    this.shopLine = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: COMPLETE_COLOR }).setDepth(MENU_TEXT_DEPTH);
     this.hint = scene.add.text(0, 0, HINT_TEXT, { fontFamily: FONT_FAMILY, color: HINT_COLOR }).setDepth(MENU_TEXT_DEPTH);
-    this.objects = [this.g, this.title, this.heading, this.time, ...this.players, ...this.items, this.hint];
+    this.objects = [this.g, this.title, this.heading, this.time, ...this.players, ...this.items, this.shopLine, this.hint];
     this.setVisible(false);
   }
 
@@ -61,6 +64,7 @@ export class ResultsScreen {
     this.time.setText(summary.time);
     this.players.forEach((text, i) => text.setText(summary.players[i] ?? ""));
     this.items.forEach((text, i) => text.setText(summary.items[i] ?? ""));
+    this.shopLine.setText(summary.shopLine);
     this.redraw();
   }
 
@@ -77,6 +81,7 @@ export class ResultsScreen {
   private setVisible(visible: boolean): void {
     this.objects.forEach((o) => (o as Phaser.GameObjects.Graphics).setVisible(visible));
     this.items.forEach((t) => t.setVisible(visible && t.text !== ""));
+    this.shopLine.setVisible(visible && this.shopLine.text !== "");
   }
 
   // The body size, with the heading larger and the hint smaller.
@@ -86,6 +91,7 @@ export class ResultsScreen {
     this.time.setFontSize(fontPx);
     this.players.forEach((t) => t.setFontSize(fontPx));
     this.items.forEach((t) => t.setFontSize(Math.max(8, Math.round(fontPx * 0.85))));
+    this.shopLine.setFontSize(fontPx);
     this.hint.setFontSize(Math.max(8, Math.round(fontPx * 0.75)));
   }
 
@@ -123,6 +129,7 @@ export class ResultsScreen {
         { text, gapBefore: i === 0 ? blockGap : lineGap },
         ...(this.items[i].text !== "" ? [{ text: this.items[i], gapBefore: lineGap }] : []),
       ]),
+      ...(this.shopLine.text !== "" ? [{ text: this.shopLine, gapBefore: blockGap }] : []),
       { text: this.hint, gapBefore: blockGap },
     ];
     const contentW = Math.max(...rows.map((r) => r.text.width));

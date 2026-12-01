@@ -19,4 +19,4 @@
 - `src/entities/MenuPage.ts` (`MenuContext.gold`), `src/entities/InventoryPage.ts` (gold line, sell price), `src/scenes/AcademyScene.ts` (`openMenu`, falling back to `START_GOLD`)
 - `tests/prices.test.ts` (new), `tests/party.test.ts` (gold kept across a lookup), `tests/equipment.test.ts` and `tests/armour.test.ts` (test items get a price), `package.json` (test list)
 
-**Links:** [PRD Shop 01](../../docs/prds/completed/shop-01-gold-and-prices.md), [Shop series](../../docs/prds/shop.md), [Academy and Trials 01: party outlives the scene](2026-11-30-academy-and-trials-01-party-state.md), [Status effects 03](2026-12-01-status-effects-03-armour-resistances.md)
+**Links:** [PRD Shop 01](../../docs/prds/completed/shop-01-gold-and-prices.md), [Shop series](../../docs/prds/completed/shop.md), [Academy and Trials 01: party outlives the scene](2026-11-30-academy-and-trials-01-party-state.md), [Status effects 03](2026-12-01-status-effects-03-armour-resistances.md)

@@ -58,6 +58,9 @@ export function grantRunXp(runXp: number[], player: number, stats: WhelpStats, a
   return reached;
 }
 
+// The results screen line after a Trial that restocked the shop (Shop 03, REQ-109).
+export const SHOP_RESTOCK_TEXT = "The shop has new stock";
+
 // The text of the results or failure screen (REQ-90, REQ-92): the Trial's name, the outcome, the run's time, and one
 // line per player with the XP gained in this run. Under each player's XP line, the reward items they got and where
 // each went (Academy and Trials 13, REQ-91): empty, so no line shows, on a failure or when they got none.
@@ -67,6 +70,8 @@ export interface RunSummary {
   time: string;
   players: string[];
   items: string[];
+  // "The shop has new stock" after a completed Trial whose restock added anything (Shop 03, REQ-109), else empty.
+  shopLine: string;
 }
 
 export function runSummary(
@@ -75,6 +80,7 @@ export function runSummary(
   elapsedSec: number,
   runXp: readonly number[],
   rewards: readonly (readonly RewardGrant[])[] = [],
+  shopRestocked = false,
 ): RunSummary {
   return {
     trialName,
@@ -82,5 +88,6 @@ export function runSummary(
     time: `Time ${formatTrialTime(elapsedSec)}`,
     players: runXp.map((xp, i) => `Player ${i + 1}  +${xp} XP`),
     items: runXp.map((_, i) => (outcome === "complete" ? rewardLine(rewards[i] ?? []) : "")),
+    shopLine: outcome === "complete" && shopRestocked ? SHOP_RESTOCK_TEXT : "",
   };
 }

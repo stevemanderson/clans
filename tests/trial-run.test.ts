@@ -115,6 +115,14 @@ function check(name: string, ok: boolean, detail = ""): void {
   check("a player who gained no XP shows 0", failed.players[0] === "Player 1  +0 XP", failed.players[0]);
 }
 
+// Shop 03, REQ-109: "The shop has new stock" shows only on a completed Trial whose restock added something.
+{
+  check("a restocked completion says the shop has new stock", runSummary("T", "complete", 1, [0], [], true).shopLine === "The shop has new stock");
+  check("a completion that added nothing shows no shop line", runSummary("T", "complete", 1, [0], [], false).shopLine === "");
+  check("a failure shows no shop line", runSummary("T", "failed", 1, [0], [], true).shopLine === "");
+  check("a summary given no restock flag shows no shop line", runSummary("T", "complete", 1, [0]).shopLine === "");
+}
+
 if (failures > 0) {
   console.error(`${failures} check(s) failed`);
   process.exit(1);

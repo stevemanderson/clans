@@ -18,6 +18,14 @@ export interface TrialReward {
   count: number;
 }
 
+// What a completed Trial adds to the shop (Shop 03, REQ-109): gold for the shopkeeper, and items for its stock, listed
+// like reward items. Added on every completion, not only the first (restockShop() in state/shop.ts).
+export interface ShopRestock {
+  // A whole number of 0 or more.
+  gold: number;
+  items: readonly TrialReward[];
+}
+
 // One Trial. Its map (slice 02's map definition) holds the size and obstacles, the start tile (`map.start`) and the
 // monster spawns (`map.creatureSpawns`), so the map checks cover them. A Trial's map has no gate: a defeated whelp
 // respawns at the start tile (REQ-88).
@@ -31,6 +39,8 @@ export interface TrialDef {
   // One or more.
   goals: readonly TrialGoalType[];
   rewardItems: readonly TrialReward[];
+  // Optional: what each completed run adds to the shop. A Trial without one changes nothing there.
+  shopRestock?: ShopRestock;
 }
 
 // The training ground (PRD 01 and 05), the first Trial's map. Its layout and monsters are unchanged by the move into
@@ -88,6 +98,8 @@ export const TRIALS: readonly TrialDef[] = [
       { item: "whelp-scale", count: 5 },
       { item: "frost-shield", count: 1 },
     ],
+    // Placeholder restock for playtesting (Shop 03, open question).
+    shopRestock: { gold: 50, items: [{ item: "sword", count: 1 }] },
   },
   {
     id: "brute-den",
@@ -106,5 +118,6 @@ export const TRIALS: readonly TrialDef[] = [
       { item: "leather-leggings", count: 1 },
       { item: "leather-boots", count: 1 },
     ],
+    shopRestock: { gold: 150, items: [{ item: "pike", count: 1 }] },
   },
 ];

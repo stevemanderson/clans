@@ -2,6 +2,7 @@
 // Plain functions with no Phaser import, so every trade and refusal is testable without a renderer. The shop record
 // lives outside the scene and rides through scene init data like the completed set, so it outlasts a Trial.
 import { SHOP_CELLS, SHOP_START_GOLD, SHOP_START_STOCK } from "../config/shop";
+import type { ShopRestock } from "../config/trials";
 import { ItemDef, itemDef, ITEMS } from "../config/items";
 import { addToCells, BagStack } from "./inventory";
 import type { PartyMember } from "./party";
@@ -119,4 +120,22 @@ export function sell(member: PartyMember, shop: Shop, cell: number, amount: Trad
   shop.gold -= pay;
   member.gold += pay;
   return null;
+}
+
+// Adds a Trial's restock to the shop (Shop 03, REQ-109): its gold, and its items, topping up matching stacks first and
+// then filling empty cells. Items that don't fit are lost, and the gold is still added. A Trial with no restock changes
+// nothing. Returns true when the shop gained anything, for the results screen's "new stock" line.
+export function restockShop(shop: Shop, restock: ShopRestock | undefined): boolean {
+  if (!restock) {
+    return false;
+  }
+  let added = restock.gold > 0;
+  shop.gold += restock.gold;
+  for (const entry of restock.items) {
+    const item = itemDef(entry.item);
+    if (addToCells(shop.stock, item, entry.count) < entry.count) {
+      added = true;
+    }
+  }
+  return added;
 }

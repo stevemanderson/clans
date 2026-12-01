@@ -61,6 +61,19 @@ function validateTrial(trial: TrialDef, items: readonly ItemDef[]): void {
       throw new Error(`reward "${reward.item}" needs a count of at least 1.`);
     }
   }
+  // Shop 03, REQ-109: a restock has whole-number gold of 0 or more and items that exist, each with a count of 1 or more.
+  const restock = trial.shopRestock;
+  if (restock) {
+    if (!Number.isInteger(restock.gold) || restock.gold < 0) {
+      throw new Error(`its shop restock gold must be a whole number of 0 or more, not ${restock.gold}. Fix it in config/trials.ts.`);
+    }
+    for (const entry of restock.items) {
+      itemDef(entry.item, items);
+      if (!Number.isInteger(entry.count) || entry.count < 1) {
+        throw new Error(`shop restock "${entry.item}" needs a count of at least 1.`);
+      }
+    }
+  }
 }
 
 // Checks the Trial table at startup (REQ-84): at least one entry, no two sharing an id, and each entry passes

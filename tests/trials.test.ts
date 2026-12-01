@@ -100,6 +100,12 @@ bad("an unknown boss enemy type", { ...GOOD, boss: { col: 1, row: 5, type: "nope
 bad("a boss on an obstacle", { ...GOOD, boss: { col: 3, row: 3, type: "blob" } }, "on an obstacle");
 bad("a boss on a monster's tile", { ...GOOD, boss: { col: 5, row: 5, type: "blob" } }, "listed twice");
 bad("an unknown reward item", { ...GOOD, rewardItems: [{ item: "nope", count: 1 }] }, '"nope"');
+bad("an unknown shop restock item", { ...GOOD, shopRestock: { gold: 0, items: [{ item: "nope", count: 1 }] } }, '"nope"');
+bad("a shop restock count of zero", { ...GOOD, shopRestock: { gold: 0, items: [{ item: "sword", count: 0 }] } }, "count");
+bad("a negative shop restock gold", { ...GOOD, shopRestock: { gold: -1, items: [] } }, "restock gold");
+bad("a fractional shop restock gold", { ...GOOD, shopRestock: { gold: 1.5, items: [] } }, "restock gold");
+check("a Trial with a good restock passes", errorOf(() => validateTrials([{ ...GOOD, shopRestock: { gold: 5, items: [{ item: "sword", count: 1 }] } }])) === null);
+check("the shipped Trials each restock the shop", TRIALS.every((t) => t.shopRestock !== undefined && t.shopRestock.gold > 0));
 bad("a reward count of zero", { ...GOOD, rewardItems: [{ item: "whelp-scale", count: 0 }] }, "count");
 bad("a safe map", { ...GOOD, map: { ...SMALL_MAP, creatureSpawns: [], safe: true } }, "safe");
 bad("a Trial map with a respawn tile", { ...GOOD, map: { ...SMALL_MAP, respawn: { col: 1, row: 2 } } }, "respawn");

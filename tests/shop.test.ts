@@ -5,7 +5,7 @@ import { BAG_CELLS, itemDef } from "../src/config/items";
 import { SHOP_CELLS, SHOP_START_GOLD, SHOP_START_STOCK } from "../src/config/shop";
 import { addItem, BagStack } from "../src/state/inventory";
 import { createPartyMember, PartyMember } from "../src/state/party";
-import { buy, createShop, sell, Shop, validateShopConfig } from "../src/state/shop";
+import { buy, createShop, restockShop, sell, Shop, validateShopConfig } from "../src/state/shop";
 
 let failures = 0;
 
@@ -42,6 +42,10 @@ function count(grid: readonly (BagStack | null)[], id: string): number {
 function snapshot(m: PartyMember, shop: Shop): string {
   const cells = (g: readonly (BagStack | null)[]) => g.map((s) => (s ? `${s.item.id}:${s.count}` : "-")).join(",");
   return `${m.gold}|${shop.gold}|${cells(m.inventory.bag)}|${cells(shop.stock)}`;
+}
+
+function snapshotStock(shop: Shop): string {
+  return shop.stock.map((s) => (s ? `${s.item.id}:${s.count}` : "-")).join(",");
 }
 
 // REQ-107: the shop starts from config.
@@ -198,6 +202,38 @@ function snapshot(m: PartyMember, shop: Shop): string {
   buy(m, shop, 0, "one");
   sell(m, shop, m.inventory.bag.findIndex((s) => s?.item.id === "sword"), "one");
   check("a buy and sell back loses gold", m.gold < 20, `${m.gold}`);
+}
+
+// Shop 03, REQ-109: a restock adds gold, tops up matching stacks first, then fills empty cells.
+{
+  const shop = createShop(10, [{ itemId: "whelp-scale", count: 99 }]);
+  const added = restockShop(shop, { gold: 50, items: [{ item: "whelp-scale", count: 3 }, { item: "sword", count: 1 }] });
+  check("a restock reports that it added something", added);
+  check("a restock adds its gold", shop.gold === 60, `${shop.gold}`);
+  check("a restock tops up the matching stack first", shop.stock[0]?.count === 100, `${shop.stock[0]?.count}`);
+  check("the rest of the stack takes the next empty cell", shop.stock[1]?.item.id === "whelp-scale" && shop.stock[1].count === 2);
+  check("a new item fills the next empty cell", shop.stock[2]?.item.id === "sword" && shop.stock[2].count === 1);
+  restockShop(shop, { gold: 50, items: [] });
+  check("every restock counts, so the gold rises again", shop.gold === 110, `${shop.gold}`);
+}
+
+// A full grid loses the items that don't fit, and the gold is still added.
+{
+  const shop = createShop(0, [{ itemId: "sword", count: 2 }], 2);
+  const before = snapshotStock(shop);
+  const added = restockShop(shop, { gold: 25, items: [{ item: "pike", count: 1 }] });
+  check("a full grid still adds the gold", shop.gold === 25, `${shop.gold}`);
+  check("a full grid loses the items that don't fit", snapshotStock(shop) === before);
+  check("gold alone still counts as new stock", added);
+  check("items that all fail to fit with no gold add nothing", restockShop(shop, { gold: 0, items: [{ item: "pike", count: 1 }] }) === false);
+}
+
+// An empty restock, or none at all, changes nothing.
+{
+  const shop = createShop();
+  const before = `${shop.gold}|${snapshotStock(shop)}`;
+  check("a Trial with no restock adds nothing", restockShop(shop, undefined) === false && `${shop.gold}|${snapshotStock(shop)}` === before);
+  check("an empty restock adds nothing", restockShop(shop, { gold: 0, items: [] }) === false && `${shop.gold}|${snapshotStock(shop)}` === before);
 }
 
 console.log(failures === 0 ? "All shop checks passed" : `${failures} check(s) failed`);
