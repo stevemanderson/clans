@@ -3,6 +3,8 @@
 import { ItemDef } from "../config/items";
 import { WHELP_BASE_RANGE } from "../config/stats";
 import { WEAPONS, WeaponDef } from "../config/weapons";
+import { EffectDef } from "../config/effects";
+import { effectText } from "./effects";
 import { equippedWeapon, Inventory } from "./inventory";
 import { findWeapon } from "./weapons";
 import { WhelpStats } from "./whelpStats";
@@ -16,6 +18,8 @@ export interface WhelpTotals {
   range: number;
   // The gear part of the Range total, shown in brackets on the Stats tab (REQ-70).
   rangeBonus: number;
+  // The weapon's status effect, if any (Status effects 01). The Stats tab shows it.
+  effect?: EffectDef;
 }
 
 // The totals with the weapon in the whelp's weapon slot (REQ-66).
@@ -26,6 +30,7 @@ export function whelpTotals(stats: WhelpStats, inv: Inventory, table: readonly W
     attackBonus: weapon.attackBonus,
     range: WHELP_BASE_RANGE + weapon.range,
     rangeBonus: weapon.range,
+    effect: weapon.effect,
   };
 }
 
@@ -35,5 +40,7 @@ export function itemGearLines(item: ItemDef, table: readonly WeaponDef[] = WEAPO
     return [];
   }
   const weapon = findWeapon(item.weaponId, table);
-  return [`Attack +${weapon.attackBonus}`, `Range ${weapon.range}`];
+  const lines = [`Attack +${weapon.attackBonus}`, `Range ${weapon.range}`];
+  // The weapon's effect, e.g. `Poison 100%` (Status effects 01).
+  return weapon.effect ? [...lines, effectText(weapon.effect)] : lines;
 }

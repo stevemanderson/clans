@@ -39,6 +39,8 @@ import { createProjectile, ProjectileState, stepProjectile } from "../state/proj
 import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
+import { EffectDef } from "../config/effects";
+import { applyEffect, rollsEffect, stepEffects } from "../state/effects";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
@@ -89,6 +91,8 @@ interface LiveProjectile {
   state: ProjectileState;
   shape: Projectile;
   owner: Whelp;
+  // The weapon's status effect, applied to the creature the projectile hits (Status effects 01, REQ-110).
+  effect?: EffectDef;
 }
 
 // Loot lying on the map, with the whelp that earned it and the tile it lies on (PRD 16, REQ-64).
@@ -167,6 +171,8 @@ export class AcademyScene extends Phaser.Scene {
   private creatureEnv!: CreatureEnv;
   // The whelp credited with each creature's defeat, set from the hits of each frame (kill credit, PRD 13 interim; REQ-32).
   private hitBy: (Whelp | undefined)[] = [];
+  // The whelp whose hit last poisoned each creature (Status effects 01). A poison tick that defeats a creature credits it.
+  private poisonedBy: (Whelp | undefined)[] = [];
   // Spit projectiles in flight. A whelp's own projectiles are cleared when it respawns (PRD 14).
   private projectiles: LiveProjectile[] = [];
   // Loot on the map, dropped when a bag was full at a defeat (PRD 16, REQ-64). Each waits for its owner to walk onto it.
@@ -236,6 +242,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuOwner = null;
     this.chestOwner = null;
     this.hitBy = [];
+    this.poisonedBy = [];
     this.projectiles = [];
     this.groundLoot = [];
     this.frameHits = [];
@@ -380,7 +387,7 @@ export class AcademyScene extends Phaser.Scene {
     if (!this.trial) {
       this.respawnCreatures(dtSec);
     }
-    this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
+    this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i], this.time.now / 1000));
     if (this.checkTrialEnd()) {
       return;
     }
@@ -711,6 +718,7 @@ export class AcademyScene extends Phaser.Scene {
       damageCreature(this.creatureStates[target], totals.attack);
       this.creatures[target].flash();
       this.frameHits.push({ creature: target, by: p.whelp });
+      this.applyHitEffect(target, weapon.effect, p.whelp);
     }
   }
 
@@ -722,7 +730,7 @@ export class AcademyScene extends Phaser.Scene {
     shape.show(state);
     // Map-space object: the HUD camera must not draw it on the strip (see create).
     this.hudCamera.ignore(shape.objects);
-    this.projectiles.push({ state, shape, owner: p.whelp });
+    this.projectiles.push({ state, shape, owner: p.whelp, effect: weapon.effect });
   }
 
   // Each projectile in flight moves one frame. It is removed on a wall, on the first living creature it touches (that creature takes the
@@ -737,6 +745,7 @@ export class AcademyScene extends Phaser.Scene {
         damageCreature(this.creatureStates[step.hitIndex], live.state.damage);
         this.creatures[step.hitIndex].flash();
         this.frameHits.push({ creature: step.hitIndex, by: live.owner });
+        this.applyHitEffect(step.hitIndex, live.effect, live.owner);
       }
       if (step.state) {
         live.state = step.state;
@@ -747,6 +756,19 @@ export class AcademyScene extends Phaser.Scene {
       }
     }
     this.projectiles = alive;
+  }
+
+  // A landed hit rolls its weapon's effect and, when the roll passes, applies it to the creature (Status effects 01, REQ-110).
+  // The same kind already running starts again (REQ-114). A poison remembers who applied it, for the defeat's credit.
+  private applyHitEffect(index: number, effect: EffectDef | undefined, by: Whelp): void {
+    if (!effect || !rollsEffect(effect)) {
+      return;
+    }
+    const c = this.creatureStates[index];
+    this.creatureStates[index] = { ...c, effects: applyEffect(c.effects, effect) };
+    if (effect.kind === "poison") {
+      this.poisonedBy[index] = by;
+    }
   }
 
   // Puts loot on the map at a tile, for the whelp that earned it (PRD 16, REQ-64). It lies there until that whelp walks onto it.
@@ -793,18 +815,31 @@ export class AcademyScene extends Phaser.Scene {
   // Each creature still alive at the start of the frame gets its turn, even if the swing just took it to 0 HP.
   // It goes for the nearest whelp that is up (PRD 06, PRD 07 edge cases; REQ-35: a downed whelp is not targeted).
   // With no whelp up, creatures hold still.
+  // Each living creature's effects step first (Status effects 01), even with no whelp up: poison deals its damage, and
+  // freeze and lightning set how the creature moves this frame. A tick that takes the creature to 0 HP is the killing
+  // blow, so its poisoner gets the credit (edge cases); a hit this frame that already took it to 0 keeps it (REQ-32).
   private stepCreatures(dtSec: number): void {
     const targets = this.players.filter((p) => p.respawn === null).map((p) => p.whelp);
-    if (targets.length === 0) {
-      return;
-    }
     const positions = targets.map((w) => w.position);
-    this.creatureStates = this.creatureStates.map((c) => {
-      if (c.defeated) {
+    this.creatureStates = this.creatureStates.map((before, i) => {
+      if (before.defeated) {
+        return before;
+      }
+      const fx = stepEffects(before.effects, dtSec);
+      const c = { ...before, effects: fx.effects };
+      if (fx.poisonDamage > 0) {
+        damageCreature(c, fx.poisonDamage);
+        this.creatures[i].flash();
+        const poisoner = this.poisonedBy[i];
+        if (poisoner && before.hp > 0 && c.hp <= 0) {
+          this.hitBy[i] = poisoner;
+        }
+      }
+      if (targets.length === 0) {
         return c;
       }
       const target = targets[nearestWhelpIndex(c.position, positions)];
-      const step = stepCreature(c, target.position, dtSec, this.creatureEnv);
+      const step = stepCreature(c, target.position, dtSec, this.creatureEnv, fx);
       if (step.hit) {
         takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, target.stats.defence));
       }
@@ -876,6 +911,7 @@ export class AcademyScene extends Phaser.Scene {
       this.creatureStates[i] = createCreatureState(spot, this.creatureStates[i].type, this.pickTarget);
       this.creatureRespawn[i] = null;
       this.hitBy[i] = undefined;
+      this.poisonedBy[i] = undefined;
     });
   }
 
@@ -926,6 +962,7 @@ export class AcademyScene extends Phaser.Scene {
   // Every creature at its spawn, at full HP, roaming. In a Trial the boss, if any, spawns with the monsters.
   private freshCreatureStates(): CreatureState[] {
     this.hitBy = [];
+    this.poisonedBy = [];
     const spawns = this.trial?.boss ? [...this.map.creatureSpawns, this.trial.boss] : this.map.creatureSpawns;
     return spawns.map((spawn) => createCreatureState(creatureSpawnPixels(spawn), findEnemyType(spawn.type), this.pickTarget));
   }

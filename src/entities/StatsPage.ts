@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/stats";
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
+import { effectText } from "../state/effects";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
@@ -13,6 +14,7 @@ const NO_CURSOR_MARK = "  ";
 const LABEL_WIDTH = 9;
 // The Range row shows the whelp's Range total. It comes after the spendable stats and takes no points (PRD 17, REQ-66, REQ-70).
 const RANGE_LABEL = "Range";
+const EFFECT_LABEL = "Effect";
 // One row per spendable stat, then the Range row. The Weapon row went to the inventory page (PRD 16, REQ-62).
 const SPENDABLE_COUNT = WHELP_STAT_ORDER.length;
 const ROW_COUNT = SPENDABLE_COUNT + 1;
@@ -49,8 +51,10 @@ export class StatsPage implements MenuPage {
     });
     const rangeMark = SPENDABLE_COUNT === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
     const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
+    // The weapon's status effect, if any, under Range and outside the cursor rows (Status effects 01).
+    const effectLines = gear.effect ? [`${NO_CURSOR_MARK}${EFFECT_LABEL.padEnd(LABEL_WIDTH)}${effectText(gear.effect)}`] : [];
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127).
-    const lines = [`Clan: ${this.context.clanName}`, "", ...statLines, rangeLine, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [`Clan: ${this.context.clanName}`, "", ...statLines, rangeLine, ...effectLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

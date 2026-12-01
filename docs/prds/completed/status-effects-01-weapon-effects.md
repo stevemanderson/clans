@@ -1,6 +1,6 @@
 # PRD: Status effects 01: Weapon status effects
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Weapons differ only in their numbers. No hit does anything but take HP.

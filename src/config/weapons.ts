@@ -2,6 +2,7 @@
 // Each weapon has a name, a kind ("melee" or "ranged"), an Attack bonus, a Range, a cooldown and, for a ranged weapon, a projectile speed.
 // Adding a weapon is one entry here, and an item in config/items.ts names it (its weaponId). The whelp attacks with the weapon it has equipped (PRD 16, REQ-62).
 // All values are placeholders, to be tuned in playtesting.
+import { EffectDef, freeze, lightning, poison } from "./effects";
 
 export type WeaponKind = "melee" | "ranged";
 
@@ -20,12 +21,16 @@ export interface WeaponDef {
   cooldownSec: number;
   // Ranged only: how fast the projectile flies, in pixels per second (REQ-46).
   projectileSpeedPx?: number;
+  // A status effect a landed hit can apply, with its own chance and strength (Status effects 01, REQ-110). Built with
+  // poison(), freeze() or lightning() from config/effects.ts, which fill in the default strengths.
+  effect?: EffectDef;
 }
 
 export const WEAPONS: readonly WeaponDef[] = [
-  { id: "sword", name: "Sword", kind: "melee", attackBonus: 5, range: 2, cooldownSec: 0.5 },
-  { id: "bow", name: "Bow", kind: "ranged", attackBonus: 3, range: 10, cooldownSec: 0.5, projectileSpeedPx: 160 },
-  { id: "pike", name: "Pike", kind: "melee", attackBonus: 4, range: 6, cooldownSec: 0.5 },
+  // Effects at chance 1 are placeholders (Status effects 01, open questions), to tune in playtesting.
+  { id: "sword", name: "Sword", kind: "melee", attackBonus: 5, range: 2, cooldownSec: 0.5, effect: poison(1) },
+  { id: "bow", name: "Bow", kind: "ranged", attackBonus: 3, range: 10, cooldownSec: 0.5, projectileSpeedPx: 160, effect: lightning(1) },
+  { id: "pike", name: "Pike", kind: "melee", attackBonus: 4, range: 6, cooldownSec: 0.5, effect: freeze(1) },
 ];
 
 // Radius of a projectile's dot, in pixels. A creature is touched when the projectile comes within its half-size plus this.

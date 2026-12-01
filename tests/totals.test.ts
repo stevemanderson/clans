@@ -65,7 +65,7 @@ function cellOf(inv: ReturnType<typeof createStartingInventory>, id: string): nu
 
 // REQ-71: the submenu lists the item's Attack and Range.
 {
-  check("REQ-71: the sword's gear lines are Attack +5 and Range 2", itemGearLines(itemDef("sword")).join("|") === "Attack +5|Range 2", itemGearLines(itemDef("sword")).join("|"));
+  check("REQ-71: the sword's gear lines are Attack +5, Range 2 and its effect", itemGearLines(itemDef("sword")).join("|") === "Attack +5|Range 2|Poison 100%", itemGearLines(itemDef("sword")).join("|"));
   check("REQ-71: a material has no gear lines", itemGearLines(itemDef("whelp-scale")).length === 0);
 }
 

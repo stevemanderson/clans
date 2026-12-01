@@ -3,6 +3,7 @@ import { CREATURE_SIZE } from "../config/creature";
 import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
+import { effectColor } from "../state/effects";
 
 // Placeholder sprite: a blob with a dark outline and two eyes, teal unless the enemy type sets its own colour
 // (Academy and Trials 10: the boss). Swap this drawing (or the colours) to change the art; nothing else depends on it.
@@ -23,6 +24,11 @@ const BAR_TRACK_COLOR = 0x101a1c;
 const BAR_FILL_COLOR = 0xd9485f;
 const BAR_DEPTH = 9;
 const HIT_FLASH_MS = 90;
+// The effect glow (Status effects 01, REQ-115): a square of the effect's colour this many pixels wider than the sprite on
+// each side, drawn just behind it, so it shows as a coloured rim. A multiply tint on the teal body would turn poison and
+// lightning both green, so the colour sits around the sprite instead of over it.
+const GLOW_PX = 2;
+const GLOW_DEPTH = CREATURE_DEPTH - 0.5;
 
 // The creature's drawn position and hit feedback. The rules live in state/creature.ts; this only shows them.
 export class Creature {
@@ -31,6 +37,8 @@ export class Creature {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly scene: Phaser.Scene;
   private readonly bar: Phaser.GameObjects.Graphics;
+  private readonly glow: Phaser.GameObjects.Graphics;
+  private glowColor: number | null = null;
   private barHp = -1;
   private barMaxHp = 1;
 
@@ -39,12 +47,14 @@ export class Creature {
     const key = ensureSpriteTexture(scene, state.type.color ?? BODY_COLOR);
     this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
-    this.objects = [this.sprite, this.bar];
+    this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
+    this.objects = [this.sprite, this.bar, this.glow];
   }
 
   // Draws the creature at its state's position, at whole pixels so the sprite stays crisp.
-  // A defeated creature is hidden: it is removed from the map (PRD 07).
-  show(state: CreatureState): void {
+  // A defeated creature is hidden: it is removed from the map (PRD 07). An affected creature glows in its effect's colour,
+  // cycling through them by `timeSec` when it has more than one (Status effects 01, REQ-115).
+  show(state: CreatureState, timeSec = 0): void {
     const x = Math.round(state.position.x);
     const y = Math.round(state.position.y);
     this.sprite.setPosition(x, y);
@@ -55,6 +65,24 @@ export class Creature {
       this.bar.setPosition(x - BAR_WIDTH / 2, y - CREATURE_SIZE / 2 - BAR_GAP - BAR_HEIGHT);
       this.drawBar(state.hp, state.type.maxHp);
     }
+    const color = state.defeated ? null : effectColor(state.effects ?? {}, timeSec);
+    this.glow.setVisible(color !== null);
+    if (color !== null) {
+      this.glow.setPosition(x, y);
+      this.drawGlow(color);
+    }
+  }
+
+  // Redraws the glow only when its colour changes.
+  private drawGlow(color: number): void {
+    if (color === this.glowColor) {
+      return;
+    }
+    this.glowColor = color;
+    const half = SPRITE_SIZE / 2 + GLOW_PX;
+    this.glow.clear();
+    this.glow.fillStyle(color, 1);
+    this.glow.fillRect(-half, -half, half * 2, half * 2);
   }
 
   // Brief white flash on a hit, so the player sees the creature take damage.

@@ -1,6 +1,7 @@
 // Weapon rules (PRD 14, PRD 16, PRD 17). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { TILE_SIZE } from "../config/map";
 import { WEAPONS, WeaponDef, WeaponKind } from "../config/weapons";
+import { validateEffect } from "./effects";
 
 const KINDS: readonly WeaponKind[] = ["melee", "ranged"];
 
@@ -26,6 +27,10 @@ export function validateWeapons(table: readonly WeaponDef[] = WEAPONS): void {
     }
     if (w.kind === "ranged" && (w.projectileSpeedPx === undefined || !(w.projectileSpeedPx > 0))) {
       throw new Error(`Ranged weapon ${w.name} needs a projectile speed above zero. Set it in config/weapons.ts.`);
+    }
+    // Status effects 01, REQ-110: the effect is checked here, so its error names the weapon.
+    if (w.effect !== undefined) {
+      validateEffect(w.effect, `Weapon ${w.name} in config/weapons.ts`);
     }
   }
 }

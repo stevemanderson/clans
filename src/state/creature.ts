@@ -12,6 +12,7 @@ import { WHELP_SIZE } from "../config/whelp";
 import { findEnemyType } from "./enemy-types";
 import { boxHitsBlockedTile, GridSize, segmentHitsBlockedTile, TileCoord } from "./obstacles";
 import { Blocked, Bounds, nextPosition, Vec2, length } from "./movement";
+import { ActiveEffects, NO_EFFECTS } from "./effects";
 
 // A target closer than this counts as reached, so the creature picks the next one.
 const REACHED_PX = 2;
@@ -38,7 +39,18 @@ export interface CreatureState {
   hp: number;
   // Set when the creature is defeated (PRD 07). A defeated creature is off the map and does not roam, engage or hit.
   defeated: boolean;
+  // Status effects running on the creature (Status effects 01). The scene steps them each frame (state/effects.ts).
+  effects: ActiveEffects;
 }
+
+// What the creature's effects do to it this frame (Status effects 01): its speed multiplied by speedFactor (freeze,
+// REQ-112), and while stalled it neither moves nor lands a contact hit (lightning, REQ-113).
+export interface CreatureStatus {
+  speedFactor: number;
+  stalled: boolean;
+}
+
+const NO_STATUS: CreatureStatus = { speedFactor: 1, stalled: false };
 
 // Everything one step needs from the scene: the map bounds, the obstacle check for the creature's box,
 // and a source of roam targets (injected so tests can make it deterministic).
@@ -109,6 +121,7 @@ export function createCreatureState(spawn: Vec2, type: EnemyType, pickTarget: ()
     gaveUp: false,
     hp: type.maxHp,
     defeated: false,
+    effects: NO_EFFECTS,
   };
 }
 
@@ -134,7 +147,14 @@ export function isInContact(creature: Vec2, whelp: Vec2): boolean {
 // and reports a contact hit when the whelp is touching and the cooldown has run out. A hit starts the cooldown.
 // The state is returned as new values; the input is not changed.
 // A defeated creature is off the map (PRD 07): it does not move and does not hit.
-export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: CreatureEnv): CreatureStep {
+// Its status (Status effects 01) slows it, or while stalled stops it moving and hitting.
+export function stepCreature(
+  c: CreatureState,
+  whelp: Vec2,
+  dtSec: number,
+  env: CreatureEnv,
+  status: CreatureStatus = NO_STATUS,
+): CreatureStep {
   if (c.defeated) {
     return { state: c, hit: false };
   }
@@ -160,17 +180,18 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
   const toAim = sub(aim, c.position);
   const dist = length(toAim);
   const dir = dist > 0 ? { x: toAim.x / dist, y: toAim.y / dist } : { x: 0, y: 0 };
-  const speed = mode === "engage" ? c.type.chaseSpeed : c.type.roamSpeed;
-  const position = nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
+  const speed = (mode === "engage" ? c.type.chaseSpeed : c.type.roamSpeed) * status.speedFactor;
+  const position = status.stalled ? c.position : nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
 
-  // Check contact after moving, so the hit uses where the creature now is.
+  // Check contact after moving, so the hit uses where the creature now is. A stalled creature lands no hit.
   const touching = isInContact(position, whelp);
-  const hit = touching && cooldownSec <= 0;
+  const hit = touching && cooldownSec <= 0 && !status.stalled;
 
   // An engaged creature that is neither touching the whelp nor moving is wedged. After a while it gives up,
   // and roams with a fresh target instead.
   const moved = length(sub(position, c.position));
-  const wedged = mode === "engage" && !touching && moved < PROGRESS_PX;
+  // A stall is not being wedged, so it does not count toward giving up.
+  const wedged = mode === "engage" && !touching && !status.stalled && moved < PROGRESS_PX;
   const stuckSec = wedged ? c.stuckSec + dtSec : 0;
   const giveUp = stuckSec >= CREATURE_STUCK_SEC;
 
@@ -187,6 +208,7 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
           gaveUp: true,
           hp: c.hp,
           defeated: c.defeated,
+          effects: c.effects,
         }
       : {
           type: c.type,
@@ -199,6 +221,7 @@ export function stepCreature(c: CreatureState, whelp: Vec2, dtSec: number, env: 
           gaveUp,
           hp: c.hp,
           defeated: c.defeated,
+          effects: c.effects,
         },
     hit,
   };
