@@ -81,10 +81,40 @@ function validateMapFixtures(map: MapDef, blocked: ReadonlySet<string>, grid: Gr
   }
 }
 
+// Shop 02, REQ-104: the shopkeeper stands inside the map on its own "shopkeeper" obstacle, outside every dorm room
+// and the ready area, with at least one open tile next to it so any whelp can reach it.
+function validateShopkeeper(map: MapDef, blocked: ReadonlySet<string>, grid: GridSize): void {
+  const tile = map.shopkeeper;
+  if (!tile) {
+    return;
+  }
+  const at = `${map.name}: the shopkeeper (${tile.col}, ${tile.row})`;
+  if (tile.col < 0 || tile.col >= grid.cols || tile.row < 0 || tile.row >= grid.rows) {
+    throw new Error(`${at} is outside the map.`);
+  }
+  if (!map.obstacles.some((o) => o.kind === "shopkeeper" && o.col === tile.col && o.row === tile.row)) {
+    throw new Error(`${at} has no "shopkeeper" obstacle on its tile. Add one to the map's obstacles.`);
+  }
+  const dorm = (map.dorms ?? []).find((d) => d.tiles.some((t) => tileKey(t) === tileKey(tile)));
+  if (dorm) {
+    throw new Error(`${at} is inside dorm ${dorm.owner + 1}. Put it in the main hall.`);
+  }
+  if ((map.readyArea ?? []).some((t) => tileKey(t) === tileKey(tile))) {
+    throw new Error(`${at} is in the ready area.`);
+  }
+  const reachable = eightNeighbors(tile).some(
+    (n) => n.col >= 0 && n.col < grid.cols && n.row >= 0 && n.row < grid.rows && !blocked.has(tileKey(n)),
+  );
+  if (!reachable) {
+    throw new Error(`${at} has no open tile next to it.`);
+  }
+}
+
 // Checks a map definition at startup (REQ-95): obstacles, reachability from the start tile, every creature
 // spawn, (REQ-75) that no dorm's spawn tile or marked door tile is walled over, (REQ-78, REQ-79) that every
 // dorm's bed and chest are inside its own room and reachable, and (REQ-80) that the ready area is inside the
-// map and clear of obstacles. A safe map cannot have creature spawns. Every error names the map
+// map and clear of obstacles, and (Shop 02, REQ-104) that the shopkeeper is in the hall and reachable.
+// A safe map cannot have creature spawns. Every error names the map
 // (Academy and Trials 02 edge cases), since every map shares these checks.
 export function validateMap(map: MapDef): void {
   const grid = gridOf(map);
@@ -93,6 +123,7 @@ export function validateMap(map: MapDef): void {
   validateMapDoors(map, blocked);
   validateMapFixtures(map, blocked, grid);
   validateReadyArea(map, blocked, grid);
+  validateShopkeeper(map, blocked, grid);
   validateCreatureSpawns(map.creatureSpawns, grid, map.start, blocked, map.name);
   if (map.safe && map.creatureSpawns.length > 0) {
     throw new Error(`${map.name}: a safe map cannot have creature spawns.`);

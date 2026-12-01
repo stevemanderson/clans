@@ -18,6 +18,10 @@ const CHEST_BODY = 0x7a5230;
 const CHEST_LID = 0x976a3d;
 const CHEST_BAND = 0x4a4e58;
 const CHEST_LOCK = 0xd4b84a;
+const SHOPKEEPER_ROBE = 0x2f6f6a;
+const SHOPKEEPER_SKIN = 0xe0b48a;
+const SHOPKEEPER_HAT = 0x8a3b2e;
+const SHOPKEEPER_COIN = 0xf2d14a;
 
 // Above the ground (depth 0), below the whelp (depth 10).
 const OBSTACLE_DEPTH = 5;
@@ -65,6 +69,9 @@ function ensureTexture(scene: Phaser.Scene, kind: ObstacleKind): void {
       break;
     case "chest":
       drawChest(g);
+      break;
+    case "shopkeeper":
+      drawShopkeeper(g);
       break;
   }
   g.generateTexture(key, TILE_SIZE, TILE_SIZE);
@@ -127,4 +134,17 @@ function drawChest(g: Phaser.GameObjects.Graphics): void {
   g.fillRect(9, 4, 1, 10);
   g.fillStyle(CHEST_LOCK, 1);
   g.fillRect(7, 7, 2, 3);
+}
+
+// The shopkeeper (Shop 02, REQ-104): a placeholder figure in a robe and hat, holding a coin.
+function drawShopkeeper(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(SHOPKEEPER_ROBE, 1);
+  g.fillRect(4, 8, 8, 8);
+  g.fillStyle(SHOPKEEPER_SKIN, 1);
+  g.fillCircle(8, 6, 3);
+  g.fillStyle(SHOPKEEPER_HAT, 1);
+  g.fillRect(4, 1, 8, 2);
+  g.fillRect(5, 0, 6, 2);
+  g.fillStyle(SHOPKEEPER_COIN, 1);
+  g.fillCircle(12, 11, 2);
 }

@@ -49,3 +49,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Status effects 02 Enemy weapons](status-effects-02-enemy-weapons.md) — enemy types wield weapons and attack with them, and their effects land on whelps · completed
 - [Status effects 03 Armour and resistances](status-effects-03-armour-resistances.md) — shields and armour with Defence and resistances that stack, for whelps and enemies · completed
 - [Shop 01 Gold and prices](shop-01-gold-and-prices.md) — a buy and sell price on every item, and each player's gold on the inventory page · completed
+- [Shop 02 Shopkeeper and shop page](shop-02-shopkeeper.md) — a shopkeeper in the Academy and a two-grid shop page to buy and sell, one player at a time · completed

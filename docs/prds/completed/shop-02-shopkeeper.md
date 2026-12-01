@@ -1,6 +1,6 @@
 # PRD: Shop 02: Shopkeeper and shop page
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Gold and prices exist (slice 01), but there is nowhere to trade.

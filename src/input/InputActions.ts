@@ -9,6 +9,7 @@ import {
 } from "../config/input";
 import { unitOrNull } from "../state/aim";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
+import { newPresses } from "../state/menu";
 import { length, Vec2 } from "../state/movement";
 
 const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
@@ -39,6 +40,8 @@ export class InputActions {
   private readonly frames = new Map<DeviceId, DeviceFrame>();
   // What each device held last frame, to find the presses.
   private readonly downLast = new Map<DeviceId, Set<ActionName>>();
+  // True until the first update of this scene has run. A button held from the previous scene is not a press then.
+  private firstFrame = true;
   // Mouse aim (PRD 13): the pointer counts only while it is over the canvas, and only when it moved this frame,
   // so a pointer resting on the canvas does not override a stick aim, and the aim holds when the pointer leaves.
   private pointerOnCanvas = false;
@@ -141,11 +144,12 @@ export class InputActions {
         this.downLast.delete(device);
       }
     }
+    this.firstFrame = false;
   }
 
   private record(device: DeviceId, part: Omit<DeviceFrame, "pressed">): void {
     const last = this.downLast.get(device) ?? new Set<ActionName>();
-    const pressed = new Set([...part.down].filter((name) => !last.has(name)));
+    const pressed = newPresses(part.down, last, this.firstFrame);
     this.downLast.set(device, new Set(part.down));
     this.frames.set(device, { ...part, pressed });
   }

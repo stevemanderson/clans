@@ -60,6 +60,13 @@ check("an unowned room's bed (no matching owner) is not owned", !ownsFixture(2, 
   check("the nearer of a bed and a chest wins", near === BED_0);
 }
 
+// Shop 02, REQ-104: the shopkeeper has no owner, so every whelp may use it.
+{
+  const shop: Fixture = { kind: "shop", owner: null, tile: { col: 11, row: 3 } };
+  check("any whelp may use the shopkeeper", [0, 1, 2, 3].every((owner) => ownsFixture(owner, shop)));
+  check("the shopkeeper is found next to it", nearestFixture({ col: 11, row: 4 }, [BED_0, shop]) === shop);
+}
+
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);
   process.exit(1);

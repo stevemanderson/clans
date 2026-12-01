@@ -1,6 +1,6 @@
 // Map definitions (Academy and Trials 02, REQ-95): one scene runs any map, built from this data.
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
-import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS } from "./academy";
+import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS, ACADEMY_SHOPKEEPER } from "./academy";
 import type { DormRoom } from "./academy";
 import type { ObstaclePlacement } from "./training-ground";
 
@@ -36,6 +36,9 @@ export interface MapDef {
   // The ready area just inside the front door (Academy and Trials 06, REQ-80): a whelp standing with its
   // centre on one of these tiles is ready, and its HUD strip shows it. Only the Academy has this.
   readyArea?: readonly MapTile[];
+  // The shopkeeper's tile (Shop 02, REQ-104). It must also be in `obstacles`, as kind "shopkeeper", so it blocks
+  // movement. Only the Academy has one.
+  shopkeeper?: MapTile;
 }
 
 // The Academy (Academy and Trials 03, REQ-74..77): a safe hub with four dorm rooms and a front door,
@@ -54,4 +57,5 @@ export const ACADEMY: MapDef = {
   dorms: ACADEMY_DORMS,
   frontDoor: ACADEMY_FRONT_DOOR,
   readyArea: ACADEMY_READY_AREA,
+  shopkeeper: ACADEMY_SHOPKEEPER,
 };

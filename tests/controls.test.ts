@@ -14,7 +14,7 @@ import {
   resolvePad,
   validateProfiles,
 } from "../src/config/input";
-import { menuPresses } from "../src/state/menu";
+import { menuPresses, newPresses } from "../src/state/menu";
 
 let failures = 0;
 
@@ -117,6 +117,16 @@ const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "menu", 
   check("generating the doc twice gives the same text", generated === renderControlsDoc());
   const onDisk = readFileSync(resolve(process.cwd(), "references/documents/controls.md"), "utf8");
   check("references/documents/controls.md matches the table (run npm run controls:doc if this fails)", onDisk === generated);
+}
+
+// A button held across a scene change is not a new press (the confirm that dismisses the results screen must not open
+// the chest beside the dorm spawn tile). Any other frame, a held button stays quiet and a new one is a press.
+{
+  const held = new Set(["confirm"]);
+  check("a button held at scene start is not a press", newPresses(held, new Set(), true).size === 0);
+  check("the same button, on the next frame, is still held and not a press", newPresses(held, held, false).size === 0);
+  check("a button pressed after the first frame is a press", newPresses(held, new Set(), false).has("confirm"));
+  check("a button let go and pressed again is a press", newPresses(held, new Set(), false).size === 1);
 }
 
 if (failures > 0) {
