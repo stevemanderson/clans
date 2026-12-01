@@ -41,10 +41,21 @@ export class TouchControls {
       root.appendChild(control.kind === "stick" ? this.buildStick(control) : this.buildButton(control));
     }
     const fit = (): void => {
-      root.style.setProperty("--strip", `${stripHeight(window.innerHeight)}px`);
+      root.style.setProperty("--strip", `${stripHeight(document.getElementById("game")?.clientHeight ?? window.innerHeight)}px`); // the game's height, which is inside the safe areas
     };
     fit();
     window.addEventListener("resize", fit);
+    // A release that never arrives (the page backgrounded, or rotated while a thumb is down) must not leave a control held.
+    const releaseAll = (): void => {
+      this.held.clear();
+      this.latched.clear();
+      this.vectors.move = ZERO;
+      this.vectors.aim = ZERO;
+      root.querySelectorAll<HTMLElement>(".touch-knob").forEach((k) => (k.style.transform = "translate(0, 0)"));
+    };
+    window.addEventListener("blur", releaseAll);
+    window.addEventListener("orientationchange", releaseAll);
+    document.addEventListener("visibilitychange", releaseAll);
     // No stray gestures (REQ-17): scroll, pinch, double-tap, the long-press menu and text selection do nothing on the page.
     for (const type of ["touchmove", "gesturestart", "gesturechange", "dblclick", "contextmenu", "selectstart"]) {
       document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
@@ -86,7 +97,9 @@ export class TouchControls {
       if (e.pointerId !== pointerId) {
         return;
       }
-      this.firstTouch();
+      if (e.type === "pointerup") {
+        this.firstTouch();
+      }
       pointerId = null;
       this.vectors[c.role] = ZERO;
       knob.style.transform = "translate(0, 0)";
@@ -127,7 +140,9 @@ export class TouchControls {
       if (e.pointerId !== pointerId) {
         return;
       }
-      this.firstTouch();
+      if (e.type === "pointerup") {
+        this.firstTouch();
+      }
       pointerId = null;
       this.held.delete(c.action);
     };
