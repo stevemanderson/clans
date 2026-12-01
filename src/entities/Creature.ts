@@ -4,8 +4,8 @@ import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
 
-// Placeholder sprite: a teal blob with a dark outline and two eyes.
-// Swap this drawing (or the colours) to change the art; nothing else depends on it.
+// Placeholder sprite: a blob with a dark outline and two eyes, teal unless the enemy type sets its own colour
+// (Academy and Trials 10: the boss). Swap this drawing (or the colours) to change the art; nothing else depends on it.
 const SPRITE_KEY = "creature-placeholder";
 const SPRITE_SIZE = CREATURE_SIZE;
 const OUTLINE_COLOR = 0x101a1c;
@@ -36,8 +36,8 @@ export class Creature {
 
   constructor(scene: Phaser.Scene, state: CreatureState) {
     this.scene = scene;
-    ensureSpriteTexture(scene);
-    this.sprite = scene.add.image(state.position.x, state.position.y, SPRITE_KEY).setDepth(CREATURE_DEPTH);
+    const key = ensureSpriteTexture(scene, state.type.color ?? BODY_COLOR);
+    this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
     this.objects = [this.sprite, this.bar];
   }
@@ -90,9 +90,11 @@ export function creatureSpawnPixels(spawn: { col: number; row: number }): Vec2 {
   };
 }
 
-function ensureSpriteTexture(scene: Phaser.Scene): void {
-  if (scene.textures.exists(SPRITE_KEY)) {
-    return;
+// One texture per body colour, made the first time a creature of that colour appears. Returns its key.
+function ensureSpriteTexture(scene: Phaser.Scene, bodyColor: number): string {
+  const key = `${SPRITE_KEY}-${bodyColor.toString(16)}`;
+  if (scene.textures.exists(key)) {
+    return key;
   }
 
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -101,12 +103,13 @@ function ensureSpriteTexture(scene: Phaser.Scene): void {
   // Outline first, then the body inset by one pixel, then two eyes.
   g.fillStyle(OUTLINE_COLOR, 1);
   g.fillRect(0, 0, s, s);
-  g.fillStyle(BODY_COLOR, 1);
+  g.fillStyle(bodyColor, 1);
   g.fillRect(1, 1, s - 2, s - 2);
   g.fillStyle(EYE_COLOR, 1);
   g.fillRect(3, 4, 2, 2);
   g.fillRect(7, 4, 2, 2);
 
-  g.generateTexture(SPRITE_KEY, s, s);
+  g.generateTexture(key, s, s);
   g.destroy();
+  return key;
 }

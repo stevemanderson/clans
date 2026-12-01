@@ -14,8 +14,14 @@ export interface EnemyType {
   // Speed in pixels per second while roaming, and while chasing the whelp.
   roamSpeed: number;
   chaseSpeed: number;
+  // The placeholder sprite's body colour (Academy and Trials 10). Left out, the creature takes the default blob
+  // colour (entities/Creature.ts). A stop-gap so a boss is easy to tell apart until it has its own art.
+  color?: number;
 }
 
 export const ENEMY_TYPES: readonly EnemyType[] = [
   { id: "blob", name: "Blob", maxHp: 6, contactDamage: 1, roamSpeed: 20, chaseSpeed: 40 },
+  // The boss of the second sample Trial (Academy and Trials 10, REQ-85). It behaves like any creature (roam, engage,
+  // contact damage); only its stats and colour differ. Placeholder stats, to be tuned in playtesting.
+  { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8 },
 ];

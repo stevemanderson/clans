@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { TrialDef } from "../config/trials";
+import { trialRowName } from "../state/trials";
 import { Rect, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
 
@@ -54,13 +55,15 @@ export class TrialSelect {
   private countdownDisplay = 0;
   private countdownDirty = true;
 
-  constructor(scene: Phaser.Scene, trials: readonly TrialDef[]) {
+  // `completed` is the group's completed Trials (Academy and Trials 10, REQ-97). It only changes between scene
+  // runs, so each row's name, with its completed mark, is set once here.
+  constructor(scene: Phaser.Scene, trials: readonly TrialDef[], completed: ReadonlySet<string>) {
     this.trials = trials;
     const style = { fontFamily: FONT_FAMILY, color: TEXT_COLOR };
     this.backdrop = scene.add.graphics().setDepth(MENU_DEPTH);
     this.g = scene.add.graphics().setDepth(MENU_DEPTH + 1);
     this.title = scene.add.text(0, 0, TITLE_TEXT, style).setDepth(MENU_TEXT_DEPTH);
-    this.names = trials.map((t) => scene.add.text(0, 0, t.name, style).setDepth(MENU_TEXT_DEPTH));
+    this.names = trials.map((t) => scene.add.text(0, 0, trialRowName(t, completed), style).setDepth(MENU_TEXT_DEPTH));
     this.descriptions = trials.map((t) =>
       scene.add.text(0, 0, t.description, { fontFamily: FONT_FAMILY, color: DESC_COLOR }).setDepth(MENU_TEXT_DEPTH),
     );

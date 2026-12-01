@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 10: Goals and the boss
 
-Status: draft. 2026-11-30
+Status: completed. 2026-12-01
 
 ### Problem
 A Trial never ends. When its monsters are all down, the group walks back through the temporary exit. Only one Trial exists, and there's no boss.

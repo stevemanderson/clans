@@ -1,6 +1,7 @@
-// Trial table rules (Academy and Trials 07, REQ-81; Academy and Trials 09, REQ-84). Pure functions with no Phaser import.
+// Trial table rules (Academy and Trials 07, REQ-81; Academy and Trials 09, REQ-84), and goal progress, completion and
+// the completed set (Academy and Trials 10, REQ-87, REQ-97). Pure functions with no Phaser import.
 import { ItemDef, itemDef, ITEMS } from "../config/items";
-import { TRIAL_GOAL_TYPES, TrialDef, TRIALS } from "../config/trials";
+import { TRIAL_GOAL_TYPES, TrialDef, TrialGoalType, TRIALS } from "../config/trials";
 import { validateCreatureSpawns } from "./creature";
 import { createBlockedTiles } from "./obstacles";
 import { validateMap } from "./maps";
@@ -49,6 +50,10 @@ function validateTrial(trial: TrialDef, items: readonly ItemDef[]): void {
     if (goal === "defeat-the-boss" && !trial.boss) {
       throw new Error('the goal "defeat-the-boss" needs a boss spawn. Add one in config/trials.ts.');
     }
+    // With nothing to defeat, the goal would be met on the first frame and the Trial would end at once (REQ-87).
+    if (goal === "defeat-all-monsters" && trial.map.creatureSpawns.length === 0 && !trial.boss) {
+      throw new Error('the goal "defeat-all-monsters" needs at least one monster or a boss. Add one in config/trials.ts.');
+    }
   }
   for (const reward of trial.rewardItems) {
     itemDef(reward.item, items);
@@ -79,4 +84,58 @@ export function validateTrials(
       throw new Error(`Trial "${trial.id}": ${(e as Error).message}`);
     }
   }
+}
+
+// Which of a run's creatures are down (REQ-87): one flag per monster spawn, in spawn order, and the boss's flag,
+// or null in a Trial with no boss.
+export interface TrialDefeats {
+  monsters: readonly boolean[];
+  boss: boolean | null;
+}
+
+// Splits a run's defeat flags, one per creature, into monsters and boss (REQ-87). The boss, if the Trial has one, is
+// the last creature: the scene spawns it after the monsters (AcademyScene.freshCreatureStates()).
+export function trialDefeats(trial: TrialDef, defeated: readonly boolean[]): TrialDefeats {
+  if (!trial.boss) {
+    return { monsters: defeated, boss: null };
+  }
+  return { monsters: defeated.slice(0, -1), boss: defeated[defeated.length - 1] ?? false };
+}
+
+// One goal's progress (REQ-87): whether it is met, and the line shown on screen for it.
+export interface GoalProgress {
+  goal: TrialGoalType;
+  met: boolean;
+  text: string;
+}
+
+// Each goal's progress, in the Trial's goal order (REQ-87). "defeat-all-monsters" counts every monster and the boss,
+// if any, e.g. "Monsters 3 / 5". "defeat-the-boss" reads "Boss: not defeated" until the boss is down. A Trial with
+// "defeat-the-boss" always has a boss (validateTrials); a missing one reads as not defeated, never as met.
+export function goalProgress(goals: readonly TrialGoalType[], defeats: TrialDefeats): GoalProgress[] {
+  return goals.map((goal) => {
+    if (goal === "defeat-the-boss") {
+      const met = defeats.boss === true;
+      return { goal, met, text: `Boss: ${met ? "defeated" : "not defeated"}` };
+    }
+    const all = defeats.boss === null ? defeats.monsters : [...defeats.monsters, defeats.boss];
+    const down = all.filter((d) => d).length;
+    return { goal, met: down === all.length, text: `Monsters ${down} / ${all.length}` };
+  });
+}
+
+// True once every goal is met (REQ-87). Checked once a frame after that frame's defeats are settled, so the last
+// monster and the boss falling in the same frame complete the Trial once, that frame. No goals is never complete.
+export function trialComplete(progress: readonly GoalProgress[]): boolean {
+  return progress.length > 0 && progress.every((g) => g.met);
+}
+
+// The group's completed Trials, by id (REQ-97), held in memory for the session. A new set, so the caller's is unchanged.
+export function markCompleted(completed: ReadonlySet<string>, trialId: string): ReadonlySet<string> {
+  return new Set([...completed, trialId]);
+}
+
+// The name shown for a Trial's row in the select menu (REQ-97): marked once the group has completed it.
+export function trialRowName(trial: TrialDef, completed: ReadonlySet<string>): string {
+  return completed.has(trial.id) ? `${trial.name}  [completed]` : trial.name;
 }

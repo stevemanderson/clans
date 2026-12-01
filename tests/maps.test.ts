@@ -2,7 +2,7 @@
 // checks every map shares. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { ACADEMY, MapDef } from "../src/config/maps";
 import { TRAINING_GROUND } from "../src/config/trials";
-import { allInZone, validateMap } from "../src/state/maps";
+import { validateMap } from "../src/state/maps";
 
 let failures = 0;
 
@@ -85,12 +85,12 @@ check(
   check("a safe map with no creatures passes its checks", errorOf(() => validateMap(safe)) === null);
 }
 
-// Academy checks (Academy and Trials 03, REQ-74..77, REQ-96).
+// Academy checks (Academy and Trials 03, REQ-74..77).
 check("the academy definition passes its own checks", errorOf(() => validateMap(ACADEMY)) === null);
 check("the academy is safe", ACADEMY.safe);
 check("the academy has four dorm rooms", (ACADEMY.dorms ?? []).length === 4, `${(ACADEMY.dorms ?? []).length}`);
 check("each dorm's owner is its join index", (ACADEMY.dorms ?? []).every((d, i) => d.owner === i));
-check("the training ground has a temporary exit", (TRAINING_GROUND.doorTiles ?? []).length > 0);
+check("the training ground has no temporary exit (Academy and Trials 10)", !("doorTiles" in TRAINING_GROUND));
 
 // REQ-75: sealing a dorm's only doorway makes its floor unreachable, and the error names the map.
 {
@@ -240,14 +240,6 @@ check("the academy has a ready area", (ACADEMY.readyArea ?? []).length > 0);
   const message = errorOf(() => validateMap(bad));
   check("a ready-area tile outside the map throws", message !== null, message ?? "no error");
   check("the error names the map", (message ?? "").includes(SMALL_MAP.name), message ?? "no error");
-}
-
-// REQ-96: a door only fires once every joined whelp, with nobody missing, stands on it.
-{
-  const zone = TRAINING_GROUND.doorTiles!;
-  check("everyone on the door tiles is ready to move", allInZone(zone, zone));
-  check("one whelp off the door tiles is not ready", !allInZone([zone[0], { col: 0, row: 0 }], zone));
-  check("nobody standing anywhere is not ready", !allInZone([], zone));
 }
 
 if (failures > 0) {

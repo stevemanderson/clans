@@ -10,6 +10,7 @@ import { ItemDef } from "../config/items";
 import { WHELP_RESPAWN_SEC } from "../config/respawn";
 import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/creature";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
+import { GoalPanel } from "../entities/GoalPanel";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
@@ -39,7 +40,7 @@ import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
-import { allInZone, mapSizePx, validateMap } from "../state/maps";
+import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
 import { findEnemyType, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
@@ -52,7 +53,7 @@ import { createParty, Party, PartyMember } from "../state/party";
 import { allWhelpsReady, CountdownPresses, GroupPhase, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
-import { validateTrials } from "../state/trials";
+import { goalProgress, GoalProgress, markCompleted, trialComplete, trialDefeats, validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { grantXp, validateXpTable } from "../state/xp";
@@ -62,8 +63,7 @@ import { Blocked, mapBounds, Vec2 } from "../state/movement";
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
 const BOUNDARY_COLOR = 0xe8edf5;
-// Placeholder floor colour for a door tile (Academy and Trials 03, scope): the front door and the training
-// ground's temporary exit back to the dorm rooms. Real art is later work.
+// Placeholder floor colour for the front door (Academy and Trials 03, scope). Real art is later work.
 const DOOR_COLOR = 0xd9c25a;
 // The ready area's placeholder floor mark (Academy and Trials 06, REQ-80): real art is later work.
 const READY_AREA_COLOR = 0x4caf50;
@@ -99,9 +99,9 @@ interface GroundDrop {
 // The world scene for any map (Academy and Trials 02): a flat ground grid inside a visible boundary, with the map definition's obstacles (PRD 05).
 // After the lobby, every whelp starts in the Academy, its own safe dorm room, not the training ground (Academy and Trials 03, REQ-74, REQ-76).
 // A safe map's attack input does nothing and it has no creatures or loot. Once every joined whelp stands in the Academy's ready area, the
-// front door opens the Trial select menu, driven by every joined device together; a pick starts that Trial at once (Academy and Trials 07,
-// REQ-81, REQ-82). The training ground's temporary exit still moves the whole joined group back to the Academy, keeping its progress
-// (REQ-96); it stays until a completed Trial returns the group on its own (a later slice).
+// front door opens the Trial select menu, driven by every joined device together; a pick starts that Trial after a countdown (Academy and
+// Trials 07, REQ-81, REQ-82; Academy and Trials 08, REQ-83). A Trial shows its goal progress on screen and completes once every goal is
+// met: the group returns at once to its dorm rooms, keeping its progress, and the Trial is marked completed (Academy and Trials 10, REQ-87, REQ-97).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). Each joined whelp has its own bottom status strip showing its HP, level and XP (PRD 04, PRD 02).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
@@ -133,6 +133,11 @@ export class AcademyScene extends Phaser.Scene {
   // The Trial this run is, or null on a map that is not a Trial, such as the Academy (Academy and Trials 09). In a
   // Trial, monsters stay down once defeated (REQ-86) and a whelp respawns at the start tile (REQ-88).
   private trial: TrialDef | null = null;
+  // The group's completed Trials, by id (Academy and Trials 10, REQ-97). Held in memory, passed from run to run
+  // through init like the party.
+  private completed: ReadonlySet<string> = new Set();
+  // The goal lines in a Trial (REQ-87), or null on a map that is not a Trial.
+  private goalPanel: GoalPanel | null = null;
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
   // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
@@ -191,8 +196,10 @@ export class AcademyScene extends Phaser.Scene {
   // makes a one-member party for the keyboard (Academy and Trials 01 edge cases).
   // The lobby also picks the map to run (Academy and Trials 02, REQ-95). A Trial run passes its Trial instead, and
   // plays that Trial's map (Academy and Trials 09, REQ-84). Started with neither, this plays the first Trial.
-  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef }): void {
+  // The group's completed Trials ride along the same way (Academy and Trials 10, REQ-97), empty when not given.
+  init(data?: { party?: Party; map?: MapDef; trial?: TrialDef; completed?: ReadonlySet<string> }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
+    this.completed = data?.completed ?? new Set();
     this.trial = data?.trial ?? (data?.map ? null : TRIALS[0]);
     this.map = this.trial?.map ?? data!.map!;
   }
@@ -262,9 +269,15 @@ export class AcademyScene extends Phaser.Scene {
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
-    this.trialSelect = new TrialSelect(this, TRIALS);
+    this.trialSelect = new TrialSelect(this, TRIALS, this.completed);
+    this.goalPanel = this.trial ? new GoalPanel(this, this.trial.goals.length) : null;
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
-    this.cameras.main.ignore([...this.menu.objects, ...this.chest.objects, ...this.trialSelect.objects]);
+    this.cameras.main.ignore([
+      ...this.menu.objects,
+      ...this.chest.objects,
+      ...this.trialSelect.objects,
+      ...(this.goalPanel?.objects ?? []),
+    ]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
     this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
@@ -329,15 +342,15 @@ export class AcademyScene extends Phaser.Scene {
       this.respawnCreatures(dtSec);
     }
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
+    if (this.checkGoals()) {
+      return;
+    }
 
     // Every joined whelp ready opens the Trial select menu and freezes play, the same frame it happens, the
-    // same way checkDoor() fires the moment the group reaches a door (Academy and Trials 07, REQ-81).
+    // same way checkGoals() completes a Trial the frame its last goal is met (Academy and Trials 07, REQ-81).
     this.readyFlags = this.computeReady();
     if (this.phase === "academy" && allWhelpsReady(this.readyFlags)) {
       this.openTrialSelect();
-      return;
-    }
-    if (this.checkDoor()) {
       return;
     }
 
@@ -495,23 +508,44 @@ export class AcademyScene extends Phaser.Scene {
   // the map's start tile (create(), the same placement a map with no dorms already uses). The restart builds every
   // monster afresh at full HP, so each run starts fresh (Academy and Trials 09).
   private startTrial(trial: TrialDef): void {
-    this.scene.start("AcademyScene", { party: this.party, trial });
+    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed });
   }
 
-  // Every joined whelp standing on the map's door tiles, with nobody down, moves the whole group to the other
-  // map, carrying the party as-is (Academy and Trials 03, REQ-96). A whelp that is down cannot stand on a door
-  // (it is off the map), so the group waits for it to respawn. True when the transition fired, so the caller
-  // skips the rest of this frame's update.
-  private checkDoor(): boolean {
-    if (!this.map.doorTiles || this.players.length === 0 || this.players.some((p) => p.respawn !== null)) {
+  // Each goal's progress this frame (REQ-87), from which monsters and boss are down. Empty on a map that is not a Trial.
+  private goals(): GoalProgress[] {
+    if (!this.trial) {
+      return [];
+    }
+    const defeats = trialDefeats(this.trial, this.creatureStates.map((c) => c.defeated));
+    return goalProgress(this.trial.goals, defeats);
+  }
+
+  // Checked once a frame, after the frame's defeats are settled (REQ-87): updates the goal lines, and completes the
+  // Trial once every goal is met. The last monster and the boss falling in the same frame complete it once, that
+  // frame, since the scene restarts straight away. True when the Trial completed, so the caller skips the rest.
+  private checkGoals(): boolean {
+    if (!this.trial || !this.goalPanel) {
       return false;
     }
-    const positions = this.players.map((p) => tileOf(p.whelp.position));
-    if (!allInZone(positions, this.map.doorTiles)) {
+    const progress = this.goals();
+    this.goalPanel.update(progress);
+    if (!trialComplete(progress)) {
       return false;
     }
-    this.scene.start("AcademyScene", this.map.safe ? { party: this.party, trial: TRIALS[0] } : { party: this.party, map: ACADEMY });
+    this.completeTrial(this.trial);
     return true;
+  }
+
+  // The Trial is complete (REQ-87, REQ-97): the group returns at once to its dorm rooms, keeping its progress, and
+  // the Trial joins the completed set. A whelp that is down comes back at full HP, as a respawn would give it.
+  // Loot still lying on the map is lost with the scene. Slice 12 puts the results screen before the return.
+  private completeTrial(trial: TrialDef): void {
+    for (const p of this.players) {
+      if (p.respawn !== null) {
+        restoreFullHp(p.whelp.stats);
+      }
+    }
+    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed: markCompleted(this.completed, trial.id) });
   }
 
   // Each joined whelp moves, aims, swings and uses a fixture from its own device (REQ-30). A device that is not
@@ -835,6 +869,10 @@ export class AcademyScene extends Phaser.Scene {
     this.menu.layout(width, height);
     this.chest.layout(width, height);
     this.trialSelect.layout(width, height);
+    if (this.goalPanel) {
+      this.goalPanel.layout(width, height);
+      this.goalPanel.update(this.goals());
+    }
     if (this.whelps.length > 0) {
       this.followWhelps(0, true);
     }
@@ -854,7 +892,7 @@ export class AcademyScene extends Phaser.Scene {
     g.fillStyle(GROUND_COLOR, 1);
     g.fillRect(0, 0, width, height);
 
-    // Each dorm room's floor gets a tint in its owner's join colour, and every door tile a marker colour:
+    // Each dorm room's floor gets a tint in its owner's join colour, and the front door a marker colour:
     // placeholder floor colours standing in for real Academy art (Academy and Trials 03, scope).
     for (const dorm of this.map.dorms ?? []) {
       g.fillStyle(WHELP_COLORS[dorm.owner % WHELP_COLORS.length], 0.25);
@@ -863,7 +901,7 @@ export class AcademyScene extends Phaser.Scene {
       }
     }
     g.fillStyle(DOOR_COLOR, 0.6);
-    for (const tile of [...(this.map.frontDoor ?? []), ...(this.map.doorTiles ?? [])]) {
+    for (const tile of this.map.frontDoor ?? []) {
       g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
     g.fillStyle(READY_AREA_COLOR, 0.35);

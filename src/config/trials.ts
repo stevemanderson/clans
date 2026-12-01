@@ -3,10 +3,10 @@
 // too. Checked at startup by validateTrials() in state/trials.ts.
 import { CREATURE_SPAWNS } from "./creature";
 import type { MapCreatureSpawn, MapDef } from "./maps";
-import { TRAINING_GROUND_OBSTACLES } from "./training-ground";
+import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
 import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
 
-// The goal types a Trial can set. Slice 10 acts on them: "defeat-all-monsters" is met when every monster and the
+// The goal types a Trial can set (Academy and Trials 10, REQ-87): "defeat-all-monsters" is met when every monster and the
 // boss (if any) is defeated; "defeat-the-boss" when the boss is defeated, so it needs a boss spawn.
 export const TRIAL_GOAL_TYPES = ["defeat-all-monsters", "defeat-the-boss"] as const;
 export type TrialGoalType = (typeof TRIAL_GOAL_TYPES)[number];
@@ -25,7 +25,7 @@ export interface TrialDef {
   name: string;
   description: string;
   map: MapDef;
-  // At most one boss. It spawns with the monsters; slice 10 acts on it.
+  // At most one boss. It spawns with the monsters and counts toward "defeat-all-monsters" (REQ-87).
   boss?: MapCreatureSpawn;
   // One or more.
   goals: readonly TrialGoalType[];
@@ -43,12 +43,35 @@ export const TRAINING_GROUND: MapDef = {
   start: { col: WHELP_SPAWN_COL, row: WHELP_SPAWN_ROW },
   creatureSpawns: CREATURE_SPAWNS,
   safe: false,
-  // The temporary exit back to the Academy's dorm rooms (Academy and Trials 03, REQ-96), clear of obstacles.
-  // Removed once slice 10 ends a run on its own.
-  doorTiles: [
-    { col: 19, row: 3 },
-    { col: 20, row: 3 },
+};
+
+// The den's dividing wall: one column of wall tiles from top to bottom, with a three-tile gap in the middle.
+const DEN_WALL_COL = 20;
+const DEN_GAP_ROWS = [14, 15, 16];
+const DEN_OBSTACLES: readonly ObstaclePlacement[] = [
+  ...Array.from({ length: 30 }, (_, row) => row)
+    .filter((row) => !DEN_GAP_ROWS.includes(row))
+    .map((row) => ({ kind: "wall" as const, col: DEN_WALL_COL, row })),
+  { kind: "rock", col: 10, row: 10 },
+  { kind: "rock", col: 11, row: 20 },
+  { kind: "tree", col: 30, row: 6 },
+  { kind: "tree", col: 31, row: 24 },
+];
+
+// The second Trial's map (Academy and Trials 10, REQ-85): an open field on the west, a wall with one gap, and the
+// boss's den on the east. Placeholder layout, to be redrawn in playtesting.
+export const BRUTE_DEN: MapDef = {
+  name: "brute's den",
+  cols: 40,
+  rows: 30,
+  obstacles: DEN_OBSTACLES,
+  start: { col: 4, row: 15 },
+  creatureSpawns: [
+    { col: 12, row: 6, type: "blob" },
+    { col: 12, row: 24, type: "blob" },
+    { col: 27, row: 9, type: "blob" },
   ],
+  safe: false,
 };
 
 export const TRIALS: readonly TrialDef[] = [
@@ -58,6 +81,15 @@ export const TRIALS: readonly TrialDef[] = [
     description: "Fight the blobs roaming the open ground outside the Academy.",
     map: TRAINING_GROUND,
     goals: ["defeat-all-monsters"],
+    rewardItems: [],
+  },
+  {
+    id: "brute-den",
+    name: "Brute's den",
+    description: "Get past the wall and defeat the Brute in its den.",
+    map: BRUTE_DEN,
+    boss: { col: 33, row: 15, type: "brute" },
+    goals: ["defeat-the-boss"],
     rewardItems: [],
   },
 ];

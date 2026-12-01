@@ -35,3 +35,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [07 Trial select menu](academy-and-trials-07-trial-select.md) — the group phase and a shared Trial select menu, driven by every joined device, that opens when every whelp is ready · completed
 - [08 Countdown](academy-and-trials-08-countdown.md) — a cancellable 3-2-1 countdown over the menu between a pick and the Trial starting · completed
 - [09 Trials from config](academy-and-trials-09-trials-config.md) — the Trial table and its startup checks; no monster respawn; whelps respawn at the start tile · completed
+- [10 Goals and the boss](academy-and-trials-10-goals-and-boss.md) — both goal types with progress on screen, the boss Trial, completion and the completed mark · completed
