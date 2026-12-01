@@ -47,6 +47,7 @@ The game runs at `clans.arbres.home` (home network only) from the `clans` namesp
 - Movement collision is a `Blocked` predicate passed into the pure movement rules, so the rules stay testable without Phaser. Movement goes one axis at a time in 1 px pieces, so the whelp slides along an obstacle (`src/state/movement.ts`).
 - Progress that must outlive a scene (a whelp's stats, inventory and gold) lives in a party record outside any scene (`src/state/party.ts`), passed into the scene as init data. An entity like `Whelp` takes that state in and only shows and moves it; it does not create its own.
 - Aim and attack input: the mouse and the right stick are read only in `src/input/InputActions.ts`, which returns directions and never a pointer or stick position. The aim rules are pure (`src/state/aim.ts`).
+- Touch: the on-screen controls are a DOM overlay (`src/input/TouchControls.ts`) drawn from the layout data in `src/config/touch.ts`; `InputActions` reads it as the `touch` device, and only where `?touch=1` or a coarse primary pointer is detected. The stick maths shared with pads is `src/state/stick.ts`.
 - The game does not depend on its renderer for logic. Keep the input layer separate from game state so a later port (for example, Switch) only replaces the shell.
 - Mobile packaging, if needed, will wrap the browser build (Capacitor). It is not part of the POC.
 

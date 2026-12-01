@@ -77,7 +77,7 @@ flowchart TD
 2. Should the Controls tab also be reachable from the lobby, before the first game? Today a first game always starts on the defaults.
 
 ### Where to start
-Build after [Mobile touch controls](mobile-touch-controls.md) has merged, because the Controls tab reads the touch table column.
+Build after [Mobile touch controls](completed/mobile-touch-controls.md) has merged, because the Controls tab reads the touch table column.
 - A new pure `src/state/layout.ts`: assign with steal, the reserved sets, and load and save over an injected `Storage` so it runs under Node. Model: `assign`, `sanitizeLayout`, `loadLayout` and `saveLayout` in `../uprite-royale/public/src/remap.js`.
 - A new `src/entities/ControlsPage.ts`, shaped like `src/entities/BestiaryPage.ts`, and one entry in `MENU_TABS` (`src/config/menu-tabs.ts`).
 - `src/config/input.ts`: `KEYBOARD_BINDINGS` is a constant built at load, and `gamepadButtonIndex` reads the table. Give both an override layer.

@@ -1,6 +1,6 @@
 # PRD: Mobile touch controls
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Clans needs a keyboard or a gamepad. A phone or tablet has neither, so nobody can open the page and play. Uprite Royale solved this with on-screen controls, but Clans has a different shape of input: several devices on one screen, each a whelp, all read through one control table.
@@ -14,7 +14,7 @@ Open Clans on a phone in landscape, tap to join, pick a clan, and play the whole
 - **Keyboard and pad players:** unaffected.
 
 ### Product Fit
-Clans is built so that game logic reads named actions, never keys or buttons ([Standard controls](completed/controls-standard.md), [Stack](../../references/documents/stack.md): "keep the input layer separate from game state"). Touch is the first device that has to be drawn, not just read, which tests that promise. It follows Uprite Royale's phone controls (left stick, buttons, tap to start, gesture blocking), adapted to Clans' two-stick top-down combat.
+Clans is built so that game logic reads named actions, never keys or buttons ([Standard controls](controls-standard.md), [Stack](../../../references/documents/stack.md): "keep the input layer separate from game state"). Touch is the first device that has to be drawn, not just read, which tests that promise. It follows Uprite Royale's phone controls (left stick, buttons, tap to start, gesture blocking), adapted to Clans' two-stick top-down combat.
 
 ### User Journeys Affected
 The join journey gains a touch device. Play and every menu are unchanged for other devices.
@@ -54,7 +54,7 @@ flowchart LR
 - Phone page behaviour: gesture blocking, safe-area insets, fullscreen and landscape request, a rotate hint in portrait.
 
 **Out of scope**
-- Gamepad or keyboard remapping, a controls screen, a hide toggle for the touch buttons, and two players on one touch screen: each its own PRD: [Control remapping](controls-remap.md), [Touch hide toggle](touch-hide-toggle.md) and [Two players on one touch screen](shared-touch-screen.md).
+- Gamepad or keyboard remapping, a controls screen, a hide toggle for the touch buttons, and two players on one touch screen: each its own PRD: [Control remapping](../controls-remap.md), [Touch hide toggle](../touch-hide-toggle.md) and [Two players on one touch screen](../shared-touch-screen.md).
 - Tilt, haptics, an installable app.
 - A portrait layout (a hint asks for landscape).
 - Changing any game rule, balance, map or menu content.

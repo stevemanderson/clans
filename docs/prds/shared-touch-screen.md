@@ -3,7 +3,7 @@
 Status: draft. 2026-12-01
 
 ### Problem
-A tablet on a table has room for two players, but [Mobile touch controls](mobile-touch-controls.md) gives the screen to one touch device. Two people on one tablet have to find a pad or a keyboard.
+A tablet on a table has room for two players, but [Mobile touch controls](completed/mobile-touch-controls.md) gives the screen to one touch device. Two people on one tablet have to find a pad or a keyboard.
 
 ### Goal
 Two people play on one touch screen, each in their own half, as two separate whelps with their own clan.
@@ -61,7 +61,7 @@ flowchart TD
 1. Does a two-seat game need an aim control? If aim-follows-movement plays badly on a tablet, a tap-to-aim or a small aim pad per seat is a later PRD.
 
 ### Where to start
-Build after [Mobile touch controls](mobile-touch-controls.md) and [Touch hide toggle](touch-hide-toggle.md) have merged.
+Build after [Mobile touch controls](completed/mobile-touch-controls.md) and [Touch hide toggle](touch-hide-toggle.md) have merged.
 - `src/config/players.ts:7` and `src/state/players.ts:15`: add the second touch device id beside `KEYBOARD_DEVICE`. `labelFor` in `src/scenes/LobbyScene.ts:138` labels it.
 - The lobby text in `LobbyScene.redraw` gets the touch-players row, and its tap goes through the touch frame's `pointerPressed`.
 - `src/config/touch.ts` (new in the touch PRD): add the compact layout beside the full layout, and a validator over both.

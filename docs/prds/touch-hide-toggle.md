@@ -3,7 +3,7 @@
 Status: draft. 2026-12-01
 
 ### Problem
-The on-screen sticks and buttons from [Mobile touch controls](mobile-touch-controls.md) always cover part of a small screen. A player who only wants to look at the map, read the HUD or tap through a menu cannot get them out of the way.
+The on-screen sticks and buttons from [Mobile touch controls](completed/mobile-touch-controls.md) always cover part of a small screen. A player who only wants to look at the map, read the HUD or tap through a menu cannot get them out of the way.
 
 ### Goal
 One tap hides the touch controls and one tap brings them back. The choice is still there on the next visit.
@@ -54,6 +54,6 @@ stateDiagram-v2
 1. Should the SHOW button fade after a few seconds, so it covers less?
 
 ### Where to start
-Build after [Mobile touch controls](mobile-touch-controls.md) has merged.
+Build after [Mobile touch controls](completed/mobile-touch-controls.md) has merged.
 - The overlay: `src/input/TouchControls.ts` and its markup and CSS in `index.html` (both new in the touch PRD). Model: `btn-hide` in `../uprite-royale/public/src/touch.js` and `#touch-ui.collapsed` in its `public/index.html`.
 - The saved flag: a small pure `loadFlag` and `saveFlag` over an injected `Storage` in `src/state/`, with a test in `tests/` added to the `test` script in `package.json`. The remap PRD's layout store can reuse it.
