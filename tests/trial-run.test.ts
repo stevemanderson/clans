@@ -1,6 +1,9 @@
-// Checks for the Trial timer and the wipe rule (Academy and Trials 11, REQ-89, REQ-98). Run with `npm test`. Pure
+// Checks for the Trial timer and the wipe rule (Academy and Trials 11, REQ-89, REQ-98), and the XP each player
+// gained in the run (Academy and Trials 12, REQ-90, REQ-92, REQ-93). Run with `npm test`. Pure
 // state only, so no Phaser is loaded.
-import { formatTrialTime, groupWiped, tickTrialTimer, trialOutcome } from "../src/state/trialRun";
+import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, trialOutcome } from "../src/state/trialRun";
+import { createWhelpStats } from "../src/state/whelpStats";
+import { LEVEL_XP_THRESHOLDS, WHELP_MAX_LEVEL, XP_PER_DEFEAT } from "../src/config/xp";
 
 let failures = 0;
 
@@ -60,6 +63,56 @@ function check(name: string, ok: boolean, detail = ""): void {
   check("a wipe with goals unmet fails", trialOutcome(false, true) === "failed");
   check("goals met in the same frame as a wipe complete", trialOutcome(true, true) === "complete");
   check("neither goes on", trialOutcome(false, false) === null);
+}
+
+// Academy and Trials 12, REQ-90: each player's XP in the run starts at 0 and counts what that player's whelp gained.
+{
+  const runXp = createRunXp(2);
+  check("every player starts the run at 0 XP gained", runXp.length === 2 && runXp.every((x) => x === 0));
+  const p1 = createWhelpStats();
+  const p2 = createWhelpStats();
+  for (let i = 0; i < 3; i++) grantRunXp(runXp, 0, p1, XP_PER_DEFEAT);
+  grantRunXp(runXp, 1, p2, XP_PER_DEFEAT);
+  check("three defeats count three rewards for player 1", runXp[0] === 3 * XP_PER_DEFEAT, `${runXp[0]}`);
+  check("one defeat counts one reward for player 2", runXp[1] === XP_PER_DEFEAT, `${runXp[1]}`);
+  check("an empty party has no counts", createRunXp(0).length === 0);
+}
+
+// REQ-90: XP that takes the whelp over a level threshold is still counted in full.
+{
+  const runXp = createRunXp(1);
+  const stats = createWhelpStats();
+  stats.xp = LEVEL_XP_THRESHOLDS[2] - 5;
+  const reached = grantRunXp(runXp, 0, stats, XP_PER_DEFEAT);
+  check("the reward crosses the level 2 threshold", reached.length === 1 && reached[0] === 2, `${reached}`);
+  check("the whole reward is counted across the level-up", runXp[0] === XP_PER_DEFEAT, `${runXp[0]}`);
+}
+
+// REQ-90: XP discarded at the level cap is not gained, so it is not counted.
+{
+  const runXp = createRunXp(1);
+  const stats = createWhelpStats();
+  stats.level = WHELP_MAX_LEVEL;
+  stats.xp = LEVEL_XP_THRESHOLDS[WHELP_MAX_LEVEL];
+  grantRunXp(runXp, 0, stats, XP_PER_DEFEAT);
+  check("a whelp at the cap gains no XP in the run", runXp[0] === 0, `${runXp[0]}`);
+}
+
+// REQ-90, REQ-92: the screen text for each outcome; a player who gained nothing shows 0.
+{
+  const done = runSummary("Training ground", "complete", 65.4, [30, 10]);
+  check("the results screen names the Trial", done.trialName === "Training ground");
+  check("the results screen says Trial complete", done.heading === "Trial complete");
+  check("the results screen shows the time", done.time === "Time 1:05", done.time);
+  check(
+    "the results screen shows each player's XP",
+    done.players.length === 2 && done.players[0] === "Player 1  +30 XP" && done.players[1] === "Player 2  +10 XP",
+    done.players.join(" / "),
+  );
+  const failed = runSummary("Training ground", "failed", 12, [0]);
+  check("the failure screen says Trial failed", failed.heading === "Trial failed");
+  check("the failure screen shows the time", failed.time === "Time 0:12", failed.time);
+  check("a player who gained no XP shows 0", failed.players[0] === "Player 1  +0 XP", failed.players[0]);
 }
 
 if (failures > 0) {

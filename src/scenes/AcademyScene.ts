@@ -16,6 +16,7 @@ import { Obstacles } from "../entities/Obstacles";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
+import { ResultsScreen } from "../entities/ResultsScreen";
 import { TrialSelect } from "../entities/TrialSelect";
 import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
@@ -50,14 +51,14 @@ import { addItem, createInventory, createStartingInventory, equippedWeapon, vali
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, Party, PartyMember } from "../state/party";
-import { allWhelpsReady, CountdownPresses, GroupPhase, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
+import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
 import { TrialDef, TRIALS } from "../config/trials";
 import { goalProgress, GoalProgress, markCompleted, trialComplete, trialDefeats, validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
-import { formatTrialTime, groupWiped, tickTrialTimer, trialOutcome } from "../state/trialRun";
+import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
-import { grantXp, validateXpTable } from "../state/xp";
+import { validateXpTable } from "../state/xp";
 import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
@@ -105,6 +106,8 @@ interface GroundDrop {
 // met: the group returns at once to its dorm rooms, keeping its progress, and the Trial is marked completed (Academy and Trials 10, REQ-87, REQ-97).
 // A Trial timer counts the run from the end of the countdown, and the pause menu freezes it. When every joined whelp is down at the same
 // moment, the Trial fails and the group returns to its dorm rooms at full HP, keeping its XP and items (Academy and Trials 11, REQ-89, REQ-98).
+// Either end first holds play still under a results or failure screen with the time and each player's XP gained in the run, until any
+// joined device's confirm sends the group home (Academy and Trials 12, REQ-90, REQ-92, REQ-93).
 // The starting whelp moves from its spawn point, driven by named input actions (PRD 03). Each joined whelp has its own bottom status strip showing its HP, level and XP (PRD 04, PRD 02).
 // One wild creature roams the map, engages the nearest whelp in range and hits it on contact (PRD 06).
 // The attack swings along the aim (mouse or right stick, PRD 13) and hits the nearest creature in reach and inside the aim cone.
@@ -143,8 +146,15 @@ export class AcademyScene extends Phaser.Scene {
   private goalPanel: GoalPanel | null = null;
   // Seconds of play since the countdown ended (Academy and Trials 11, REQ-89). The countdown ends by restarting the
   // scene on the Trial, so the timer starts at zero in create(). Ticked only on frames that play, and its last value
-  // is the run's time, since a completed or failed Trial restarts the scene that frame.
+  // is the run's time, since a completed or failed Trial stops play under the results or failure screen that frame.
   private trialSeconds = 0;
+  // XP each joined player gained in this Trial, parallel to `players` (Academy and Trials 12, REQ-90, REQ-92). Starts
+  // at zero in create(), so it counts from the end of the countdown.
+  private runXp: number[] = [];
+  // The results and failure screen (Academy and Trials 12), and the completed set the group takes home once it is
+  // dismissed: the set with this Trial added after a completion, unchanged after a failure.
+  private results!: ResultsScreen;
+  private completedOnReturn: ReadonlySet<string> = new Set();
   creatures!: Creature[];
   private creatureStates!: CreatureState[];
   // Seconds until each creature returns, parallel to creatureStates. Null while the creature is alive (same-screen-multiplayer-03).
@@ -223,6 +233,8 @@ export class AcademyScene extends Phaser.Scene {
     this.groundLoot = [];
     this.frameHits = [];
     this.trialSeconds = 0;
+    this.runXp = createRunXp(this.party.length);
+    this.completedOnReturn = this.completed;
     // Academy to start; a Trial's map starts straight into "trial" (Academy and Trials 07, REQ-81).
     this.phase = this.map.safe ? "academy" : "trial";
     this.trialSelectCursor = 0;
@@ -279,12 +291,14 @@ export class AcademyScene extends Phaser.Scene {
     this.chest = new ChestPage(this, this.chestContext);
     this.trialSelect = new TrialSelect(this, TRIALS, this.completed);
     this.goalPanel = this.trial ? new GoalPanel(this, this.trial.goals.length) : null;
+    this.results = new ResultsScreen(this, this.party.map((m) => m.color));
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore([
       ...this.menu.objects,
       ...this.chest.objects,
       ...this.trialSelect.objects,
       ...(this.goalPanel?.objects ?? []),
+      ...this.results.objects,
     ]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
@@ -325,6 +339,12 @@ export class AcademyScene extends Phaser.Scene {
     // rather than the Academy, so it is kept separate from the trialSelect branch above.
     if (this.phase === "countdown") {
       this.updateCountdown(dtSec);
+      return;
+    }
+    // The results and failure screens hold play still, and the pause menu can't open over them, since this returns
+    // before the menu gate (Academy and Trials 12, edge cases). The Trial timer stops with them.
+    if (this.phase === "results" || this.phase === "failed") {
+      this.updateResults();
       return;
     }
 
@@ -536,8 +556,8 @@ export class AcademyScene extends Phaser.Scene {
   // then ends the Trial if every goal is met (complete) or every joined whelp is down at once (failed). A whelp
   // counts as down while its respawn timer runs, whether or not its device is connected; one whose timer ran out
   // this frame is back up, so it saves the run. Goals met in the same frame as a wipe complete the Trial. The last
-  // monster and the boss falling in the same frame complete it once, that frame, since the scene restarts straight
-  // away. True when the Trial ended, so the caller skips the rest.
+  // monster and the boss falling in the same frame complete it once, that frame, since the phase leaves "trial" and
+  // play stops under the results screen. True when the Trial ended, so the caller skips the rest.
   private checkTrialEnd(): boolean {
     if (!this.trial || !this.goalPanel) {
       return false;
@@ -550,23 +570,45 @@ export class AcademyScene extends Phaser.Scene {
       return true;
     }
     if (outcome === "failed") {
-      this.failTrial();
+      this.failTrial(this.trial);
       return true;
     }
     return false;
   }
 
-  // The Trial is complete (REQ-87, REQ-97): the group returns at once to its dorm rooms, keeping its progress, and
-  // the Trial joins the completed set. Slice 12 puts the results screen before the return.
+  // The Trial is complete (REQ-87, REQ-97): the results screen shows (Academy and Trials 12, REQ-90), and once it
+  // is dismissed the group returns to its dorm rooms, keeping its progress, with the Trial in the completed set.
   private completeTrial(trial: TrialDef): void {
-    this.returnToAcademy(markCompleted(this.completed, trial.id));
+    this.completedOnReturn = markCompleted(this.completed, trial.id);
+    this.showResults(trial, "complete");
   }
 
-  // The Trial failed (REQ-98): every whelp is down, so the group returns at once to its dorm rooms, all at full HP.
-  // The Trial is not marked completed. XP and items earned in the run are kept, since they live on the party.
-  // Slice 12 puts the failure screen before the return.
-  private failTrial(): void {
-    this.returnToAcademy(this.completed);
+  // The Trial failed (REQ-98): every whelp is down. The failure screen shows (Academy and Trials 12, REQ-92), and once
+  // it is dismissed the group returns to its dorm rooms, all at full HP. The Trial is not marked completed. XP and
+  // items earned in the run are kept, since they live on the party.
+  private failTrial(trial: TrialDef): void {
+    this.completedOnReturn = this.completed;
+    this.showResults(trial, "failed");
+  }
+
+  // Opens the results or failure screen with the run's time and each player's XP gained (REQ-90, REQ-92). Play stops
+  // from this frame: update() returns before anything moves while the phase is "results" or "failed".
+  private showResults(trial: TrialDef, outcome: TrialOutcome): void {
+    this.phase = outcome === "complete" ? "results" : "failed";
+    // update() skips the HUD on the frame the Trial ends, and play stays frozen after it, so draw the strips once
+    // here: they show under the screen with this frame's final HP and XP, not the frame before's.
+    this.updateHud();
+    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp), outcome === "complete");
+  }
+
+  // Any joined device's confirm press dismisses the screen and sends the group home (REQ-93). A press, not a held
+  // button, so a confirm held down from the fight does not dismiss it the frame it opens; an unplugged device reads
+  // as no press, so the others can still dismiss it (edge cases).
+  private updateResults(): void {
+    const confirms = this.players.map((p) => menuPresses(this.actions.frame(p.device)).confirm);
+    if (resultsDismissedBy(confirms) !== null) {
+      this.returnToAcademy(this.completedOnReturn);
+    }
   }
 
   // Sends the group back to its dorm rooms with its progress (REQ-87, REQ-98). A whelp that is down comes back at
@@ -778,7 +820,8 @@ export class AcademyScene extends Phaser.Scene {
         this.creatureRespawn[i] = this.trial ? null : randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
         const killer = this.hitBy[i];
         if (killer) {
-          grantXp(killer.stats, XP_PER_DEFEAT);
+          // Counted toward the killer's XP for this run, shown on the results screen (Academy and Trials 12, REQ-90).
+          grantRunXp(this.runXp, this.whelps.indexOf(killer), killer.stats, XP_PER_DEFEAT);
           // Loot goes into the killer's bag. What does not fit stays on the map where the creature fell (REQ-64).
           const left = addItem(killer.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
           if (left > 0) {
@@ -901,6 +944,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menu.layout(width, height);
     this.chest.layout(width, height);
     this.trialSelect.layout(width, height);
+    this.results.layout(width, height);
     if (this.goalPanel) {
       this.goalPanel.layout(width, height);
       this.goalPanel.update(formatTrialTime(this.trialSeconds), this.goals());

@@ -1,8 +1,11 @@
-// The group phase (Academy and Trials 07, REQ-81, REQ-82; Academy and Trials 08, REQ-83): every joined whelp
+// The group phase (Academy and Trials 07, REQ-81, REQ-82; Academy and Trials 08, REQ-83; Academy and Trials 12,
+// REQ-90, REQ-92, REQ-93): every joined whelp
 // is in the same phase at once. Plain state, no Phaser import, so the whole state machine is testable without a scene.
 import { stepRow } from "./menu";
 
-export type GroupPhase = "academy" | "trialSelect" | "countdown" | "trial";
+// "results" and "failed" sit between a Trial's end and the return to the Academy (Academy and Trials 12): play stops
+// while either screen shows.
+export type GroupPhase = "academy" | "trialSelect" | "countdown" | "trial" | "results" | "failed";
 
 // True once every joined whelp is ready, opening the Trial select menu (REQ-81). An empty list is never ready;
 // the game always has at least one joined whelp once it is running.
@@ -88,4 +91,14 @@ export function stepCountdown(secondsLeft: number, dtSec: number, presses: reado
   }
   const left = Math.max(0, secondsLeft - dtSec);
   return { secondsLeft: left, due: left <= 0, canceledDevice: null };
+}
+
+// The device, as an index into `confirms`, whose confirm dismisses the results or failure screen this frame, or null
+// (Academy and Trials 12, REQ-93). Any joined device may dismiss it; the first in device order wins a same-frame
+// tie. `confirms` holds each device's confirm *press* this frame, not whether it is held, so a confirm held down
+// from the fight does not dismiss the screen the moment it opens (edge case). A device that is unplugged reads as
+// no press, so the others can still dismiss it.
+export function resultsDismissedBy(confirms: readonly boolean[]): number | null {
+  const i = confirms.findIndex((c) => c);
+  return i >= 0 ? i : null;
 }

@@ -1,8 +1,8 @@
 // Checks for the group phase, the Trial select menu's shared cursor (Academy and Trials 07, REQ-81, REQ-82)
-// and the Countdown phase's timer (Academy and Trials 08, REQ-83). Run with `npm test`. Pure state and config
-// only, so no Phaser is loaded.
+// the Countdown phase's timer (Academy and Trials 08, REQ-83) and the results screen's dismiss (Academy and
+// Trials 12, REQ-93). Run with `npm test`. Pure state and config only, so no Phaser is loaded.
 import { COUNTDOWN_SEC } from "../src/config/countdown";
-import { allWhelpsReady, CountdownPresses, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../src/state/phase";
+import { allWhelpsReady, CountdownPresses, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../src/state/phase";
 
 let failures = 0;
 
@@ -108,6 +108,16 @@ check("the timer stops at zero", stepCountdown(0.5, 1, NO_CANCEL).secondsLeft ==
 {
   const step = stepCountdown(0.5, 1, [{ cancel: true }]);
   check("a cancel on the frame that would otherwise end the countdown still cancels, not ends", step.canceledDevice === 0 && !step.due);
+}
+
+// Academy and Trials 12, REQ-93: any joined device's confirm press dismisses the results or failure screen.
+{
+  check("no confirm leaves the screen up", resultsDismissedBy([false, false]) === null);
+  check("player 2's confirm dismisses it", resultsDismissedBy([false, true]) === 1);
+  check("two confirms the same frame: the first device in order dismisses it", resultsDismissedBy([true, true]) === 0);
+  // An unplugged joystick reads as no press (menuPresses(null)), so the others can still dismiss it.
+  check("an unplugged device does not block the others", resultsDismissedBy([false, true, false]) === 1);
+  check("no devices never dismisses", resultsDismissedBy([]) === null);
 }
 
 if (failures > 0) {

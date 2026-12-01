@@ -1,5 +1,8 @@
-// The Trial timer and the wipe rule (Academy and Trials 11, REQ-89, REQ-98). Pure functions with no Phaser import,
-// so the run's clock and its end can be checked without a scene.
+// The Trial timer and the wipe rule (Academy and Trials 11, REQ-89, REQ-98), and the XP each player gained in the run
+// (Academy and Trials 12, REQ-90, REQ-92). Pure functions with no Phaser import, so the run's clock, its end and its
+// results can be checked without a scene.
+import { WhelpStats } from "./whelpStats";
+import { grantXp } from "./xp";
 
 // Adds one play frame to the Trial timer (REQ-89). It counts frame time, so a slow frame adds its full length
 // rather than skipping a second, and nothing is added while Phaser's loop is stopped (a hidden tab). The caller
@@ -33,4 +36,41 @@ export function trialOutcome(goalsMet: boolean, wiped: boolean): TrialOutcome | 
     return "complete";
   }
   return wiped ? "failed" : null;
+}
+
+// XP gained in this Trial, one count per joined player in join order (Academy and Trials 12, REQ-90, REQ-92). Every
+// count starts at 0 when the countdown ends, so a player who gained nothing shows 0.
+export function createRunXp(playerCount: number): number[] {
+  return Array.from({ length: Math.max(0, playerCount) }, () => 0);
+}
+
+// Grants XP to one player's whelp, as grantXp() does, and adds what it gained to that player's count in `runXp`
+// (REQ-90). The count is the total XP granted, including XP that took the whelp over a level threshold, since the
+// whelp's XP is a running total that a level-up does not spend. XP discarded at the level cap is not gained, so it
+// is not counted. Returns the levels reached, as grantXp() does.
+export function grantRunXp(runXp: number[], player: number, stats: WhelpStats, amount: number): number[] {
+  const before = stats.xp;
+  const reached = grantXp(stats, amount);
+  if (player >= 0 && player < runXp.length) {
+    runXp[player] += stats.xp - before;
+  }
+  return reached;
+}
+
+// The text of the results or failure screen (REQ-90, REQ-92): the Trial's name, the outcome, the run's time, and one
+// line per player with the XP gained in this run. Slice 13 adds the reward items to the completed screen.
+export interface RunSummary {
+  trialName: string;
+  heading: string;
+  time: string;
+  players: string[];
+}
+
+export function runSummary(trialName: string, outcome: TrialOutcome, elapsedSec: number, runXp: readonly number[]): RunSummary {
+  return {
+    trialName,
+    heading: outcome === "complete" ? "Trial complete" : "Trial failed",
+    time: `Time ${formatTrialTime(elapsedSec)}`,
+    players: runXp.map((xp, i) => `Player ${i + 1}  +${xp} XP`),
+  };
 }

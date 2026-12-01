@@ -1,6 +1,6 @@
 # PRD: Academy and Trials 12: Results and failure screens
 
-Status: draft. 2026-11-30
+Status: completed. 2026-12-01
 
 ### Problem
 A Trial ends and the group is back in the dorm rooms in the same frame. Nobody sees how it went: the time, or what each player gained.
