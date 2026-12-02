@@ -4,7 +4,7 @@
 import { CONTROLS, GAMEPAD_BUTTONS, KEYBOARD_BINDINGS, gamepadButtonIndex } from "../src/config/input";
 import { CLANS } from "../src/config/clans";
 import { ENEMY_TYPES } from "../src/config/enemy-types";
-import { EFFECT_COLORS } from "../src/config/effects";
+import { EFFECT_COLORS, lightning, poison } from "../src/config/effects";
 import { WHELP_COLORS } from "../src/config/players";
 import { createBlockedTiles } from "../src/state/obstacles";
 import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
@@ -14,7 +14,7 @@ import { createAimState, steerAim } from "../src/state/aim";
 import { clanChoiceText, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember } from "../src/state/party";
-import { burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
 import { createWhelpStats } from "../src/state/whelpStats";
 import { TILE_SIZE } from "../src/config/map";
 import { rangePx } from "../src/state/weapons";
@@ -71,15 +71,18 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
 // REQ-132, REQ-133: a clan names its skill and an unknown id fails with the clan's name. The party slot is filled from the clan.
 {
   check("Drone's skill is Power Swipe", findClan("drone").skill === "power-swipe");
-  check("Shadow has no skill yet", findClan("shadow").skill === undefined);
+  check("Shadow's skill is Lightning", findClan("shadow").skill === "lightning");
   const unknown = [{ ...CLANS[1], skill: "nope" }];
   check("a clan naming an unknown skill fails and names the clan", throwsWith(() => validateClans(unknown), "Clan Drone in config/clans.ts names the unknown skill \"nope\""));
-  check("a clan with no skill passes", !throwsWith(() => validateClans([CLANS[0]]), ""));
+  check("a clan with no skill passes", !throwsWith(() => validateClans([{ ...CLANS[0], skill: undefined }]), ""));
   const drone = createPartyMember("keyboard", 0, "drone");
   const shadow = createPartyMember("keyboard", 0, "shadow");
+  const wanderer = createPartyMember("keyboard", 0, "shadow");
+  wanderer.skill = null;
   check("a Drone member's slot holds Power Swipe", drone.skill === "power-swipe");
-  check("a Shadow member's slot is empty", shadow.skill === null);
-  check("createParty fills each slot from its clan", createParty(["keyboard", "pad:0"], ["drone", "shadow"]).map((m) => m.skill).join() === "power-swipe,");
+  check("a Shadow member's slot holds Lightning", shadow.skill === "lightning");
+  check("a clan with no skill leaves the slot empty", findClan("shadow", [{ ...CLANS[0], skill: undefined }]).skill === undefined && wanderer.skill === null);
+  check("createParty fills each slot from its clan", createParty(["keyboard", "pad:0"], ["drone", "shadow"]).map((m) => m.skill).join() === "power-swipe,lightning");
 }
 
 // REQ-134: the SKILL control is in the table with a binding for every device.
@@ -286,6 +289,65 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("it skips a defeated creature", !hit.includes(4));
   check("a burst with nothing near hits nothing", burstTargets({ x: 0, y: 0 }, creatures, radius).length === 0);
   check("the burst damage is the Attack total times 2.5, rounded down", skillDamage(7, 2.5) === 17 && skillDamage(10, 2.5) === 25);
+}
+
+// Clan skills 03. REQ-156, REQ-157: the bolt kind and Lightning's numbers.
+{
+  const bolt = findSkill("lightning");
+  check("Lightning is a bolt skill", bolt.kind === "bolt");
+  check("Lightning charges 2 s and cools down 5 s", bolt.chargeSec === 2 && bolt.cooldownSec === 5);
+  if (bolt.kind === "bolt") {
+    check("Lightning is 1.5 times Attack, 8 tiles long and 1 tile wide", bolt.multiplier === 1.5 && bolt.reachTiles === 8 && bolt.widthTiles === 1);
+    check("its effect is lightning with a chance of 1", bolt.effect.kind === "lightning" && bolt.effect.chance === 1);
+  }
+  const bad = (change: object): SkillDef[] => [{ ...bolt, ...change } as SkillDef];
+  check("a zero width fails and names the skill", throwsWith(() => validateSkills(bad({ widthTiles: 0 })), "Lightning in config/skills.ts needs a width"));
+  check("a zero reach fails and names the skill", throwsWith(() => validateSkills(bad({ reachTiles: 0 })), "Lightning"));
+  check("a zero multiplier fails and names the skill", throwsWith(() => validateSkills(bad({ multiplier: 0 })), "Lightning"));
+  check("a poison effect fails and names the skill", throwsWith(() => validateSkills(bad({ effect: poison(1) })), "Lightning in config/skills.ts needs a lightning effect"));
+  check("a missing effect fails and names the skill", throwsWith(() => validateSkills(bad({ effect: undefined })), "Lightning"));
+  check("a bad effect strength fails and names the skill", throwsWith(() => validateSkills(bad({ effect: lightning(2) })), "Lightning"));
+}
+
+// REQ-158, REQ-160: where the bolt ends and who it strikes.
+{
+  const east = { x: 1, y: 0 };
+  const y = 2 * TILE_SIZE + TILE_SIZE / 2;
+  const origin = { x: TILE_SIZE, y };
+  const reach = rangePx(8);
+  const open = boltEnd(origin, east, reach, new Set());
+  check("a bolt in the open reaches its full length", Math.abs(open.x - (origin.x + reach)) < 1e-6 && open.y === y, `${open.x}`);
+  const wall = createBlockedTiles([{ kind: "wall", col: 5, row: 2 }]);
+  const stopped = boltEnd(origin, east, reach, wall);
+  check("a bolt stops at the wall's face, the last free point", stopped.x <= 5 * TILE_SIZE && stopped.x > 5 * TILE_SIZE - 2, `${stopped.x}`);
+  const edge = boltEnd({ x: 100, y: 100 }, east, 400, new Set(), { width: 150, height: 300 });
+  check("a bolt stops at the map edge", edge.x <= 150 && edge.x > 148 && edge.y === 100, `${edge.x}`);
+  const diagonal = boltEnd(origin, { x: Math.SQRT1_2, y: Math.SQRT1_2 }, reach, new Set());
+  check("a diagonal bolt is the same length", Math.abs(Math.hypot(diagonal.x - origin.x, diagonal.y - origin.y) - reach) < 1e-6);
+  const inside = boltEnd({ x: 5 * TILE_SIZE + 4, y }, east, reach, wall);
+  check("a bolt from inside a wall has no length", inside.x === 5 * TILE_SIZE + 4 && inside.y === y);
+  check("a bolt with no length hits nothing", boltTargets(inside, inside, [{ position: inside, defeated: false }], TILE_SIZE).length === 0);
+
+  const end = { x: origin.x + reach, y };
+  const at = (dx: number, dy: number, defeated = false) => ({ position: { x: origin.x + dx, y: y + dy }, defeated });
+  const half = TILE_SIZE / 2;
+  const creatures = [
+    at(2 * TILE_SIZE, 0), // 0: on the line
+    at(4 * TILE_SIZE, half), // 1: on the edge of the width, counts
+    at(4 * TILE_SIZE, half + 1), // 2: just outside the width
+    at(-TILE_SIZE, 0), // 3: behind the whelp
+    at(reach + 1, 0), // 4: past the end
+    at(reach, 0), // 5: on the end, counts
+    at(2 * TILE_SIZE, 0, true), // 6: defeated
+    at(6 * TILE_SIZE, -half), // 7: the other edge of the width, counts
+  ];
+  const hit = boltTargets(origin, end, creatures, TILE_SIZE);
+  check("the bolt strikes every creature on the line", hit.join() === "0,1,5,7", hit.join());
+  check("it skips creatures off the line, behind, past the end and defeated", [2, 3, 4, 6].every((i) => !hit.includes(i)));
+  const shortEnd = { x: origin.x + 3 * TILE_SIZE, y };
+  const shortHit = boltTargets(origin, shortEnd, creatures, TILE_SIZE);
+  check("a creature beyond a wall the bolt stopped at is not hit", shortHit.join() === "0", shortHit.join());
+  check("the bolt's damage is the Attack total times 1.5, rounded down", skillDamage(7, 1.5) === 10 && skillDamage(5, 1.5) === 7);
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);

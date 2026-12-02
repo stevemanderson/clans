@@ -20,4 +20,4 @@
 - `src/scenes/AcademyScene.ts`, `src/entities/Fireball.ts` (new)
 - `tests/skill.test.ts` (clan, colours, kind, flight, burst), `tests/clans.test.ts`
 
-**Links:** [PRD Clan skills 02](../../docs/prds/completed/clan-skills-02-cursed-and-fireball.md), [Clan skills series](../../docs/prds/clan-skills.md), [Clan skills 01](2026-12-01-clan-skills-01-skill-slot-and-charge.md), [Academy POC 14](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)
+**Links:** [PRD Clan skills 02](../../docs/prds/completed/clan-skills-02-cursed-and-fireball.md), [Clan skills series](../../docs/prds/completed/clan-skills.md), [Clan skills 01](2026-12-01-clan-skills-01-skill-slot-and-charge.md), [Academy POC 14](2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)

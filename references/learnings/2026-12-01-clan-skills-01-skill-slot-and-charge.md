@@ -25,4 +25,4 @@
 - `src/scenes/AcademyScene.ts`, `src/scenes/LobbyScene.ts`, `src/entities/SkillCharge.ts` (new), `src/entities/Hud.ts`, `src/entities/SwingArc.ts`, `src/entities/MenuPage.ts`, `src/entities/StatsPage.ts`
 - `tests/skill.test.ts` (new, added to `npm test`), `tests/controls.test.ts`, `references/documents/controls.md` (regenerated)
 
-**Links:** [PRD Clan skills 01](../../docs/prds/completed/clan-skills-01-skill-slot-and-charge.md), [Clan skills series](../../docs/prds/clan-skills.md), [Clans 02: Clan attributes](2026-12-01-clans-02-clan-attributes.md), [Shared one-button combat](2026-12-01-shared-one-button-combat.md)
+**Links:** [PRD Clan skills 01](../../docs/prds/completed/clan-skills-01-skill-slot-and-charge.md), [Clan skills series](../../docs/prds/completed/clan-skills.md), [Clans 02: Clan attributes](2026-12-01-clans-02-clan-attributes.md), [Shared one-button combat](2026-12-01-shared-one-button-combat.md)

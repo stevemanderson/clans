@@ -60,3 +60,5 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Menu hold to repeat](menu-hold-to-repeat.md) — holding a direction in a menu keeps stepping the cursor after a short delay · completed
 - [Clan skills 01: Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) — the SKILL control on every device, a skill table and slot filled from the clan, hold to charge rooted and steer, and Drone's Power Swipe · completed
 - [Clan skills 02: Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) — a third clan, Cursed, and its Fireball: charge 3 s, a ball that bursts on a creature, wall or its reach · completed
+- [Clan skills](clan-skills.md) — series overview: a second SKILL button on every device, hold to charge rooted and steer, release to use a clan's skill · completed
+- [Clan skills 03: Shadow Lightning](clan-skills-03-shadow-lightning.md) — Shadow's Lightning: an instant bolt down a line that damages and stalls every creature on it · completed

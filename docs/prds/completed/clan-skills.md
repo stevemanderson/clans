@@ -1,6 +1,6 @@
 # PRD: Clan skills
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Every whelp fights the same way: hold ATTACK and the equipped weapon swings or fires. Clans change a few numbers (Shadow's poison, Drone's sword bonus) but not what a player can do. A clan has no specialty you can feel in your hands.
@@ -13,7 +13,7 @@ Each clan has a signature skill on a second button. You hold the button to charg
 - **Designer (Steve):** adds skills and clans as config.
 
 ### Product Fit
-Builds on [Clans](completed/clans.md): the clan was an identity and a stat bonus, and now it is also a way of fighting. It also makes room for later work the design already points at: a skill tree with many skills, magic, and necromancy for Cursed (Raise Dead, with monster bodies that linger).
+Builds on [Clans](clans.md): the clan was an identity and a stat bonus, and now it is also a way of fighting. It also makes room for later work the design already points at: a skill tree with many skills, magic, and necromancy for Cursed (Raise Dead, with monster bodies that linger).
 
 ### User Journeys Affected
 Play only, plus one more clan in the lobby's clan choice.
@@ -47,8 +47,8 @@ Each slice is built, verified and merged before the next starts, each in its own
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Skill slot and charge](completed/clan-skills-01-skill-slot-and-charge.md) | The SKILL control on every device, the skill table and slot, the charge, and Drone's Power Swipe |
-| 02 | [Cursed and Fireball](completed/clan-skills-02-cursed-and-fireball.md) | The Cursed clan and its Fireball |
+| 01 | [Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) | The SKILL control on every device, the skill table and slot, the charge, and Drone's Power Swipe |
+| 02 | [Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) | The Cursed clan and its Fireball |
 | 03 | [Shadow Lightning](clan-skills-03-shadow-lightning.md) | Shadow's Lightning |
 
 ### Requirements
@@ -60,6 +60,10 @@ Each slice's PRD holds its own requirements: REQ-131 to REQ-146 in slice 01, REQ
 
 ### Acceptance Criteria Per Requirement
 Each slice's PRD states its own. The series is done when slice 03 is merged and three players, one of each clan, play a Trial: each charges and uses their own skill, each rooted while charging and steering with the move stick.
+
+### Build notes
+- All three slices are built: the SKILL control and Power Swipe (01), the Cursed clan and Fireball (02), and Shadow's Lightning (03).
+- The series' playtest check, one whelp of each clan in a Trial, is Steve's to run.
 
 ### Open Questions
 - **The skill tree.** The design is a tree with many skills, magic among them. It needs its own series: points, unlocks, a menu page. Until then the skill slot is filled from the clan.

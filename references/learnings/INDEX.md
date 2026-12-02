@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Clan skills 03: Shadow Lightning](2026-12-01-clan-skills-03-shadow-lightning.md) — Shadow's Lightning: a bolt skill kind that strikes an instant line to its reach or the first wall, no round cap past the end, applying its lightning effect through the normal hit path; ends the Clan skills series · skill, clans, effects, config, scene, test
 - [Clan skills 02: Cursed and Fireball](2026-12-01-clan-skills-02-cursed-and-fireball.md) — the Cursed clan and its Fireball: a burst skill kind whose ball flies by the bow's projectile rules, stepProjectile now reports endAt for the burst, and the burst hits every creature in its radius; a test keeps Cursed's colour apart from the others · skill, clans, projectile, config, scene, test
 - [Clan skills 01: Skill slot and charge](2026-12-01-clan-skills-01-skill-slot-and-charge.md) — a SKILL control on every device charges the whelp's clan skill (rooted, move input steers, release at full charge uses it); a skill is a tagged union in a table the clan names by id, the slot is a party field, a `blocked` flag makes every charge need a fresh press, and interrupts keep the cooldown · input, touch, config, state, scene, clans, test
 - [Touch hide toggle](2026-12-01-touch-hide-toggle.md) — a HIDE and SHOW button outside TOUCH_LAYOUT; hiding releases every held control (including stored pointer ids) and the state is a pure loadFlag/saveFlag over an injected store · touch, overlay, storage, state

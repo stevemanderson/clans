@@ -12,7 +12,7 @@ A second button, SKILL, on keyboard, mouse, pad and touch. Holding it charges th
 - **All players**, on any device. Drone players get the first skill.
 
 ### Product Fit
-The first step of [Clan skills](../clan-skills.md). Reuses the one-button aim rules ([Shared one-button combat](shared-one-button-combat.md)) and the clan table ([Clans](clans.md)).
+The first step of [Clan skills](clan-skills.md). Reuses the one-button aim rules ([Shared one-button combat](shared-one-button-combat.md)) and the clan table ([Clans](clans.md)).
 
 ### User Journeys Affected
 Play only. Menus, the lobby and every other control are unchanged.

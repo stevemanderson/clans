@@ -40,6 +40,7 @@ export const CLANS: readonly Clan[] = [
     color: 0x3a3a44,
     marking: 0x8a8a94,
     attributes: [{ kind: "on-hit-effect", effect: poison(0.25) }],
+    skill: "lightning",
   },
   // Purple, kept apart from the brute (0xb04ad8) and the fourth join colour (0xb07bff).
   // Swords and pikes get +50% Attack bonus, rounded down (REQ-130): the sword's 5 becomes 7, the pike's 4 becomes 6.

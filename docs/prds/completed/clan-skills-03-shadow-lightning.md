@@ -1,6 +1,6 @@
 # PRD: Clan skills 03: Shadow Lightning
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Shadow's clan identity is a chance to poison on a hit. It is a number, not something the player does.
@@ -12,7 +12,7 @@ Shadow whelps charge Lightning: hold for two seconds, steer, and release to stri
 - **Shadow players.**
 
 ### Product Fit
-Uses the lightning status effect already in the game ([Status effects](completed/status-effects.md)) as the point of the skill, and shows a third skill kind, after a melee sweep and a projectile.
+Uses the lightning status effect already in the game ([Status effects](status-effects.md)) as the point of the skill, and shows a third skill kind, after a melee sweep and a projectile.
 
 ### User Journeys Affected
 Play only.
@@ -56,11 +56,17 @@ flowchart LR
 | REQ-161 | A three-player Trial, one of each clan. |
 | All | `npm test` and `npm run build` pass. |
 
+### Build notes
+- A bolt's line has no round cap: a creature must lie between the whelp and the bolt's end, and within half the width of the line. A creature just behind the wall the bolt stopped at is not hit.
+- The bolt's effect goes through the same path as a weapon's (`applyHitEffects`), so Shadow's armoured enemies' resistances count and the effect rolls its chance of 1.
+
+- A bolt also stops at the map edge, as a projectile does. Like a projectile, it tests a point against walls, so a diagonal bolt can slip through two wall tiles that meet only at a corner.
+
 ### Open Questions
 - **Shadow's balance.** Shadow keeps its poison attribute and gains a skill, while Drone and Cursed gain a skill alone. Tune after play.
 
 ### Where to start
-Build after [Cursed and Fireball](completed/clan-skills-02-cursed-and-fireball.md) has merged.
+Build after [Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) has merged.
 - `src/config/clans.ts:25`: set Shadow's skill id. `src/config/skills.ts`: the kind and entry.
 - `src/scenes/AcademyScene.ts`: `useSkill`'s branch for `bolt`. `swing` (`:796`) and `hitCreature`/`applyHitEffects` are the model for the hit, and `src/state/obstacles.ts` for stopping at a wall.
 - `src/config/effects.ts:48` (`lightning()`), `src/state/effects.ts` (`applyEffect`) for the stall.

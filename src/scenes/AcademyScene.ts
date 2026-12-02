@@ -25,6 +25,7 @@ import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
 import { SkillCharge } from "../entities/SkillCharge";
 import { Fireball, playBurstRing } from "../entities/Fireball";
+import { playBolt } from "../entities/BoltLine";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
 import {
@@ -37,7 +38,7 @@ import {
   stepCreature,
 } from "../state/creature";
 import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
-import { burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
+import { boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
 import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
@@ -837,8 +838,14 @@ export class AcademyScene extends Phaser.Scene {
   private useSkill(p: Player, skill: SkillDef): void {
     if (skill.kind === "sweep") {
       this.useSweep(p, skill);
-    } else {
+    } else if (skill.kind === "projectile-burst") {
       this.throwFireball(p, skill);
+    } else if (skill.kind === "bolt") {
+      this.strikeBolt(p, skill);
+    } else {
+      // A new skill kind must be handled above: this fails to compile until it is.
+      const unhandled: never = skill;
+      throw new Error(`Unhandled skill kind ${String((unhandled as { kind?: unknown }).kind)}`);
     }
   }
 
@@ -869,6 +876,23 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera.ignore(shape.objects);
     shape.show(state);
     this.fireballs.push({ state, shape, owner: p.whelp, damage: skillDamage(totals.attack, skill.multiplier), radiusPx: rangePx(skill.burstRadiusTiles) });
+  }
+
+  // A bolt strikes at once along the aim, to its reach or the first wall (Clan skills 03, REQ-158). Every living creature on the line takes
+  // the Attack total times the multiplier, rounded down, and the skill's lightning effect through the normal path, so a resistance counts.
+  // No weapon effect and no clan effect is rolled. Kills credit the whelp. A bolt with no length (a wall in the first tile) hits nothing.
+  private strikeBolt(p: Player, skill: SkillDef & { kind: "bolt" }): void {
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
+    const from = p.whelp.position;
+    const end = boltEnd(from, p.aim.dir, rangePx(skill.reachTiles), this.blockedTiles, mapSizePx(this.map));
+    playBolt(this, from, end, this.hudCamera);
+    const damage = skillDamage(totals.attack, skill.multiplier);
+    for (const target of boltTargets(from, end, this.creatureStates, rangePx(skill.widthTiles))) {
+      this.hitCreature(target, damage);
+      this.creatures[target].flash();
+      this.frameHits.push({ creature: target, by: p.whelp });
+      this.applyHitEffects(target, [skill.effect], p.whelp);
+    }
   }
 
   // Each fireball in flight moves one frame, by the projectile rules. When it ends (on a creature, a wall, the map edge or the end of

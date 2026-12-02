@@ -5,6 +5,9 @@ import { SKILL_KINDS, SKILLS, SkillDef } from "../config/skills";
 import { isInAttackRange } from "./combat";
 import { unitOrNull } from "./aim";
 import { Vec2 } from "./movement";
+import { TILE_SIZE } from "../config/map";
+import { boxHitsBlockedTile } from "./obstacles";
+import { validateEffect } from "./effects";
 
 export type SkillPhase = "idle" | "charging" | "ready";
 
@@ -112,6 +115,55 @@ export function burstTargets(point: Vec2, creatures: ReadonlyArray<{ position: V
   return out;
 }
 
+// Where a bolt from `origin` along `dir` ends: `reachPx` away, or the last free point before the first blocked tile, whichever is
+// nearer, and never past the map edge when `map` is given (Clan skills 03, REQ-158). The path is walked in 1 px steps, as a projectile's is. A bolt from a blocked point ends at the origin.
+export function boltEnd(origin: Vec2, dir: Vec2, reachPx: number, blocked: ReadonlySet<string>, map?: { width: number; height: number }): Vec2 {
+  let free: Vec2 = { ...origin };
+  const steps = Math.ceil(reachPx);
+  for (let i = 0; i <= steps; i++) {
+    const along = Math.min(i, reachPx);
+    const point = { x: origin.x + dir.x * along, y: origin.y + dir.y * along };
+    // The map edge stops a bolt as it stops a projectile.
+    if (boxHitsBlockedTile(point, 0, TILE_SIZE, blocked) || (map && (point.x < 0 || point.y < 0 || point.x > map.width || point.y > map.height))) {
+      return free;
+    }
+    free = point;
+  }
+  return free;
+}
+
+// Indices of every living creature whose centre is within half of `widthPx` of the line from `origin` to `end`, and along it: no
+// round cap past either end, so a creature just behind the wall the bolt stopped at is not hit (REQ-158). A bolt with no length hits nothing.
+export function boltTargets(
+  origin: Vec2,
+  end: Vec2,
+  creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>,
+  widthPx: number,
+): number[] {
+  const dx = end.x - origin.x;
+  const dy = end.y - origin.y;
+  const len = Math.hypot(dx, dy);
+  if (len <= 1e-9) {
+    return [];
+  }
+  const ux = dx / len;
+  const uy = dy / len;
+  const out: number[] = [];
+  creatures.forEach((c, i) => {
+    if (c.defeated) {
+      return;
+    }
+    const rx = c.position.x - origin.x;
+    const ry = c.position.y - origin.y;
+    const along = rx * ux + ry * uy;
+    const across = Math.abs(-rx * uy + ry * ux);
+    if (along >= 0 && along <= len + 1e-9 && across <= widthPx / 2 + 1e-9) {
+      out.push(i);
+    }
+  });
+  return out;
+}
+
 // The damage of a skill: the Attack total times the multiplier, rounded down (REQ-144).
 export function skillDamage(attackTotal: number, multiplier: number): number {
   return Math.floor(attackTotal * multiplier);
@@ -148,6 +200,21 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       if (!(s.halfAngleDeg > 0 && s.halfAngleDeg <= 180)) {
         throw new Error(`${owner} needs a half-angle above 0 and up to 180 degrees.`);
       }
+    } else if (s.kind === "bolt") {
+      // Clan skills 03, REQ-156.
+      if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
+        throw new Error(`${owner} needs a damage multiplier above zero.`);
+      }
+      if (!(s.reachTiles > 0) || !Number.isFinite(s.reachTiles)) {
+        throw new Error(`${owner} needs a reach above zero.`);
+      }
+      if (!(s.widthTiles > 0) || !Number.isFinite(s.widthTiles)) {
+        throw new Error(`${owner} needs a width above zero.`);
+      }
+      if (typeof s.effect !== "object" || s.effect === null || s.effect.kind !== "lightning") {
+        throw new Error(`${owner} needs a lightning effect. Build one with lightning().`);
+      }
+      validateEffect(s.effect, owner);
     } else if (s.kind === "projectile-burst") {
       // Clan skills 02, REQ-148.
       if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
