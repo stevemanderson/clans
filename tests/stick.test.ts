@@ -61,9 +61,9 @@ const throws = (fn: () => void): boolean => {
   check("two buttons for one action fail", throws(() => validateTouchLayout([...sticks, button("attack", 0), button("attack", 10)])));
   check("a missing move stick fails", throws(() => validateTouchLayout([{ ...button("attack", 0), side: "right" }])));
   check("the shipped layout has RENAME for the previous-tab action and DELETE for the next-tab action, both on demand", (() => {
-  const rename = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabPrev");
-  const del = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabNext");
-  return rename?.kind === "button" && rename.text === "RENAME" && rename.onDemand === true && del?.kind === "button" && del.text === "DELETE" && del.onDemand === true;
+    const rename = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabPrev");
+    const del = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabNext");
+    return rename?.kind === "button" && rename.text === "RENAME" && rename.onDemand === true && del?.kind === "button" && del.text === "DELETE" && del.onDemand === true;
   })());
   check("no other button is on demand", TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.onDemand).length === 2);
   check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
