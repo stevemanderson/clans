@@ -89,8 +89,13 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    this.actions.update();
+    this.stepLobby(delta);
+    // After the seats have stepped, so a button is gone on the frame its seat leaves the choices, not a frame later (touch-rename-delete).
     this.syncTouchButtons();
+  }
+
+  private stepLobby(delta: number): void {
+    this.actions.update();
     this.messageSec = Math.max(0, this.messageSec - delta / 1000);
 
     // A joystick that has been unplugged gives up its slot.

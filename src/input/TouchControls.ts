@@ -44,6 +44,8 @@ export class TouchControls {
   // The drag on the button that aims: the thumb's offset from where it touched, as a length 0 to 1 (touch-one-button-combat REQ-4).
   private aimDrag: Vec2 = ZERO;
   private readonly buttons = new Map<ActionName, HTMLElement>();
+  // Lets go of one button's touch, for a button hidden while a finger is down on it (no release then reaches it).
+  private readonly buttonResets = new Map<ActionName, () => void>();
   private readonly held = new Set<ActionName>();
   private readonly latched = new Set<ActionName>();
   // One reset per stick and button: lets go of its touch so it takes the next one, whatever happened to the last.
@@ -93,6 +95,7 @@ export class TouchControls {
         if (c.kind === "button" && c.onDemand) {
           this.held.delete(c.action);
           this.latched.delete(c.action);
+          this.buttonResets.get(c.action)?.();
         }
       }
     }
@@ -225,9 +228,11 @@ export class TouchControls {
         this.aimDrag = ZERO;
       }
     };
-    this.resets.push(() => {
+    const letGo = (): void => {
       pointerId = null;
-    });
+    };
+    this.resets.push(letGo);
+    this.buttonResets.set(c.action, letGo);
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (pointerId !== null) {

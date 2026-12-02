@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Touch rename and delete](2026-12-02-touch-rename-delete.md) — RENAME and DELETE are on-demand touch buttons that press tabPrev and tabNext, shown by a pure rule only on a saved game or character · touch, rename, delete, input
 - [Persistence 04: Characters in sessions](2026-12-02-persistence-04-characters-in-sessions.md) — a character seat is saved by id and its whelp written back over the stored record (latest save wins, renames kept); a resume takes the character as stored and a gone one's seat asks again · persistence, characters, sessions, resume
 - [Persistence 03: Characters](2026-12-02-persistence-03-characters.md) — the lobby seat is a pure state machine returning effects the scene carries out; names via window.prompt; a character a saved session names cannot be deleted; guests are never saved · persistence, characters, lobby, seat
 - [Persistence 02: Saving and resuming a session](2026-12-02-persistence-02-saving-and-resuming.md) — saves at returnToAcademy (not on the results screen), session rides through scene data and is made on first save, resume lobby claims seats per device, a new start screen only when something is saved · persistence, save, resume, lobby, start-screen

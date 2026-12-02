@@ -64,9 +64,9 @@ const throws = (fn: () => void): boolean => {
   const rename = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabPrev");
   const del = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabNext");
   return rename?.kind === "button" && rename.text === "RENAME" && rename.onDemand === true && del?.kind === "button" && del.text === "DELETE" && del.onDemand === true;
-})());
-check("no other button is on demand", TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.onDemand).length === 2);
-check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
+  })());
+  check("no other button is on demand", TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.onDemand).length === 2);
+  check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
   check("two aiming buttons fail", throws(() => validateTouchLayout([...sticks, { ...button("attack", 10), aims: true }, { ...button("tabNext", 30), aims: true }])));
   check("two move sticks fail", throws(() => validateTouchLayout([...sticks, stick("move", "right")])));
   check("two overlapping controls on a side fail", throws(() => validateTouchLayout([...sticks, button("attack", 2)])));
