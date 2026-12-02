@@ -36,11 +36,21 @@ export interface ProjectileStep {
   state: ProjectileState | null;
   // Index of the creature it hit this frame, or -1 when it hit none.
   hitIndex: number;
+  // Where it is after this frame, or where it ended: the point it touched a creature, the last free point before a wall, or the
+  // map edge or end of its reach. A burst skill bursts here (Clan skills 02, REQ-150).
+  endAt: Vec2;
 }
 
 export interface ProjectileTarget {
   position: Vec2;
   defeated: boolean;
+}
+
+// A skill's ball fired from `origin` along `dir` (a unit vector) at `speedPx`, flying `reachPx` at most (Clan skills 02, REQ-150). It
+// is a whelp's projectile, so it flies by the same rules and stops on the same things as a bow's. Its `damage` is not used: the
+// burst deals the damage, to every creature in its radius.
+export function createSkillProjectile(origin: Vec2, dir: Vec2, speedPx: number, reachPx: number): ProjectileState {
+  return { position: { ...origin }, dir: { ...dir }, speedPx, reachLeftPx: reachPx, damage: 0, side: "whelp" };
 }
 
 // A projectile fired from `origin` along `dir` (a unit vector), with the weapon's speed (REQ-46), the whelp's Range total in
@@ -83,21 +93,22 @@ export function stepProjectile(
 
   const touch = firstTouch(p.position, end, blocked, targets, p.side === "enemy" ? WHELP_TOUCH_PX : CREATURE_TOUCH_PX);
   if (touch.kind === "obstacle") {
-    return { state: null, hitIndex: -1 };
+    return { state: null, hitIndex: -1, endAt: touch.point };
   }
   if (touch.kind === "creature") {
-    return { state: null, hitIndex: touch.index };
+    return { state: null, hitIndex: touch.index, endAt: touch.point };
   }
   const leftMap = end.x < 0 || end.y < 0 || end.x > mapWidthPx || end.y > mapHeightPx;
   const reachLeftPx = p.reachLeftPx - move;
   // A reach left over only by float rounding counts as spent, so a reach that is an exact number of frames ends on that frame.
   if (leftMap || reachLeftPx <= REACH_EPSILON_PX) {
-    return { state: null, hitIndex: -1 };
+    return { state: null, hitIndex: -1, endAt: { x: Math.min(mapWidthPx, Math.max(0, end.x)), y: Math.min(mapHeightPx, Math.max(0, end.y)) } };
   }
-  return { state: { ...p, position: end, reachLeftPx }, hitIndex: -1 };
+  return { state: { ...p, position: end, reachLeftPx }, hitIndex: -1, endAt: end };
 }
 
-type Touch = { kind: "none" } | { kind: "obstacle" } | { kind: "creature"; index: number };
+// An obstacle ends it at the last free point before the wall, and a creature at the point it touched.
+type Touch = { kind: "none" } | { kind: "obstacle"; point: Vec2 } | { kind: "creature"; index: number; point: Vec2 };
 
 // The first thing the path from a to b touches, walking it in small steps: an obstacle tile, or else a living creature.
 // Where both are at the same step, the obstacle wins, since the projectile stops at the wall first.
@@ -109,12 +120,14 @@ function firstTouch(
   touchPx: number,
 ): Touch {
   const steps = Math.max(1, Math.ceil(length({ x: b.x - a.x, y: b.y - a.y }) / SAMPLE_PX));
+  let free: Vec2 = a;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const point: Vec2 = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     if (boxHitsBlockedTile(point, 0, TILE_SIZE, blocked)) {
-      return { kind: "obstacle" };
+      return { kind: "obstacle", point: free };
     }
+    free = point;
     let best = -1;
     let bestDist = Infinity;
     targets.forEach((c, index) => {
@@ -128,7 +141,7 @@ function firstTouch(
       }
     });
     if (best >= 0) {
-      return { kind: "creature", index: best };
+      return { kind: "creature", index: best, point };
     }
   }
   return { kind: "none" };

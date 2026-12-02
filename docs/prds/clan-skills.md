@@ -48,7 +48,7 @@ Each slice is built, verified and merged before the next starts, each in its own
 | # | PRD | Adds |
 |---|---|---|
 | 01 | [Skill slot and charge](completed/clan-skills-01-skill-slot-and-charge.md) | The SKILL control on every device, the skill table and slot, the charge, and Drone's Power Swipe |
-| 02 | [Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) | The Cursed clan and its Fireball |
+| 02 | [Cursed and Fireball](completed/clan-skills-02-cursed-and-fireball.md) | The Cursed clan and its Fireball |
 | 03 | [Shadow Lightning](clan-skills-03-shadow-lightning.md) | Shadow's Lightning |
 
 ### Requirements

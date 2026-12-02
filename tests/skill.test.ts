@@ -3,15 +3,21 @@
 // Pure state only, so no Phaser is loaded.
 import { CONTROLS, GAMEPAD_BUTTONS, KEYBOARD_BINDINGS, gamepadButtonIndex } from "../src/config/input";
 import { CLANS } from "../src/config/clans";
+import { ENEMY_TYPES } from "../src/config/enemy-types";
+import { EFFECT_COLORS } from "../src/config/effects";
+import { WHELP_COLORS } from "../src/config/players";
+import { createBlockedTiles } from "../src/state/obstacles";
+import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
 import { SKILLS, SkillDef } from "../src/config/skills";
 import { TOUCH_LAYOUT } from "../src/config/touch";
 import { createAimState, steerAim } from "../src/state/aim";
-import { findClan, validateClans } from "../src/state/clans";
+import { clanChoiceText, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember } from "../src/state/party";
-import { chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
 import { createWhelpStats } from "../src/state/whelpStats";
 import { TILE_SIZE } from "../src/config/map";
+import { rangePx } from "../src/state/weapons";
 
 let failures = 0;
 
@@ -191,6 +197,95 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   const stats = createWhelpStats();
   check("the strip shows nothing when the skill is ready", hudModel(stats).skillText === "");
   check("the strip shows the cooldown rounded up", hudModel(stats, false, false, {}, 2.2).skillText === "SKILL 3s", hudModel(stats, false, false, {}, 2.2).skillText);
+}
+
+// Clan skills 02. REQ-147: the Cursed clan.
+{
+  const cursed = findClan("cursed");
+  check("Cursed is the third clan", CLANS[2].id === "cursed" && cursed.name === "Cursed");
+  check("Cursed's skill is Fireball", cursed.skill === "fireball");
+  check("Cursed has no clan attribute yet", cursed.attributes.length === 0);
+  check("the shipped clan table passes its check", !throwsWith(() => validateClans(), ""));
+  check("a Cursed member's slot holds Fireball", createPartyMember("keyboard", 0, "cursed").skill === "fireball");
+  const rgb = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const apart = (a: number, b: number): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  const others: [string, number][] = [
+    ...WHELP_COLORS.map((c, i): [string, number] => [`join colour ${i + 1}`, c]),
+    ...Object.entries(EFFECT_COLORS).map(([k, c]): [string, number] => [`${k} colour`, c]),
+    ...ENEMY_TYPES.filter((t) => t.color !== undefined).map((t): [string, number] => [`${t.name} colour`, t.color!]),
+    ...CLANS.filter((c) => c.id !== "cursed").map((c): [string, number] => [`${c.name}'s colour`, c.color]),
+  ];
+  for (const [name, color] of others) {
+    check(`Cursed's body is told apart from the ${name}`, apart(cursed.color, color) >= 60, `${Math.round(apart(cursed.color, color))}`);
+  }
+  check("Cursed's markings are told apart from its body", apart(cursed.color, cursed.marking) >= 60);
+  const third = stepClanChoice({ clanIndex: 1, locked: false }, new Set(["right"]));
+  check("the lobby's right from Drone reaches Cursed", third.clanIndex === 2 && clanChoiceText(third) === "< Cursed >");
+  check("right past Cursed wraps to Shadow", stepClanChoice(third, new Set(["right"])).clanIndex === 0);
+  check("left from Shadow wraps to Cursed", stepClanChoice({ clanIndex: 0, locked: false }, new Set(["left"])).clanIndex === 2);
+}
+
+// REQ-148, REQ-149: the burst kind is in the table and checked, with the Fireball numbers.
+{
+  const fireball = findSkill("fireball");
+  check("Fireball is a projectile-burst skill", fireball.kind === "projectile-burst");
+  check("Fireball charges 3 s and cools down 6 s", fireball.chargeSec === 3 && fireball.cooldownSec === 6);
+  if (fireball.kind === "projectile-burst") {
+    check("Fireball is 2.5 times Attack, 200 px/s, 8 tiles, burst 1.5 tiles", fireball.multiplier === 2.5 && fireball.speedPx === 200 && fireball.reachTiles === 8 && fireball.burstRadiusTiles === 1.5);
+  }
+  const bad = (change: object): SkillDef[] => [{ ...fireball, ...change } as SkillDef];
+  check("a zero burst radius fails and names the skill", throwsWith(() => validateSkills(bad({ burstRadiusTiles: 0 })), "Fireball in config/skills.ts needs a burst radius"));
+  check("a zero speed fails and names the skill", throwsWith(() => validateSkills(bad({ speedPx: 0 })), "Fireball"));
+  check("a zero reach fails and names the skill", throwsWith(() => validateSkills(bad({ reachTiles: 0 })), "Fireball"));
+  check("a zero multiplier fails and names the skill", throwsWith(() => validateSkills(bad({ multiplier: 0 })), "Fireball"));
+}
+
+// REQ-150: the fireball flies by the projectile rules and reports where it ended.
+{
+  const FRAME = 1 / 60;
+  const W = 1280;
+  const H = 960;
+  const right = { x: 1, y: 0 };
+  const fly = (start: Parameters<typeof stepProjectile>[0], blocked: ReadonlySet<string>, targets: { position: { x: number; y: number }; defeated: boolean }[]) => {
+    let state: typeof start | null = start;
+    let step = stepProjectile(start, FRAME, blocked, targets, W, H);
+    while (step.state && state) {
+      state = step.state;
+      step = stepProjectile(state, FRAME, blocked, targets, W, H);
+    }
+    return step;
+  };
+  const noBlocks = new Set<string>();
+  const reach = rangePx(8);
+  const open = fly(createSkillProjectile({ x: 100, y: 100 }, right, 200, reach), noBlocks, []);
+  check("a fireball in the open ends at the end of its reach", open.hitIndex === -1 && Math.abs(open.endAt.x - (100 + reach)) < 1e-6, `${open.endAt.x}`);
+  const creature = { position: { x: 100 + 3 * TILE_SIZE, y: 100 }, defeated: false };
+  const onCreature = fly(createSkillProjectile({ x: 100, y: 100 }, right, 200, reach), noBlocks, [creature]);
+  check("a fireball bursts on the first living creature", onCreature.hitIndex === 0 && onCreature.endAt.x < creature.position.x && onCreature.endAt.x > 100, `${onCreature.endAt.x}`);
+  const dead = fly(createSkillProjectile({ x: 100, y: 100 }, right, 200, reach), noBlocks, [{ ...creature, defeated: true }]);
+  check("a fireball passes a defeated creature", dead.hitIndex === -1);
+  const wall = createBlockedTiles([{ kind: "wall", col: 5, row: 2 }]);
+  const y = 2 * TILE_SIZE + TILE_SIZE / 2;
+  const onWall = fly(createSkillProjectile({ x: TILE_SIZE, y }, right, 200, reach), wall, []);
+  check("a fireball bursts at the last free point before a wall", onWall.hitIndex === -1 && onWall.endAt.x < 5 * TILE_SIZE && onWall.endAt.x > 5 * TILE_SIZE - 3, `${onWall.endAt.x}`);
+  const point = fly(createSkillProjectile({ x: 5 * TILE_SIZE + 4, y }, right, 200, reach), wall, []);
+  check("a fireball fired inside a wall bursts at the whelp", point.endAt.x === 5 * TILE_SIZE + 4 && point.endAt.y === y);
+  const edge = fly(createSkillProjectile({ x: W - 10, y: 100 }, right, 200, reach), noBlocks, []);
+  check("a fireball at the map edge bursts inside the map", edge.endAt.x <= W && edge.endAt.x >= W - 10);
+}
+
+// REQ-151: the burst hits every living creature within the radius, the edge included.
+{
+  const radius = rangePx(1.5);
+  const at = { x: 200, y: 200 };
+  const c = (dx: number, dy: number, defeated = false) => ({ position: { x: at.x + dx, y: at.y + dy }, defeated });
+  const creatures = [c(0, 0), c(radius, 0), c(radius + 1, 0), c(0, -radius / 2), c(10, 10, true), c(-radius, 0.5)];
+  const hit = burstTargets(at, creatures, radius);
+  check("the burst hits creatures inside and on the radius", hit.join() === "0,1,3", hit.join());
+  check("it skips a creature past the radius", !hit.includes(2) && !hit.includes(5));
+  check("it skips a defeated creature", !hit.includes(4));
+  check("a burst with nothing near hits nothing", burstTargets({ x: 0, y: 0 }, creatures, radius).length === 0);
+  check("the burst damage is the Attack total times 2.5, rounded down", skillDamage(7, 2.5) === 17 && skillDamage(10, 2.5) === 25);
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);

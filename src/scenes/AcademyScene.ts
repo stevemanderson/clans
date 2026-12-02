@@ -24,6 +24,7 @@ import { Projectile } from "../entities/Projectile";
 import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
 import { SkillCharge } from "../entities/SkillCharge";
+import { Fireball, playBurstRing } from "../entities/Fireball";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
 import {
@@ -36,12 +37,12 @@ import {
   stepCreature,
 } from "../state/creature";
 import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
-import { chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
+import { burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
 import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
-import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
+import { createProjectile, createSkillProjectile, ProjectileState, stepProjectile } from "../state/projectile";
 import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
@@ -114,6 +115,16 @@ interface LiveProjectile {
   effect?: EffectDef;
   // The shooter's clan on-hit effects, rolled on the hit too (Clans 02, REQ-129).
   clanEffects: EffectDef[];
+}
+
+// One fireball in flight (Clan skills 02, REQ-150), with the whelp that threw it, so its burst credits that whelp. The damage and the
+// burst radius are set when it is thrown, from the whelp's totals at that time, as for a projectile (PRD 17).
+interface LiveFireball {
+  state: ProjectileState;
+  shape: Fireball;
+  owner: Whelp;
+  damage: number;
+  radiusPx: number;
 }
 
 // One enemy projectile in flight (Status effects 02). Its damage is the enemy's raw hit; the whelp's Defence comes off when it lands.
@@ -203,6 +214,8 @@ export class AcademyScene extends Phaser.Scene {
   private poisonedBy: (Whelp | undefined)[] = [];
   // Spit projectiles in flight. A whelp's own projectiles are cleared when it respawns (PRD 14).
   private projectiles: LiveProjectile[] = [];
+  // Fireballs in flight (Clan skills 02). A whelp's own are cleared when it respawns.
+  private fireballs: LiveFireball[] = [];
   // Enemy projectiles in flight (Status effects 02, REQ-117). They hit whelps only, and fly on when their target goes down.
   private enemyProjectiles: EnemyProjectile[] = [];
   // Loot on the map, dropped when a bag was full at a defeat (PRD 16, REQ-64). Each waits for its owner to walk onto it.
@@ -290,6 +303,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hitBy = [];
     this.poisonedBy = [];
     this.projectiles = [];
+    this.fireballs = [];
     this.enemyProjectiles = [];
     this.groundLoot = [];
     this.frameHits = [];
@@ -444,6 +458,7 @@ export class AcademyScene extends Phaser.Scene {
     this.movePlayers(dtSec);
     this.pickUpLoot();
     this.stepProjectiles(dtSec);
+    this.stepFireballs(dtSec);
     this.stepEnemyProjectiles(dtSec);
     this.creditFrameHits();
     this.stepCreatures(dtSec);
@@ -818,10 +833,19 @@ export class AcademyScene extends Phaser.Scene {
     }
   }
 
-  // Uses the whelp's skill along its aim (REQ-144). A sweep hits every living creature in its arc for the Attack total times the
-  // multiplier, rolling the weapon's effect and the clan's effects as a normal hit, and credits the whelp for kills. The arc is drawn
-  // at the skill's reach, so it shows how far it goes, hit or miss. Whatever the weapon, melee or ranged.
+  // Uses the whelp's skill along its aim. A sweep hits at once (REQ-144) and a burst skill throws a ball (Clan skills 02, REQ-150).
   private useSkill(p: Player, skill: SkillDef): void {
+    if (skill.kind === "sweep") {
+      this.useSweep(p, skill);
+    } else {
+      this.throwFireball(p, skill);
+    }
+  }
+
+  // A sweep hits every living creature in its arc for the Attack total times the multiplier, rolling the weapon's effect and the
+  // clan's effects as a normal hit, and credits the whelp for kills. The arc is drawn at the skill's reach, so it shows how far it
+  // goes, hit or miss. Whatever the weapon, melee or ranged.
+  private useSweep(p: Player, skill: SkillDef & { kind: "sweep" }): void {
     const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
     const weapon = equippedWeapon(p.whelp.inventory);
     const reach = rangePx(skill.reachTiles);
@@ -834,6 +858,45 @@ export class AcademyScene extends Phaser.Scene {
       this.creatures[target].flash();
       this.frameHits.push({ creature: target, by: p.whelp });
       this.applyHitEffects(target, [weapon.effect, ...clanHitEffects(p.clan)], p.whelp);
+    }
+  }
+
+  // Throws one fireball from the whelp along the aim (REQ-150). Its damage is set now, from the totals at the time.
+  private throwFireball(p: Player, skill: SkillDef & { kind: "projectile-burst" }): void {
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
+    const state = createSkillProjectile(p.whelp.position, p.aim.dir, skill.speedPx, rangePx(skill.reachTiles));
+    const shape = new Fireball(this);
+    this.hudCamera.ignore(shape.objects);
+    shape.show(state);
+    this.fireballs.push({ state, shape, owner: p.whelp, damage: skillDamage(totals.attack, skill.multiplier), radiusPx: rangePx(skill.burstRadiusTiles) });
+  }
+
+  // Each fireball in flight moves one frame, by the projectile rules. When it ends (on a creature, a wall, the map edge or the end of
+  // its reach) it bursts there (REQ-150, REQ-151). Called after the menu gate, so fireballs freeze while a menu is open.
+  private stepFireballs(dtSec: number): void {
+    const { width, height } = mapSizePx(this.map);
+    const alive: LiveFireball[] = [];
+    for (const live of this.fireballs) {
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates, width, height);
+      if (step.state) {
+        live.state = step.state;
+        live.shape.show(step.state);
+        alive.push(live);
+        continue;
+      }
+      live.shape.destroy();
+      this.burst(live, step.endAt);
+    }
+    this.fireballs = alive;
+  }
+
+  // The burst: the same damage to every living creature within the radius, no weapon or clan effect rolled, and credit to the thrower (REQ-151).
+  private burst(live: LiveFireball, at: Vec2): void {
+    playBurstRing(this, at, live.radiusPx, this.hudCamera);
+    for (const target of burstTargets(at, this.creatureStates, live.radiusPx)) {
+      this.hitCreature(target, live.damage);
+      this.creatures[target].flash();
+      this.frameHits.push({ creature: target, by: live.owner });
     }
   }
 
@@ -1005,6 +1068,14 @@ export class AcademyScene extends Phaser.Scene {
   // Removes the projectiles a whelp fired, when it respawns (PRD 14: none linger after a respawn). Other whelps' shots keep flying (PRD 03).
   private clearProjectilesOf(whelp: Whelp): void {
     this.projectiles = this.projectiles.filter((live) => {
+      if (live.owner !== whelp) {
+        return true;
+      }
+      live.shape.destroy();
+      return false;
+    });
+    // A fireball it threw is cleared with them, with no burst (Clan skills 02, REQ-153).
+    this.fireballs = this.fireballs.filter((live) => {
       if (live.owner !== whelp) {
         return true;
       }

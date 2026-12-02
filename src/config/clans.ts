@@ -51,4 +51,14 @@ export const CLANS: readonly Clan[] = [
     attributes: [{ kind: "weapon-bonus", weapons: ["sword", "pike"], multiplier: 1.5 }],
     skill: "power-swipe",
   },
+  // Sea green with pale mint markings (Clan skills 02, REQ-147), kept apart from the poison green, the join greens, the freeze blue and the
+  // purples; tests/skill.test.ts checks the distance. No attribute yet: its necromancy waits for Raise Dead. Its skill is Fireball.
+  {
+    id: "cursed",
+    name: "Cursed",
+    color: 0x1f8a70,
+    marking: 0xb6f2dc,
+    attributes: [],
+    skill: "fireball",
+  },
 ];

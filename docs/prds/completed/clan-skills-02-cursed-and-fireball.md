@@ -1,6 +1,6 @@
 # PRD: Clan skills 02: Cursed and Fireball
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 There are two clans and neither is magical. The design's third clan, the Cursed, is built around necromancy and has no home in the game yet.
@@ -43,7 +43,7 @@ flowchart LR
 - **REQ-147 Cursed clan.** A third entry in the clan table: id `cursed`, name Cursed, no attributes, and the skill Fireball. Its body and marking colours are distinct from Shadow, Drone, the brute, the four join colours and the three effect colours. The lobby's clan choice wraps over three clans, and the Stats tab names it.
 - **REQ-148 Projectile-burst kind.** A second skill kind, `projectile-burst`, with a damage multiplier on the whelp's Attack total, a speed in pixels per second, a reach in tiles and a burst radius in tiles. It is checked at startup with the rest of the table.
 - **REQ-149 Fireball.** Charge 3 s, cooldown 6 s, multiplier 2.5, speed 200 px/s, reach 8 tiles, burst radius 1.5 tiles.
-- **REQ-150 Flight.** On use, one fireball starts at the whelp and flies along the aim. It bursts on the first living creature it touches, on the first wall, or at the end of its reach, using the projectile rules already in place for the bow ([Academy POC 14](../../references/learnings/2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)).
+- **REQ-150 Flight.** On use, one fireball starts at the whelp and flies along the aim. It bursts on the first living creature it touches, on the first wall, or at the end of its reach, using the projectile rules already in place for the bow ([Academy POC 14](../../../references/learnings/2026-11-29-academy-poc-14-melee-and-ranged-weapons.md)).
 - **REQ-151 Burst.** The burst deals the whelp's Attack total times the multiplier, rounded down, to every living creature whose centre is within the burst radius of the burst point, the same amount to each. It rolls no weapon effect and no clan effect. The whelp is credited for kills, as for any hit.
 - **REQ-152 Feedback.** The fireball is drawn in flight and the burst as a ring that fades, as map-space objects the HUD camera ignores. The ball in flight and the ring are removed with the scene.
 - **REQ-153 Ownership.** A fireball in flight is cleared when its whelp respawns, as spit is. The burst does not hurt whelps.
@@ -66,12 +66,18 @@ flowchart LR
 | REQ-152 | By eye: ball, ring, and nothing left behind. |
 | All | `npm test` and `npm run build` pass. Drone's Power Swipe and plain attacks are unchanged. |
 
+### Build notes
+- `stepProjectile` now also returns `endAt`, where the projectile ended: the point it touched a creature, the last free point before a wall, or the clamped map edge or end of reach. The burst uses it. Existing projectile callers ignore it.
+- Cursed is sea green `0x1f8a70` with pale mint markings `0xb6f2dc`. A test keeps its body at least 60 apart (RGB distance) from the join, effect, brute and other clan colours.
+
+- The burst is not blocked by walls: a fireball that stops against a wall bursts at the last free point before it, and a creature within the radius on the far side is hurt too. A fireball already in flight when its whelp goes down keeps flying and bursts, as a bow's arrow does; it is cleared only when that whelp respawns.
+
 ### Open Questions
 - **Cursed's colour and its attribute.** The attribute waits for necromancy.
 - **Burn.** A fire effect beside poison, freeze and lightning would suit Fireball, and is a separate piece of work.
 
 ### Where to start
-Build after [Skill slot and charge](completed/clan-skills-01-skill-slot-and-charge.md) has merged.
+Build after [Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) has merged.
 - `src/config/clans.ts:35` (`CLANS`): add the entry after Drone, and set the skill id.
 - `src/config/skills.ts` (new in slice 01): add the kind to the union and the Fireball entry. `validateSkills` takes the new kind.
 - `src/scenes/AcademyScene.ts`: `useSkill` (slice 01) gets a branch per kind. `fireProjectile` (`:828`) and `stepProjectiles` (`:841`) are the model: add a list of live fireballs beside `this.projectiles`, and call the burst where a projectile's step ends. `clearProjectilesOf` (`:926`) clears them on respawn.

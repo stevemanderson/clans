@@ -32,7 +32,7 @@ const NONE = press();
 
 // REQ-124: the table starts with Shadow and Drone, passes its check, and a bad table fails naming the problem.
 {
-  check("the table starts with Shadow then Drone", CLANS.map((c) => c.name).join(",") === "Shadow,Drone", CLANS.map((c) => c.name).join(","));
+  check("the table lists Shadow, Drone then Cursed", CLANS.map((c) => c.name).join(",") === "Shadow,Drone,Cursed", CLANS.map((c) => c.name).join(","));
   check("the shipped table passes its check", !throwsWith(() => validateClans(), ""));
   const dup: Clan[] = [...CLANS, { ...CLANS[0] }];
   check("a duplicate clan id fails and names it", throwsWith(() => validateClans(dup), `"${CLANS[0].id}" is listed twice`));

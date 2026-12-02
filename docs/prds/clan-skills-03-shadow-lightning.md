@@ -60,7 +60,7 @@ flowchart LR
 - **Shadow's balance.** Shadow keeps its poison attribute and gains a skill, while Drone and Cursed gain a skill alone. Tune after play.
 
 ### Where to start
-Build after [Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) has merged.
+Build after [Cursed and Fireball](completed/clan-skills-02-cursed-and-fireball.md) has merged.
 - `src/config/clans.ts:25`: set Shadow's skill id. `src/config/skills.ts`: the kind and entry.
 - `src/scenes/AcademyScene.ts`: `useSkill`'s branch for `bolt`. `swing` (`:796`) and `hitCreature`/`applyHitEffects` are the model for the hit, and `src/state/obstacles.ts` for stopping at a wall.
 - `src/config/effects.ts:48` (`lightning()`), `src/state/effects.ts` (`applyEffect`) for the stall.

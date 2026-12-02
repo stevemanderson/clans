@@ -59,3 +59,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [No level cap](no-level-cap.md) — a whelp keeps levelling past level 3, with a fixed XP step per level beyond the table · completed
 - [Menu hold to repeat](menu-hold-to-repeat.md) — holding a direction in a menu keeps stepping the cursor after a short delay · completed
 - [Clan skills 01: Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) — the SKILL control on every device, a skill table and slot filled from the clan, hold to charge rooted and steer, and Drone's Power Swipe · completed
+- [Clan skills 02: Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) — a third clan, Cursed, and its Fireball: charge 3 s, a ball that bursts on a creature, wall or its reach · completed

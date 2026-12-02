@@ -101,6 +101,17 @@ export function sweepTargets(
   return out;
 }
 
+// Indices of every living creature whose centre is within `radiusPx` of the burst point (Clan skills 02, REQ-151). The edge counts as in.
+export function burstTargets(point: Vec2, creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>, radiusPx: number): number[] {
+  const out: number[] = [];
+  creatures.forEach((c, i) => {
+    if (!c.defeated && isInAttackRange(point, c.position, radiusPx)) {
+      out.push(i);
+    }
+  });
+  return out;
+}
+
 // The damage of a skill: the Attack total times the multiplier, rounded down (REQ-144).
 export function skillDamage(attackTotal: number, multiplier: number): number {
   return Math.floor(attackTotal * multiplier);
@@ -136,6 +147,20 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       }
       if (!(s.halfAngleDeg > 0 && s.halfAngleDeg <= 180)) {
         throw new Error(`${owner} needs a half-angle above 0 and up to 180 degrees.`);
+      }
+    } else if (s.kind === "projectile-burst") {
+      // Clan skills 02, REQ-148.
+      if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
+        throw new Error(`${owner} needs a damage multiplier above zero.`);
+      }
+      if (!(s.speedPx > 0) || !Number.isFinite(s.speedPx)) {
+        throw new Error(`${owner} needs a projectile speed above zero.`);
+      }
+      if (!(s.reachTiles > 0) || !Number.isFinite(s.reachTiles)) {
+        throw new Error(`${owner} needs a reach above zero.`);
+      }
+      if (!(s.burstRadiusTiles > 0) || !Number.isFinite(s.burstRadiusTiles)) {
+        throw new Error(`${owner} needs a burst radius above zero.`);
       }
     }
   }

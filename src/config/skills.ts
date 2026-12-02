@@ -15,6 +15,19 @@ export interface SweepSkill {
   halfAngleDeg: number;
 }
 
+// Throws a ball along the aim that bursts where it ends, hurting every living creature within the burst radius (Clan skills 02, REQ-148).
+export interface BurstSkill {
+  kind: "projectile-burst";
+  // Multiplies the whelp's Attack total; the same damage to every creature in the burst, rounded down.
+  multiplier: number;
+  // How fast the ball flies, in pixels per second.
+  speedPx: number;
+  // How far it flies before it bursts on its own, in tiles.
+  reachTiles: number;
+  // The burst's radius, in tiles, from the point it bursts at.
+  burstRadiusTiles: number;
+}
+
 // Each kind carries its own fields, and the id, name and timings every skill has.
 export type SkillDef = {
   // The key a clan names it by (config/clans.ts). Unique.
@@ -25,11 +38,13 @@ export type SkillDef = {
   chargeSec: number;
   // Seconds after a use before another charge can start (REQ-140).
   cooldownSec: number;
-} & SweepSkill;
+} & (SweepSkill | BurstSkill);
 
-export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep"];
+export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst"];
 
 export const SKILLS: readonly SkillDef[] = [
   // Drone's skill: a wide, hard swipe (REQ-144).
   { id: "power-swipe", name: "Power Swipe", chargeSec: 1.5, cooldownSec: 4, kind: "sweep", multiplier: 2, reachTiles: 3, halfAngleDeg: 90 },
+  // Cursed's skill: a slow, long charge for a ball that bursts on the first creature or wall it meets (Clan skills 02, REQ-149).
+  { id: "fireball", name: "Fireball", chargeSec: 3, cooldownSec: 6, kind: "projectile-burst", multiplier: 2.5, speedPx: 200, reachTiles: 8, burstRadiusTiles: 1.5 },
 ];
