@@ -1,7 +1,6 @@
 # PRD: Persistence 01: Formats and a browser store
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 Nothing the group or a whelp holds can be written down. Before anything can be saved there has to be a format that is checked, versioned and safe to load.
 

@@ -8,11 +8,6 @@ Each series is built one slice at a time, in the order listed.
 
 - [Mystic and Summoner clans](mystic-and-summoner-clans.md) — two more clans: Mystic, a caster with an arcane nova (support magic comes next), and Summoner, who summons slimes to fight beside it · draft
 - [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · draft
-- [Persistence](persistence.md) — couch co-op saving in the browser: a game session you can resume from a list, and named characters a player keeps across sessions · draft
-- [Persistence 01: Formats and a browser store](persistence-01-formats-and-browser-store.md) — the saved formats for a session and a character, their checks and upgrades, and a browser store · draft
-- [Persistence 02: Saving and resuming a session](persistence-02-saving-and-resuming.md) — saving a game session at the Academy, a saved list on the start screen, and resuming one · draft
-- [Persistence 03: Characters](persistence-03-characters.md) — named characters: make, rename, delete and choose one in the lobby, with guests still possible · draft
-- [Persistence 04: Characters in sessions](persistence-04-characters-in-sessions.md) — saving a character's progress back after play, and using one character in several sessions · draft
 - [Undead take damage](undead-take-damage.md) — monsters target minions as well as whelps, hit them by contact, weapon and projectile, and a minion that runs out of HP crumbles · draft
 - [Skill tree](skill-tree.md) — a work in progress: skill points on level-ups, a tree per clan and a Skills tab to unlock and equip skills · draft (work in progress)
 - [Control remapping](controls-remap.md) — a Controls tab in the pause menu to remap keyboard keys and pad buttons, saved per device · draft
@@ -28,4 +23,4 @@ Each series is built one slice at a time, in the order listed.
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, the Status effects overview and 01 to 03, and the Shop overview and 01 to 03, and Mobile touch controls, Touch hide toggle, Touch one-button combat and Shared one-button combat, No level cap and Menu hold to repeat, and the Clan skills overview and 01 to 03, and the Raise Dead overview and 01 to 03, and Mystic and Summoner clans 01 (Mystic) and 02 (Summoner), and Support magic 01 (Heal) and 02 (Haste) · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, the Status effects overview and 01 to 03, and the Shop overview and 01 to 03, and Mobile touch controls, Touch hide toggle, Touch one-button combat and Shared one-button combat, No level cap and Menu hold to repeat, and the Clan skills overview and 01 to 03, and the Raise Dead overview and 01 to 03, and Mystic and Summoner clans 01 (Mystic) and 02 (Summoner), and Support magic 01 (Heal) and 02 (Haste), and the Persistence overview and 01 (formats and a browser store), 02 (saving and resuming), 03 (characters) and 04 (characters in sessions) · completed

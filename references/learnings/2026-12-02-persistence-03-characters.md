@@ -18,4 +18,4 @@
 
 **Files changed:** `src/state/characters.ts`, `src/scenes/LobbyScene.ts`, `tests/characters.test.ts`.
 
-**Links:** [PRD](../../docs/prds/persistence-03-characters.md), [Persistence 01](2026-12-02-persistence-01-formats-and-browser-store.md), [Persistence 02](2026-12-02-persistence-02-saving-and-resuming.md). The lobby was typechecked and built but not played in a browser. Rename and delete use the previous-tab and next-tab actions, which touch devices have no control for, so a phone cannot rename or delete a character yet.
+**Links:** [PRD](../../docs/prds/completed/persistence-03-characters.md), [Persistence 01](2026-12-02-persistence-01-formats-and-browser-store.md), [Persistence 02](2026-12-02-persistence-02-saving-and-resuming.md). The lobby was typechecked and built but not played in a browser. Rename and delete use the previous-tab and next-tab actions, which touch devices have no control for, so a phone cannot rename or delete a character yet.

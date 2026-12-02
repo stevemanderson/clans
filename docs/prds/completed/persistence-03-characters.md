@@ -1,7 +1,6 @@
 # PRD: Persistence 03: Characters
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 Every game starts with a fresh whelp. A player cannot make one that is theirs and bring it back.
 

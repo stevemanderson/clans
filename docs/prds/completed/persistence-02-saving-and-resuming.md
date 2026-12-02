@@ -1,7 +1,6 @@
 # PRD: Persistence 02: Saving and resuming a session
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 A group has to start again every time. Even with a saved format, nothing writes it and nothing reads it back.
 

@@ -17,4 +17,4 @@
 
 **Files changed:** the files above, `tests/save.test.ts` (found by the glob runner), `package.json` (script), `references/documents/INDEX.md`.
 
-**Links:** [PRD](../../docs/prds/persistence-01-formats-and-browser-store.md), [overview](../../docs/prds/persistence.md), [saved data](../documents/saved-data.md). The IndexedDB path has not run in a real browser, only the local storage and fallback paths under Node.
+**Links:** [PRD](../../docs/prds/completed/persistence-01-formats-and-browser-store.md), [overview](../../docs/prds/completed/persistence.md), [saved data](../documents/saved-data.md). The IndexedDB path has not run in a real browser, only the local storage and fallback paths under Node.

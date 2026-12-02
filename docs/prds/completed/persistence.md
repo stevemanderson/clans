@@ -1,7 +1,6 @@
 # PRD: Persistence
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 Nothing is saved. Close the tab and the whole game is gone: the group's progress, every whelp's level and gear, which Trials were beaten. A player can't carry a whelp they built into another game, and a group can't stop for the night and come back.
 
@@ -16,9 +15,9 @@ Two levels of saving, both in the browser, for couch co-op:
 - **Designer (Steve):** needs saved data to survive game updates, and the design to allow harder games later.
 
 ### Product Fit
-Follows the party record, which already holds everything a whelp has outside any scene ([Academy and Trials 01](completed/academy-and-trials-01-party-state.md)), and the group's Trial, shop and bestiary state that rides through scene data. Those records become what is saved. It needs no server, as the game has none for same-screen play.
+Follows the party record, which already holds everything a whelp has outside any scene ([Academy and Trials 01](academy-and-trials-01-party-state.md)), and the group's Trial, shop and bestiary state that rides through scene data. Those records become what is saved. It needs no server, as the game has none for same-screen play.
 
-**Network play is not part of this PRD.** When [Network play](network-play.md) is built, saving there is a separate PRD: sessions and characters kept on the relay, and a player identified by a public and private key pair with a handshake, with no login. This PRD keeps its saved formats plain and versioned so that PRD can reuse them.
+**Network play is not part of this PRD.** When [Network play](../network-play.md) is built, saving there is a separate PRD: sessions and characters kept on the relay, and a player identified by a public and private key pair with a handshake, with no login. This PRD keeps its saved formats plain and versioned so that PRD can reuse them.
 
 ### User Journeys Affected
 The start screen gains saved sessions. The lobby changes from a fresh whelp and a clan choice to a character choice.

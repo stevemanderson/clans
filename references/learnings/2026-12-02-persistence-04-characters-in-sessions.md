@@ -19,4 +19,4 @@
 
 **Files changed:** `src/state/party.ts`, `characters.ts`, `session.ts`, `saveBack.ts`, `src/scenes/AcademyScene.ts`, `LobbyScene.ts`, `tests/save-back.test.ts`, `session.test.ts`, `characters.test.ts`.
 
-**Links:** [PRD](../../docs/prds/persistence-04-characters-in-sessions.md), [Persistence 03](2026-12-02-persistence-03-characters.md). Last save wins; no lock for two tabs. The lobby and the Academy were typechecked and built but not played in a browser.
+**Links:** [PRD](../../docs/prds/completed/persistence-04-characters-in-sessions.md), [Persistence 03](2026-12-02-persistence-03-characters.md). Last save wins; no lock for two tabs. The lobby and the Academy were typechecked and built but not played in a browser.

@@ -1,7 +1,6 @@
 # PRD: Persistence 04: Characters in sessions
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 A character made in the lobby stays as it was made. Its level and gear are lost with the game, so it cannot grow across sessions.
 

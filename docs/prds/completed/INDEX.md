@@ -70,3 +70,8 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Mystic and Summoner clans 02: Summoner](mystic-and-summoner-clans-02-summoner.md) — the Summoner clan: terracotta colours, 50% longer-lived minions and Summon, which calls slimes to fight beside it · completed
 - [Support magic 01: Heal](support-magic-01-heal.md) — Heal: the support skill kind, a ring ahead of the caster, and healing for the whelps in it · completed
 - [Support magic 02: Haste](support-magic-02-haste.md) — Haste: a status effect that makes the whelps in the ring move faster for a while · completed
+- [Persistence](persistence.md) — couch co-op saving in the browser: a game session you can resume from a list, and named characters a player keeps across sessions · completed
+- [Persistence 01: Formats and a browser store](persistence-01-formats-and-browser-store.md) — the saved formats for a session and a character, their checks and upgrades, and a browser store · completed
+- [Persistence 02: Saving and resuming a session](persistence-02-saving-and-resuming.md) — saving a game session at the Academy, a saved list on the start screen, and resuming one · completed
+- [Persistence 03: Characters](persistence-03-characters.md) — named characters: make, rename, delete and choose one in the lobby, with guests still possible · completed
+- [Persistence 04: Characters in sessions](persistence-04-characters-in-sessions.md) — saving a character's progress back after play, and using one character in several sessions · completed

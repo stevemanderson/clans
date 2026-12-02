@@ -21,4 +21,4 @@
 
 **Files changed:** `src/state/session.ts`, `src/state/saveNotice.ts`, `src/storage/gameStore.ts`, `src/scenes/StartScene.ts`, `LobbyScene.ts`, `AcademyScene.ts`, `src/main.ts`, `tests/session.test.ts`, `references/documents/academy-scene.md`.
 
-**Links:** [PRD](../../docs/prds/persistence-02-saving-and-resuming.md), [Persistence 01](2026-12-02-persistence-01-formats-and-browser-store.md). Not checked in a browser: the three scenes were typechecked and built, and the rules under them are tested, but the screens themselves have not been played.
+**Links:** [PRD](../../docs/prds/completed/persistence-02-saving-and-resuming.md), [Persistence 01](2026-12-02-persistence-01-formats-and-browser-store.md). Not checked in a browser: the three scenes were typechecked and built, and the rules under them are tested, but the screens themselves have not been played.
