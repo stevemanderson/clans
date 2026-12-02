@@ -106,6 +106,13 @@ export function stepStart(state: StartState, pressed: StartPresses, saved: numbe
   return { state: { cursor: (cursor + step + rows) % rows, mode: "list" }, action: null };
 }
 
+// The rows of a long list that are shown: `size` of them, holding the cursor, as near the middle as the ends allow. A list that fits is all shown.
+export function visibleWindow(cursor: number, total: number, size: number): { start: number; end: number } {
+  const n = Math.max(1, Math.min(size, total));
+  const start = Math.max(0, Math.min(cursor - Math.floor(n / 2), total - n));
+  return { start, end: start + n };
+}
+
 // ---- Seats waiting in the lobby ----
 
 // Which device holds each saved seat (null while it waits), and where each device that has joined the choosing is looking.

@@ -4,7 +4,7 @@ import { gameStore } from "../storage/gameStore";
 import { SessionRecord } from "../state/save";
 import { listSessionsIn, loadSessionFrom, removeFrom, saveSessionTo } from "../state/saveStore";
 import { setSaveNotice } from "../state/saveNotice";
-import { newestFirst, renamed, sessionRowText, START_STATE, StartState, stepStart } from "../state/session";
+import { newestFirst, renamed, sessionRowText, START_STATE, StartState, stepStart, visibleWindow } from "../state/session";
 
 // The start screen (Persistence 02, REQ-PER-7, REQ-PER-10): New game, then the saved sessions newest first. Choosing a saved one opens the
 // lobby with its seats waiting. A group that has saved nothing never sees it: it goes straight to the lobby, as before. Any device's
@@ -30,7 +30,7 @@ export class StartScene extends Phaser.Scene {
     this.busy = false;
     this.lastText = "";
     this.actions = new InputActions(this);
-    this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "left" }).setOrigin(0.5);
+    this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "left", wordWrap: { width: 100 } }).setOrigin(0.5);
     this.layout(this.scale.width, this.scale.height);
     const onResize = (size: Phaser.Structs.Size): void => this.layout(size.width, size.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
@@ -135,26 +135,50 @@ export class StartScene extends Phaser.Scene {
     this.busy = false;
   }
 
+  // How many screen lines the text can hold, and how many characters fit on one, from the screen size (set in layout).
+  private lineBudget = 20;
+  private charsPerLine = 40;
+
+  // Screen lines a string takes once wrapped.
+  private wrapped(text: string): number {
+    return text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / this.charsPerLine)), 0);
+  }
+
   private redraw(): void {
-    const lines = ["CLANS: THE ACADEMY", ""];
+    const head = ["CLANS: THE ACADEMY", ""];
+    const foot: string[] = [];
+    const rows: string[] = [];
     if (!this.saved) {
-      lines.push("Looking for saved games...");
+      foot.push("Looking for saved games...");
     } else {
-      const rows = ["New game", ...this.saved.map(sessionRowText)];
-      rows.forEach((row, i) => lines.push(`${i === this.state.cursor ? ">" : " "} ${row}`));
-      lines.push("");
+      rows.push("New game", ...this.saved.map(sessionRowText));
+      foot.push("");
       if (this.state.mode === "delete") {
-        lines.push(`Delete "${this.saved[this.state.cursor - 1]?.name ?? ""}"? Confirm to delete, cancel to keep it`);
+        foot.push(`Delete "${this.saved[this.state.cursor - 1]?.name ?? ""}"? Confirm to delete, cancel to keep it`);
       } else {
-        lines.push("Up and down to choose, confirm to start");
+        foot.push("Up and down to choose, confirm to start");
         if (this.saved.length > 0) {
-          lines.push("On a saved game: the previous-tab button renames it (Q), the next-tab button deletes it (R)");
+          foot.push("On a saved game: the previous-tab button renames it (Q), the next-tab button deletes it (R)");
         }
       }
     }
     if (this.message) {
-      lines.push("", this.message);
+      foot.push("", this.message);
     }
+    // A list longer than the screen shows the rows around the cursor, with a line each for what is above and below.
+    const rowLines = Math.max(1, ...rows.map((r) => this.wrapped(`> ${r}`)));
+    const room = this.lineBudget - this.wrapped([...head, ...foot].join("\n")) - 2;
+    const size = Math.max(1, Math.floor(room / rowLines));
+    const view = visibleWindow(this.state.cursor, rows.length, size);
+    const lines = [...head];
+    if (view.start > 0) {
+      lines.push(`  ... ${view.start} more above`);
+    }
+    rows.slice(view.start, view.end).forEach((row, i) => lines.push(`${view.start + i === this.state.cursor ? ">" : " "} ${row}`));
+    if (view.end < rows.length) {
+      lines.push(`  ... ${rows.length - view.end} more below`);
+    }
+    lines.push(...foot);
     const next = lines.join("\n");
     if (next !== this.lastText) {
       this.lastText = next;
@@ -162,8 +186,13 @@ export class StartScene extends Phaser.Scene {
     }
   }
 
+  // The text is wrapped to the screen's width and its list is cut to the screen's height, so it never runs outside the viewport.
   private layout(width: number, height: number): void {
-    const fontPx = Math.max(12, Math.round(Math.min(width, height) * 0.035));
-    this.text.setFontSize(fontPx).setPosition(Math.round(width / 2), Math.round(height / 2));
+    const fontPx = Math.max(10, Math.round(Math.min(width, height) * 0.035));
+    const wrapWidth = Math.max(60, width - 32);
+    this.charsPerLine = Math.max(10, Math.floor(wrapWidth / (fontPx * 0.6)));
+    this.lineBudget = Math.max(6, Math.floor((height - 32) / (fontPx * 1.3)));
+    this.text.setFontSize(fontPx).setWordWrapWidth(wrapWidth).setPosition(Math.round(width / 2), Math.round(height / 2));
+    this.lastText = "";
   }
 }

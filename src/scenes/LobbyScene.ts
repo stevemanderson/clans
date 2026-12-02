@@ -336,7 +336,8 @@ export class LobbyScene extends Phaser.Scene {
 
   private layout(width: number, height: number): void {
     const fontPx = Math.max(14, Math.round(Math.min(width, height) * 0.045));
-    this.text.setFontSize(fontPx).setPosition(Math.round(width / 2), Math.round(height / 2));
+    // Wrapped to the screen's width, so a long line never runs outside the viewport.
+    this.text.setFontSize(fontPx).setWordWrapWidth(Math.max(60, width - 32)).setPosition(Math.round(width / 2), Math.round(height / 2));
   }
 }
 

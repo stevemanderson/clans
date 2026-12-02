@@ -10,7 +10,7 @@ import { createShop } from "../src/state/shop";
 import { takeSaveNotice, setSaveNotice } from "../src/state/saveNotice";
 import {
   allClaimed, buildSession, canSaveIn, ClaimState, dropDevice, newClaims, newestFirst, newSessionInfo, renamed, resumeSession,
-  sessionRowText, START_STATE, stepClaim, stepStart, timeText,
+  sessionRowText, START_STATE, stepClaim, stepStart, timeText, visibleWindow,
 } from "../src/state/session";
 
 let failures = 0;
@@ -95,6 +95,17 @@ const record = buildSession(info, 1_700_000_100_000, party, new Set(["training-g
   const bad = renamed(record, "<b>");
   check("a bad name is refused with a reason", !bad.ok && bad.field === "name");
   check("an empty name is refused", !renamed(record, "   ").ok);
+}
+
+// A long list is cut to the screen and keeps the cursor in view.
+{
+  check("a list that fits is all shown", JSON.stringify(visibleWindow(0, 3, 10)) === JSON.stringify({ start: 0, end: 3 }));
+  check("the window holds the cursor near its middle", JSON.stringify(visibleWindow(10, 30, 7)) === JSON.stringify({ start: 7, end: 14 }));
+  check("the window stops at the ends", visibleWindow(0, 30, 7).start === 0 && visibleWindow(29, 30, 7).end === 30 && visibleWindow(29, 30, 7).start === 23);
+  check("the window is never empty", visibleWindow(0, 5, 0).end - visibleWindow(0, 5, 0).start === 1 && visibleWindow(0, 0, 5).end >= 0);
+  let ok = true;
+  for (let c = 0; c < 30; c++) for (const size of [1, 2, 5, 9]) { const w = visibleWindow(c, 30, size); ok = ok && c >= w.start && c < w.end && w.end - w.start === size; }
+  check("the cursor is always inside the window", ok);
 }
 
 // REQ-PER-8: seats waiting, each device choosing its own, the game starting when all are taken.
