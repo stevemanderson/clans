@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { AcademyScene } from "./scenes/AcademyScene";
+import { StartScene } from "./scenes/StartScene";
 import { LobbyScene } from "./scenes/LobbyScene";
 import { startTouchControls } from "./input/TouchControls";
 
@@ -18,7 +19,7 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [LobbyScene, AcademyScene],
+  scene: [StartScene, LobbyScene, AcademyScene],
 });
 
 export default game;

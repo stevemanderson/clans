@@ -15,8 +15,12 @@ import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { ShopContext, ShopPage } from "../entities/ShopPage";
-import { MenuContext } from "../entities/MenuPage";
 import { PauseMenu } from "../entities/PauseMenu";
+import { MENU_TEXT_DEPTH, MenuContext } from "../entities/MenuPage";
+import { gameStore } from "../storage/gameStore";
+import { saveSessionTo } from "../state/saveStore";
+import { setSaveNotice, takeSaveNotice } from "../state/saveNotice";
+import { buildSession, canSaveIn, newSessionInfo, SessionInfo } from "../state/session";
 import { ResultsScreen } from "../entities/ResultsScreen";
 import { TrialSelect } from "../entities/TrialSelect";
 import { menuPresses } from "../state/menu";
@@ -256,6 +260,11 @@ export class AcademyScene extends Phaser.Scene {
   // One status strip per joined whelp, in join order (REQ-34).
   private hudStrips: HudStrip[] = [];
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
+  // The saved session this game saves to (Persistence 02), or null until its first save. It rides through scene data like the party.
+  private session: SessionInfo | null = null;
+  // A message about saving, shown for a few seconds in a corner of the screen (a save that could not be kept says so).
+  private noticeText!: Phaser.GameObjects.Text;
+  private noticeSec = 0;
   // The zoom the camera is at now. It eases toward the zoom the whelps need, so changes are smooth (REQ-31).
   private zoom = 1;
   private whelpBlocked!: Blocked;
@@ -307,11 +316,13 @@ export class AcademyScene extends Phaser.Scene {
     completed?: ReadonlySet<string>;
     seen?: ReadonlySet<string>;
     shop?: Shop;
+    session?: SessionInfo;
   }): void {
     this.party = data?.party?.length ? data.party : createParty([KEYBOARD_DEVICE]);
     this.completed = data?.completed ?? new Set();
     this.shop = data?.shop ?? createShop();
     this.seen = data?.seen ?? new Set();
+    this.session = data?.session ?? null;
     this.trial = data?.trial ?? (data?.map ? null : TRIALS[0]);
     this.map = this.trial?.map ?? data!.map!;
   }
@@ -402,8 +413,10 @@ export class AcademyScene extends Phaser.Scene {
     this.trialSelect = new TrialSelect(this, TRIALS, this.completed);
     this.goalPanel = this.trial ? new GoalPanel(this, this.trial.goals.length) : null;
     this.results = new ResultsScreen(this, this.party.map((m) => m.color));
+    this.noticeText = this.add.text(8, 8, "", { fontFamily: "monospace", color: "#ffd479", backgroundColor: "#0b0d12" }).setDepth(MENU_TEXT_DEPTH + 10).setVisible(false);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore([
+      this.noticeText,
       ...this.menu.objects,
       ...this.chest.objects,
       ...this.shopPage.objects,
@@ -431,7 +444,26 @@ export class AcademyScene extends Phaser.Scene {
       this.layout(gameSize.width, gameSize.height);
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    // Leaving from the Academy (Persistence 02, REQ-PER-6): a closed or hidden tab saves the group, best effort, as the browser may
+    // stop the write. Only a game that has saved before does, so opening and closing a new game does not fill the list.
+    // On the results screens the run's completion waits in completedOnReturn, so that is what is kept. A shop, chest or menu page left open
+    // is not a state to keep, so a hidden tab saves only with none open (a closed tab saves what it has).
+    const onLeave = (): void => {
+      const afterRun = this.phase === "results" || this.phase === "failed";
+      if (afterRun || (this.session && canSaveIn(this.phase))) {
+        this.saveGroup(afterRun ? this.completedOnReturn : this.completed);
+      }
+    };
+    const onHidden = (): void => {
+      if (document.visibilityState === "hidden" && !this.pageOpen()) {
+        onLeave();
+      }
+    };
+    window.addEventListener("pagehide", onLeave);
+    document.addEventListener("visibilitychange", onHidden);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onHidden);
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
       this.actions.destroy();
     });
@@ -440,6 +472,7 @@ export class AcademyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = delta / 1000;
     this.actions.update();
+    this.showSaveNotice(dtSec);
     // A held direction repeats only while a menu, a page or a list is up. Each branch below says so for the next frame.
     this.actions.setMenuOpen(false);
 
@@ -718,7 +751,7 @@ export class AcademyScene extends Phaser.Scene {
   // the map's start tile (create(), the same placement a map with no dorms already uses). The restart builds every
   // monster afresh at full HP, so each run starts fresh (Academy and Trials 09).
   private startTrial(trial: TrialDef): void {
-    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed, seen: this.seen, shop: this.shop });
+    this.scene.start("AcademyScene", { party: this.party, trial, completed: this.completed, seen: this.seen, shop: this.shop, session: this.session ?? undefined });
   }
 
   // Each goal's progress this frame (REQ-87), from which monsters and boss are down. Empty on a map that is not a Trial.
@@ -802,7 +835,40 @@ export class AcademyScene extends Phaser.Scene {
         restoreFullHp(p.whelp.stats);
       }
     }
-    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed, seen: this.seen, shop: this.shop });
+    // The save point (Persistence 02, REQ-PER-6): back in the Academy from a Trial, completed or failed, the group's state is kept.
+    this.saveGroup(completed);
+    this.scene.start("AcademyScene", { party: this.party, map: ACADEMY, completed, seen: this.seen, shop: this.shop, session: this.session ?? undefined });
+  }
+
+  // Saves the group's state to its session, making the session on the first save (REQ-PER-6). The write finishes after the scene has
+  // moved on, and a save that could not be kept leaves a message for the next screen to show. The game goes on either way.
+  private saveGroup(completed: ReadonlySet<string>): void {
+    this.session ??= newSessionInfo(Date.now(), Math.random());
+    const record = buildSession(this.session, Date.now(), this.party, completed, this.seen, this.shop);
+    // A whelp that is down is saved at full HP, as the return to the Academy gives it back.
+    this.players.forEach((p, i) => {
+      if (p.respawn !== null && record.seats[i]?.member) {
+        record.seats[i].member!.stats.hp = record.seats[i].member!.stats.maxHp;
+      }
+    });
+    void saveSessionTo(gameStore(), record).then((result) => {
+      if (!result.ok) {
+        setSaveNotice(result.message);
+      }
+    });
+  }
+
+  // Shows a waiting message about saving for a few seconds.
+  private showSaveNotice(dtSec: number): void {
+    const message = takeSaveNotice();
+    if (message) {
+      this.noticeText.setText(message).setVisible(true);
+      this.noticeSec = 6;
+    }
+    if (this.noticeSec > 0) {
+      this.noticeSec -= dtSec;
+      this.noticeText.setVisible(this.noticeSec > 0);
+    }
   }
 
   // Each joined whelp moves, aims, swings and uses a fixture from its own device (REQ-30). A device that is not

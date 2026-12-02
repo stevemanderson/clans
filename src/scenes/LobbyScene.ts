@@ -6,8 +6,10 @@ import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
 import { createParty } from "../state/party";
 import { CLANS } from "../config/clans";
-import { ClanChoice, clanChoiceText, stepClanChoice, validateClans } from "../state/clans";
+import { ClanChoice, clanChoiceText, findClan, stepClanChoice, validateClans } from "../state/clans";
 import { validateSkills } from "../state/skill";
+import { SessionRecord } from "../state/save";
+import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
 
 // One joined device in the lobby. Its label is what the slot shows, and its choice is the clan it is on and whether
 // it is locked (Clans 01, REQ-125).
@@ -28,9 +30,19 @@ export class LobbyScene extends Phaser.Scene {
   private text!: Phaser.GameObjects.Text;
   private messageSec = 0;
   private lastText = "";
+  // A saved session being resumed (Persistence 02, REQ-PER-8): its seats wait here for a device each. Null for a new game.
+  private resume: SessionRecord | null = null;
+  private claims: ClaimState = newClaims(0);
+  private resumeMessage = "";
 
   constructor() {
     super("LobbyScene");
+  }
+
+  init(data?: { resume?: SessionRecord }): void {
+    this.resume = data?.resume ?? null;
+    this.claims = newClaims(this.resume?.seats.length ?? 0);
+    this.resumeMessage = "";
   }
 
   create(): void {
@@ -60,6 +72,10 @@ export class LobbyScene extends Phaser.Scene {
 
     // A joystick that has been unplugged gives up its slot.
     const live = new Set(this.actions.devices());
+    if (this.resume) {
+      this.updateResume(live);
+      return;
+    }
     this.joined = this.joined.filter((e) => live.has(e.device));
 
     // Each device steps its slot once a frame (state/clans.ts), so the press that joins a slot cannot also lock it.
@@ -100,6 +116,48 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     this.redraw();
+  }
+
+  // Resuming (REQ-PER-8, REQ-PER-9): each device chooses a waiting seat, and once every seat has one the Academy opens with the saved state.
+  private updateResume(live: ReadonlySet<DeviceId>): void {
+    const record = this.resume!;
+    for (const device of Object.keys(this.claims.cursors).concat(this.claims.claims.filter((d): d is DeviceId => d !== null))) {
+      if (!live.has(device)) {
+        this.claims = dropDevice(this.claims, device);
+      }
+    }
+    for (const device of live) {
+      const frame = this.actions.frame(device);
+      // Cancel from a device with no seat and no place in the choosing goes back to the start screen, so a wrong pick is not a dead end.
+      if (frame?.pressed.has("cancel") && !this.claims.claims.includes(device) && !(device in this.claims.cursors)) {
+        this.scene.start("StartScene");
+        return;
+      }
+      if (frame) {
+        this.claims = stepClaim(this.claims, device, frame.pressed);
+      }
+    }
+    if (allClaimed(this.claims)) {
+      const resumed = resumeSession(record, this.claims.claims);
+      if (resumed.ok) {
+        this.scene.start("AcademyScene", { party: resumed.party, map: ACADEMY, completed: resumed.completed, seen: resumed.seen, shop: resumed.shop, session: resumed.info });
+        return;
+      }
+      this.resumeMessage = resumed.message;
+      this.claims = newClaims(record.seats.length);
+    }
+    const lines = [`RESUME: ${record.name}`, "", "Seats"];
+    record.seats.forEach((seat, i) => {
+      const holder = this.claims.claims[i];
+      const looking = Object.entries(this.claims.cursors).filter(([d, at]) => at === i && !this.claims.claims.includes(d)).map(([d]) => labelFor(d));
+      lines.push(`${i + 1}  ${findClan(seat.clan).name}  Lv ${seat.member?.stats.level ?? "?"}  ${holder ? `${labelFor(holder)} (ready)` : looking.length > 0 ? `< ${looking.join(", ")} >` : "-- waiting --"}`);
+    });
+    lines.push("", "Join: confirm. Left and right to pick a seat, confirm to take it, cancel to give it up (cancel again: back to the list)", "The game starts when every seat has a device", this.resumeMessage);
+    const next = lines.join("\n");
+    if (next !== this.lastText) {
+      this.lastText = next;
+      this.text.setText(next);
+    }
   }
 
   private redraw(): void {

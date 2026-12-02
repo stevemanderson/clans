@@ -196,6 +196,15 @@ function nameText(v: unknown, path: string): string {
   return s;
 }
 
+// For a name typed by a player (a rename): the same rules a record's name is held to, as a result instead of a throw.
+export function checkName(v: unknown): Checked<string> {
+  try {
+    return { ok: true, record: nameText(v, "name") };
+  } catch (e) {
+    return refused(e);
+  }
+}
+
 function list(v: unknown, path: string, length?: number): unknown[] {
   if (!Array.isArray(v)) {
     throw new Refusal(path, `must be a list, not ${describe(v)}`);
