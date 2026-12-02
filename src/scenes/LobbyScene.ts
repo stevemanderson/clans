@@ -42,6 +42,9 @@ export class LobbyScene extends Phaser.Scene {
   private resumeMessage = "";
   // The saved characters (Persistence 03, REQ-PER-11), or null while they load. A seat cannot join until they are known.
   private characters: CharacterRecord[] | null = null;
+  // False when the list could not be read cleanly (a failed read, or a record that would not load). A character that is missing then is
+  // not known to be gone, so a resume does not treat it as deleted.
+  private charactersClean = true;
   // A resume whose seat's character is gone (Persistence 04, REQ-PER-18): those seats choose a character or a guest, each on its own
   // device, and the game starts when they are ready. `resumed` holds the other seats as they resumed. Null until every seat has a device.
   private replacing: { entry: Entry; seatIndex: number }[] | null = null;
@@ -157,6 +160,15 @@ export class LobbyScene extends Phaser.Scene {
   private updateResume(live: ReadonlySet<DeviceId>): void {
     const record = this.resume!;
     if (this.replacing) {
+      // A device unplugged while its seat chooses ends the choosing: the seats are claimed afresh.
+      if (this.replacing.some((r) => !live.has(r.entry.device)) || this.claims.claims.some((d) => d !== null && !live.has(d))) {
+        this.replacing = null;
+        this.resumed = null;
+        this.joined = [];
+        this.claims = newClaims(record.seats.length);
+        this.resumeMessage = "A device was unplugged. Take the seats again.";
+        return;
+      }
       this.updateReplacing(record);
       return;
     }
@@ -176,7 +188,11 @@ export class LobbyScene extends Phaser.Scene {
         this.claims = stepClaim(this.claims, device, frame.pressed);
       }
     }
-    if (allClaimed(this.claims) && this.characters !== null) {
+    if (allClaimed(this.claims) && this.characters !== null && !this.charactersClean && record.seats.some((seat) => seat.characterId !== undefined)) {
+      // A character that cannot be read is not a character that is gone: replacing its seat would cut the session's link to it for good.
+      this.resumeMessage = "Saved characters could not be read, so this game cannot be resumed now. Try again.";
+      this.claims = newClaims(record.seats.length);
+    } else if (allClaimed(this.claims) && this.characters !== null) {
       const resumed = resumeSession(record, this.claims.claims, this.characters);
       if (!resumed.ok) {
         this.resumeMessage = resumed.message;
@@ -217,7 +233,7 @@ export class LobbyScene extends Phaser.Scene {
   // The seats whose characters are gone choose again (REQ-PER-18), as a new game's seats do. When all are ready the game starts.
   private updateReplacing(record: SessionRecord): void {
     const replacing = this.replacing!;
-    for (const { entry, seatIndex } of replacing) {
+    for (const { entry } of replacing) {
       const frame = this.actions.frame(entry.device);
       if (frame) {
         const step = stepSeat(entry.seat, frame.pressed, this.offered(entry.device));
@@ -230,7 +246,6 @@ export class LobbyScene extends Phaser.Scene {
       if (entry.seat.stage === "ready" && entry.seat.characterId !== null && !this.characters!.some((c) => c.id === (entry.seat as { characterId: string }).characterId)) {
         entry.seat = { stage: "pick", cursor: 0 };
       }
-      void seatIndex;
     }
     if (replacing.every((r) => r.entry.seat.stage === "ready")) {
       const seats = [...this.resumed!.seats];
@@ -312,6 +327,7 @@ export class LobbyScene extends Phaser.Scene {
     } catch {
       listed = { ok: false, message: "The browser's storage is not available." };
     }
+    this.charactersClean = listed.ok && listed.value.problems.length === 0;
     if (listed.ok) {
       this.characters = listed.value.records;
       this.message = listed.value.problems.length > 0 ? `${listed.value.problems.length} saved character(s) could not be read and are not listed.` : "";

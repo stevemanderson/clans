@@ -168,6 +168,9 @@ interface GroundDrop {
   shape: GroundLoot;
 }
 
+// Every save goes through this chain, one at a time (Persistence 04).
+let saveQueue: Promise<void> = Promise.resolve();
+
 // The world scene for any map (Academy and Trials 02): a flat ground grid inside a visible boundary, with the map definition's obstacles (PRD 05).
 // After the lobby, every whelp starts in the Academy, its own safe dorm room, not the training ground (Academy and Trials 03, REQ-74, REQ-76).
 // A safe map's attack input does nothing and it has no creatures or loot. Once every joined whelp stands in the Academy's ready area, the
@@ -849,17 +852,22 @@ export class AcademyScene extends Phaser.Scene {
     const members = this.party.map((m, i) => (this.players[i]?.respawn !== null && this.players[i] ? { ...m, stats: { ...m.stats, hp: m.stats.maxHp } } : m));
     const record = buildSession(this.session, Date.now(), members, completed, this.seen, this.shop);
     const store = gameStore();
-    void (async () => {
+    // Saves run one after another, so a slow save never lands over a newer one, and what went wrong is told together.
+    saveQueue = saveQueue.then(async () => {
+      const problems: string[] = [];
       const result = await saveSessionTo(store, record);
       if (!result.ok) {
-        setSaveNotice(result.message);
+        problems.push(result.message);
       }
       // Each seat that plays a character saves its whelp back to it (Persistence 04, REQ-PER-15), over the stored record, so the latest save wins.
       const failed = await saveMembersBack(store, members);
       if (failed) {
-        setSaveNotice(failed);
+        problems.push(failed);
       }
-    })();
+      if (problems.length > 0) {
+        setSaveNotice(problems.join(" "));
+      }
+    }).catch(() => setSaveNotice("Could not save. The game goes on."));
   }
 
   // Shows a waiting message about saving for a few seconds.
