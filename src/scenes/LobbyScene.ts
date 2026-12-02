@@ -4,26 +4,32 @@ import { InputActions } from "../input/InputActions";
 import { touchControls } from "../input/TouchControls";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
-import { createParty } from "../state/party";
+import { createPartyMember } from "../state/party";
 import { CLANS } from "../config/clans";
-import { ClanChoice, clanChoiceText, findClan, stepClanChoice, validateClans } from "../state/clans";
+import { findClan, validateClans } from "../state/clans";
 import { validateSkills } from "../state/skill";
-import { SessionRecord } from "../state/save";
+import { CharacterRecord, SessionRecord } from "../state/save";
+import { gameStore } from "../storage/gameStore";
+import { listCharactersIn, listSessionsIn, loadCharacterFrom, removeFrom, saveCharacterTo } from "../state/saveStore";
+import {
+  createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatText, stepSeat,
+} from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
 
-// One joined device in the lobby. Its label is what the slot shows, and its choice is the clan it is on and whether
-// it is locked (Clans 01, REQ-125).
+// One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
+// or a guest, choosing a clan, or ready (Persistence 03, state/characters.ts).
 interface Entry {
   device: DeviceId;
   label: string;
-  choice: ClanChoice;
+  seat: SeatState;
 }
 
 // The first screen (same-screen-multiplayer-01). Each device joins with its confirm input, up to four, and any joined device
 // presses start (the menu action: Start on a joystick, ESC or I on the keyboard) to begin the game with everyone who has joined.
 // A joystick that is unplugged in the lobby frees its slot, and its clan choice with it.
-// Each joined device picks its whelp's clan with left and right, locks it with confirm and unlocks it with cancel (Clans 01,
-// REQ-125). Start works only once every joined device has locked a clan.
+// Each joined device chooses its seat with left and right: a saved character, Make a character, or Play a guest (Persistence 03). A guest
+// picks a clan as before (Clans 01, REQ-125), and a new character is named, given a clan and saved. Confirm takes a choice and cancel steps
+// back. Start works only once every joined device is ready.
 export class LobbyScene extends Phaser.Scene {
   private actions!: InputActions;
   private joined: Entry[] = [];
@@ -34,6 +40,9 @@ export class LobbyScene extends Phaser.Scene {
   private resume: SessionRecord | null = null;
   private claims: ClaimState = newClaims(0);
   private resumeMessage = "";
+  // The saved characters (Persistence 03, REQ-PER-11), or null while they load. A seat cannot join until they are known.
+  private characters: CharacterRecord[] | null = null;
+  private message = "";
 
   constructor() {
     super("LobbyScene");
@@ -43,6 +52,8 @@ export class LobbyScene extends Phaser.Scene {
     this.resume = data?.resume ?? null;
     this.claims = newClaims(this.resume?.seats.length ?? 0);
     this.resumeMessage = "";
+    this.characters = null;
+    this.message = "";
   }
 
   create(): void {
@@ -55,6 +66,9 @@ export class LobbyScene extends Phaser.Scene {
     this.actions = new InputActions(this);
     this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "center" }).setOrigin(0.5);
     this.layout(this.scale.width, this.scale.height);
+    if (!this.resume) {
+      void this.loadCharacters();
+    }
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       this.layout(gameSize.width, gameSize.height);
@@ -77,8 +91,12 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     this.joined = this.joined.filter((e) => live.has(e.device));
+    if (this.characters === null) {
+      this.redraw();
+      return;
+    }
 
-    // Each device steps its slot once a frame (state/clans.ts), so the press that joins a slot cannot also lock it.
+    // Each device steps its seat once a frame (state/characters.ts), so the press that joins a slot cannot also take a choice.
     for (const device of this.actions.devices()) {
       const frame = this.actions.frame(device);
       if (!frame) {
@@ -86,16 +104,23 @@ export class LobbyScene extends Phaser.Scene {
       }
       const entry = this.joined.find((e) => e.device === device);
       if (entry) {
-        entry.choice = stepClanChoice(entry.choice, frame.pressed);
+        const step = stepSeat(entry.seat, frame.pressed, this.offered(device));
+        if (step.seat.stage === "ready" && entry.seat.stage !== "ready") {
+          this.message = "";
+        }
+        entry.seat = step.seat;
+        if (step.effect) {
+          void this.run(entry, step.effect);
+        }
         continue;
       }
-      // An open slot's confirm joins it, choosing the first clan.
-      const choice = stepClanChoice(undefined, frame.pressed);
-      if (!choice) {
+      // An open slot's confirm joins it, on the first choice.
+      const seat = joinSeat(frame.pressed);
+      if (!seat) {
         continue;
       }
       if (canJoin(this.joined.length)) {
-        this.joined.push({ device, label: labelFor(device), choice });
+        this.joined.push({ device, label: labelFor(device), seat });
       } else {
         this.messageSec = JOIN_MESSAGE_SEC;
       }
@@ -106,11 +131,17 @@ export class LobbyScene extends Phaser.Scene {
     // REQ-94), and starts in the Academy's dorm rooms, not the training ground (Academy and Trials 03, REQ-76).
     // Each member takes the clan its slot locked (Clans 01, REQ-127).
     const starter = this.joined.find((e) => this.actions.frame(e.device)?.pressed.has("menu"));
-    if (starter && canStart(this.joined.length, this.lockedCount())) {
-      const party = createParty(
-        this.joined.map((e) => e.device),
-        this.joined.map((e) => CLANS[e.choice.clanIndex].id),
-      );
+    // A seat ready on a character that is no longer saved goes back to its choices, and the game does not start with a guest in its place.
+    const gone = this.joined.filter((e) => e.seat.stage === "ready" && e.seat.characterId !== null && !this.characters!.some((c) => c.id === (e.seat as { characterId: string | null }).characterId));
+    if (gone.length > 0) {
+      gone.forEach((e) => (e.seat = { stage: "pick", cursor: 0 }));
+      this.message = "A character is no longer saved, so its seat is choosing again.";
+    } else if (starter && canStart(this.joined.length, this.lockedCount())) {
+      // A character becomes its seat's member, with the seat's device and join colour (REQ-PER-13). A guest is a fresh whelp, as before.
+      const party = this.joined.map((e, i) => {
+        const record = e.seat.stage === "ready" ? this.characters!.find((c) => c.id === (e.seat as { characterId: string | null }).characterId) : undefined;
+        return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id);
+      });
       this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
     }
@@ -164,7 +195,7 @@ export class LobbyScene extends Phaser.Scene {
     const slots: string[] = [];
     for (let i = 0; i < MAX_WHELPS; i++) {
       const entry = this.joined[i];
-      slots.push(`${i + 1}  ${entry ? `${entry.label}  ${clanChoiceText(entry.choice)}` : "-- open --"}`);
+      slots.push(`${i + 1}  ${entry ? `${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}` : "-- open --"}`);
     }
     const allLocked = canStart(this.joined.length, this.lockedCount());
     const lines = [
@@ -174,9 +205,10 @@ export class LobbyScene extends Phaser.Scene {
       ...slots,
       "",
       touchControls() ? "Join: USE, A on a joystick, or Enter or E" : "Join: A on a joystick, or Enter or E on the keyboard",
-      this.joined.length > 0 ? "Clan: left and right to change, confirm to lock, cancel to unlock" : "",
-      this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a clan",
+      this.joined.length > 0 ? "Seat: left and right to choose, confirm to take it, cancel to go back. On a character: Q renames, R deletes" : "",
+      this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a character or a guest",
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
+      this.message,
     ];
     const next = lines.join("\n");
     if (next !== this.lastText) {
@@ -186,7 +218,120 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private lockedCount(): number {
-    return this.joined.filter((e) => e.choice.locked).length;
+    return this.joined.filter((e) => e.seat.stage === "ready").length;
+  }
+
+  private takenIds(): Set<string> {
+    return new Set(this.joined.flatMap((e) => (e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : [])));
+  }
+
+  // The characters as one device's seat is offered them: one that another seat has is taken.
+  private offered(device: DeviceId): Offered[] {
+    const others = new Set(
+      this.joined.flatMap((e) => (e.device !== device && e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : [])),
+    );
+    return (this.characters ?? []).map((c) => ({ id: c.id, taken: others.has(c.id) }));
+  }
+
+  private async loadCharacters(): Promise<void> {
+    let listed: Awaited<ReturnType<typeof listCharactersIn>>;
+    try {
+      listed = await listCharactersIn(gameStore());
+    } catch {
+      listed = { ok: false, message: "The browser's storage is not available." };
+    }
+    if (listed.ok) {
+      this.characters = listed.value.records;
+      this.message = listed.value.problems.length > 0 ? `${listed.value.problems.length} saved character(s) could not be read and are not listed.` : "";
+    } else {
+      // No store: the lobby still works with guests, and a made character will say it could not be saved.
+      this.characters = [];
+      this.message = `Saved characters could not be read. ${listed.message}`;
+    }
+  }
+
+  // What a seat's step asked for (state/characters.ts). The seat is on its choices again when the work is done, or ready with a new character.
+  private async run(entry: Entry, effect: SeatEffect): Promise<void> {
+    try {
+      await this.work(entry, effect);
+    } catch {
+      this.message = "That could not be done. The game goes on.";
+    } finally {
+      // A seat waiting on a save is never left frozen, and a seat that was freed meanwhile is not touched.
+      if (entry.seat.stage === "busy" && this.joined.includes(entry)) {
+        entry.seat = { stage: "pick", cursor: 0 };
+      }
+    }
+  }
+
+  private async work(entry: Entry, effect: SeatEffect): Promise<void> {
+    const back = (cursor = 0): void => {
+      entry.seat = { stage: "pick", cursor };
+    };
+    const store = gameStore();
+    const find = (id: string): CharacterRecord | undefined => this.characters?.find((c) => c.id === id);
+    if (effect.kind === "askName") {
+      // A browser prompt takes the name: it works with a keyboard and on a phone, and the name is checked as a record's name is.
+      const answer = named(entry.seat, window.prompt("Name your character", ""));
+      entry.seat = answer.seat;
+      this.message = answer.message;
+    } else if (effect.kind === "create") {
+      const made = createCharacter(newCharacterId(Date.now(), Math.random()), effect.name, CLANS[effect.clanIndex].id);
+      if (!made.ok) {
+        this.message = `No character made. ${made.reason}.`;
+        return back();
+      }
+      const saved = await saveCharacterTo(store, made.record);
+      if (!saved.ok) {
+        this.message = saved.message;
+        return back();
+      }
+      this.characters = [...(this.characters ?? []), made.record];
+      this.message = "";
+      if (this.joined.includes(entry)) {
+        entry.seat = { stage: "ready", characterId: made.record.id, clanIndex: effect.clanIndex };
+      }
+    } else if (effect.kind === "rename") {
+      const shown = find(effect.characterId);
+      const typed = shown ? window.prompt("New name for this character", shown.name) : null;
+      if (!shown || typed === null) {
+        return;
+      }
+      // The stored record is renamed, not the list's copy, so nothing saved since the list loaded is overwritten.
+      const current = await loadCharacterFrom(store, shown.id);
+      if (!current.ok) {
+        this.message = current.message;
+        return;
+      }
+      const next = renameCharacter(current.value, typed);
+      if (!next.ok) {
+        this.message = `Not renamed. ${next.reason}.`;
+        return;
+      }
+      const saved = await saveCharacterTo(store, next.record);
+      this.message = saved.ok ? "" : saved.message;
+      if (saved.ok) {
+        this.characters = (this.characters ?? []).map((c) => (c.id === next.record.id ? next.record : c));
+      }
+    } else {
+      const shown = find(effect.characterId);
+      if (this.takenIds().has(effect.characterId)) {
+        this.message = "Another seat has that character, so it cannot be deleted.";
+        return back();
+      }
+      const sessions = await listSessionsIn(store);
+      const refusal = shown ? deleteRefusal(shown, sessions.ok && sessions.value.problems.length === 0 ? sessions.value.records : null) : "That character is gone.";
+      if (refusal) {
+        this.message = refusal;
+        return back();
+      }
+      const done = await removeFrom(store, "character", effect.characterId);
+      this.message = done.ok ? "" : done.message;
+      if (done.ok) {
+        this.characters = (this.characters ?? []).filter((c) => c.id !== effect.characterId);
+      }
+      back();
+    }
   }
 
   private layout(width: number, height: number): void {

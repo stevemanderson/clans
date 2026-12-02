@@ -1,0 +1,191 @@
+// Characters in the lobby (Persistence 03): the seat's steps from joining to ready, a character's row, making one, renaming and deleting
+// one, and turning one into a party member. Plain functions with no Phaser or browser import, so every rule runs under the Node tests.
+import { CLANS } from "../config/clans";
+import { findClan } from "./clans";
+import { createPartyMember, PartyMember } from "./party";
+import { DeviceId, whelpColor } from "./players";
+import { CharacterRecord, characterRecord, Checked, checkName, fromWhelpState, SessionRecord } from "./save";
+
+// ---- Records ----
+
+// REQ-PER-11: "Ember  Cursed  Lv 4".
+export function characterRowText(c: CharacterRecord): string {
+  return `${c.name}  ${findClan(c.clan).name}  Lv ${c.stats.level}`;
+}
+
+// An id that cannot clash with another: the time and a random part, both injected.
+export function newCharacterId(now: number, random: number): string {
+  return `c-${now.toString(36)}-${Math.floor(random * 36 ** 6).toString(36).padStart(6, "0")}`;
+}
+
+// REQ-PER-12: a new character, a whelp as the game makes one today, with the name and clan. The name is checked as every name is, and the clan
+// must be in the table. Nothing is saved here.
+export function createCharacter(id: string, name: string, clanId: string): Checked<CharacterRecord> {
+  const n = checkName(name.trim());
+  if (!n.ok) {
+    return n;
+  }
+  if (!CLANS.some((c) => c.id === clanId)) {
+    return { ok: false, field: "clan", reason: `clan: ${JSON.stringify(clanId)} is not a clan the game has` };
+  }
+  return { ok: true, record: characterRecord(id, n.record, createPartyMember("new", 0, clanId)) };
+}
+
+// REQ-PER-14: a character under a new name, or the reason the name is refused.
+export function renameCharacter(record: CharacterRecord, name: string): Checked<CharacterRecord> {
+  const n = checkName(name.trim());
+  return n.ok ? { ok: true, record: { ...record, name: n.record } } : n;
+}
+
+// REQ-PER-13: a chosen character as the seat's party member, with the seat's device and join colour, as it was saved.
+export function memberFromCharacter(record: CharacterRecord, device: DeviceId, joinIndex: number): PartyMember {
+  return { device, color: whelpColor(joinIndex), clan: record.clan, ...fromWhelpState(record) };
+}
+
+// REQ-PER-14: why a character cannot be deleted, or null when it can. A saved session that names it keeps it. `sessions` is every saved
+// session, or null when they could not be read, which is a reason too, since it cannot be known that none names it.
+export function deleteRefusal(character: CharacterRecord, sessions: readonly SessionRecord[] | null): string | null {
+  if (sessions === null) {
+    return `${character.name} was not deleted: the saved games could not be read to check that none uses it.`;
+  }
+  const using = sessions.filter((s) => s.seats.some((seat) => seat.characterId === character.id));
+  if (using.length === 0) {
+    return null;
+  }
+  return `${character.name} is in the saved game "${using[0].name}"${using.length > 1 ? ` and ${using.length - 1} more` : ""}, so it cannot be deleted.`;
+}
+
+// ---- A seat in the lobby ----
+
+// One joined device's seat. "pick" chooses among the saved characters, Make a character and Play a guest. "clan" chooses a clan for a guest,
+// or for the character being made (`make` is its name). "ready" holds the chosen character's id, or null for a guest, with the clan a guest chose.
+// "delete" asks before a character goes. "busy" waits for a save and takes no input.
+export type SeatState =
+  | { stage: "pick"; cursor: number }
+  | { stage: "clan"; clanIndex: number; make: string | null }
+  | { stage: "ready"; characterId: string | null; clanIndex: number }
+  | { stage: "delete"; characterId: string }
+  | { stage: "busy" };
+
+// What the scene does for a step: it asks for a name, then calls `named`; it saves a new character; it renames or deletes one.
+export type SeatEffect =
+  | { kind: "askName" }
+  | { kind: "create"; name: string; clanIndex: number }
+  | { kind: "rename"; characterId: string }
+  | { kind: "delete"; characterId: string };
+
+export interface SeatPresses {
+  has(action: string): boolean;
+}
+
+// A character offered to the seat: its id, and whether another seat already has it (two seats cannot play one character).
+export interface Offered {
+  id: string;
+  taken: boolean;
+}
+
+// The seat's choices are the characters, then Make a character, then Play a guest.
+export function pickRows(characters: number): number {
+  return characters + 2;
+}
+
+// An open slot's confirm joins it on the first choice, and that press is not also a pick (the clan step's pattern).
+export function joinSeat(pressed: SeatPresses): SeatState | undefined {
+  return pressed.has("confirm") ? { stage: "pick", cursor: 0 } : undefined;
+}
+
+function cycle(index: number, step: number, count: number): number {
+  return (index + step + count) % count;
+}
+
+// REQ-PER-11, 12, 13, 14: one frame of one seat. Left and right cycle the choices, and confirm takes one. A character that is free becomes
+// ready. Make a character asks for a name (the scene answers with `named`). Play a guest goes on to the clan choice. The previous-tab press
+// renames the character shown and the next-tab press starts a delete, which asks first. Cancel steps back one stage, and a ready seat
+// unlocks. The effect, if any, is for the scene to do.
+export function stepSeat(seat: SeatState, pressed: SeatPresses, characters: readonly Offered[]): { seat: SeatState; effect: SeatEffect | null } {
+  const rows = pickRows(characters.length);
+  const step = (pressed.has("right") ? 1 : 0) - (pressed.has("left") ? 1 : 0);
+  const stay = { seat, effect: null };
+  switch (seat.stage) {
+    case "busy":
+      return stay;
+    case "pick": {
+      const cursor = Math.min(seat.cursor, rows - 1);
+      const shown = characters[cursor];
+      if (pressed.has("confirm")) {
+        if (shown) {
+          return shown.taken ? { seat: { stage: "pick", cursor }, effect: null } : { seat: { stage: "ready", characterId: shown.id, clanIndex: 0 }, effect: null };
+        }
+        return cursor === characters.length
+          ? { seat: { stage: "pick", cursor }, effect: { kind: "askName" } }
+          : { seat: { stage: "clan", clanIndex: 0, make: null }, effect: null };
+      }
+      if (shown && pressed.has("tabPrev")) {
+        return { seat: { stage: "pick", cursor }, effect: { kind: "rename", characterId: shown.id } };
+      }
+      if (shown && pressed.has("tabNext") && !shown.taken) {
+        return { seat: { stage: "delete", characterId: shown.id }, effect: null };
+      }
+      return { seat: { stage: "pick", cursor: cycle(cursor, step, rows) }, effect: null };
+    }
+    case "delete": {
+      // The delete asks about one character by id, so a list that changes under it never makes it name another.
+      const at = characters.findIndex((c) => c.id === seat.characterId);
+      if (at < 0 || characters[at].taken) {
+        return { seat: { stage: "pick", cursor: 0 }, effect: null };
+      }
+      if (pressed.has("confirm")) {
+        return { seat: { stage: "busy" }, effect: { kind: "delete", characterId: seat.characterId } };
+      }
+      return pressed.has("cancel") ? { seat: { stage: "pick", cursor: at }, effect: null } : stay;
+    }
+    case "clan": {
+      if (pressed.has("cancel")) {
+        return { seat: { stage: "pick", cursor: seat.make === null ? rows - 1 : rows - 2 }, effect: null };
+      }
+      if (pressed.has("confirm")) {
+        return seat.make === null
+          ? { seat: { stage: "ready", characterId: null, clanIndex: seat.clanIndex }, effect: null }
+          : { seat: { stage: "busy" }, effect: { kind: "create", name: seat.make, clanIndex: seat.clanIndex } };
+      }
+      return step === 0 ? stay : { seat: { ...seat, clanIndex: cycle(seat.clanIndex, step, CLANS.length) }, effect: null };
+    }
+    case "ready":
+      return pressed.has("cancel") ? { seat: { stage: "pick", cursor: seat.characterId === null ? rows - 1 : Math.max(0, characters.findIndex((c) => c.id === seat.characterId)) }, effect: null } : stay;
+  }
+}
+
+// The answer to an askName: a good name goes on to the clan choice for the new character, and a refused one leaves the seat on its choices.
+export function named(seat: SeatState, name: string | null): { seat: SeatState; message: string } {
+  if (seat.stage !== "pick" || name === null) {
+    return { seat, message: "" };
+  }
+  const checked = checkName(name.trim());
+  return checked.ok
+    ? { seat: { stage: "clan", clanIndex: 0, make: checked.record }, message: "" }
+    : { seat, message: `No character made. ${checked.reason}.` };
+}
+
+// What the seat shows after the device's label, for the lobby text.
+export function seatText(seat: SeatState, characters: readonly CharacterRecord[], taken: ReadonlySet<string> = new Set()): string {
+  switch (seat.stage) {
+    case "busy":
+      return "Saving...";
+    case "clan":
+      return `${seat.make === null ? "Guest" : `New: ${seat.make}`}  < ${CLANS[seat.clanIndex].name} >`;
+    case "ready": {
+      const c = characters.find((x) => x.id === seat.characterId);
+      return c ? `${characterRowText(c)} (ready)` : `Guest  ${CLANS[seat.clanIndex].name} (ready)`;
+    }
+    case "delete": {
+      const c = characters.find((x) => x.id === seat.characterId);
+      return `Delete ${c?.name ?? ""}? Confirm to delete, cancel to keep it`;
+    }
+    case "pick": {
+      const cursor = Math.min(seat.cursor, characters.length + 1);
+      const c = characters[cursor];
+      const label = c ? `${characterRowText(c)}${taken.has(c.id) ? " (taken)" : ""}` : cursor === characters.length ? "Make a character" : "Play a guest";
+      return `< ${label} >`;
+    }
+  }
+}
