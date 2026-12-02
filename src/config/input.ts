@@ -52,8 +52,8 @@ export const CONTROLS: readonly ControlRow[] = [
   { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, touch: "MENU button", pad: { index: 9, name: "Start" } }, // Start / +
   { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, touch: "USE button", pad: { index: 0, name: "A" } },
   { id: "cancel", label: "Cancel", keyboard: ["X", "BACKSPACE"], mouse: null, touch: "BACK button", pad: { index: 1, name: "B" } },
-  { id: "tabPrev", label: "Previous tab", keyboard: ["Q"], mouse: "Click a tab", touch: "Tap a tab", pad: { index: 4, name: "LB" } }, // PRD 10
-  { id: "tabNext", label: "Next tab", keyboard: ["R"], mouse: "Click a tab", touch: "Tap a tab", pad: { index: 5, name: "RB" } }, // PRD 10
+  { id: "tabPrev", label: "Previous tab", keyboard: ["Q"], mouse: "Click a tab", touch: "Tap a tab, or the RENAME button on a list", pad: { index: 4, name: "LB" } }, // PRD 10
+  { id: "tabNext", label: "Next tab", keyboard: ["R"], mouse: "Click a tab", touch: "Tap a tab, or the DELETE button on a list", pad: { index: 5, name: "RB" } }, // PRD 10
 ];
 
 // Controller models, matched by a substring of the pad's id. The first match in the table wins.

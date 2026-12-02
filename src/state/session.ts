@@ -115,6 +115,16 @@ export function visibleWindow(cursor: number, total: number, size: number): { st
   return { start, end: start + n };
 }
 
+// REQ-TRD-2 (touch-rename-delete): the rename and delete buttons show when a saved game is under the cursor and no delete is asking.
+export function startListActions(state: StartState, saved: number): boolean {
+  return state.mode === "list" && state.cursor >= 1 && state.cursor <= saved;
+}
+
+// REQ-TRD-4: the start screen's hint for rename and delete, naming the buttons on touch and the keys elsewhere.
+export function startListHint(touch: boolean): string {
+  return touch ? "On a saved game: RENAME renames it, DELETE deletes it" : "On a saved game: the previous-tab button renames it (Q, LB), the next-tab button deletes it (R, RB)";
+}
+
 // ---- Seats waiting in the lobby ----
 
 // Which device holds each saved seat (null while it waits), and where each device that has joined the choosing is looking.

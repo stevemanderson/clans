@@ -11,7 +11,7 @@ import { createShop } from "../src/state/shop";
 import { takeSaveNotice, setSaveNotice } from "../src/state/saveNotice";
 import {
   allClaimed, buildSession, canSaveIn, ClaimState, dropDevice, newClaims, newestFirst, newSessionInfo, renamed, resumeSession,
-  sessionRowText, START_STATE, stepClaim, stepStart, timeText, visibleWindow,
+  sessionRowText, startListActions, startListHint, START_STATE, stepClaim, stepStart, timeText, visibleWindow,
 } from "../src/state/session";
 
 let failures = 0;
@@ -115,6 +115,15 @@ const record = buildSession(info, 1_700_000_100_000, party, new Set(["training-g
   let ok = true;
   for (let c = 0; c < 30; c++) for (const size of [1, 2, 5, 9]) { const w = visibleWindow(c, 30, size); ok = ok && c >= w.start && c < w.end && w.end - w.start === size; }
   check("the cursor is always inside the window", ok);
+}
+
+// REQ-TRD-2 and 4: the rename and delete buttons show on a saved game, and the hint names them on touch.
+{
+  check("the buttons are hidden on New game", !startListActions({ cursor: 0, mode: "list" }, 3));
+  check("the buttons show on a saved game", startListActions({ cursor: 1, mode: "list" }, 3) && startListActions({ cursor: 3, mode: "list" }, 3));
+  check("the buttons are hidden while a delete asks", !startListActions({ cursor: 1, mode: "delete" }, 3));
+  check("the buttons are hidden when nothing is saved", !startListActions({ cursor: 0, mode: "list" }, 0) && !startListActions({ cursor: 1, mode: "list" }, 0));
+  check("the touch hint names the buttons and the other names the keys", startListHint(true).includes("RENAME") && startListHint(true).includes("DELETE") && startListHint(false).includes("Q") && startListHint(false).includes("R"));
 }
 
 // REQ-PER-8: seats waiting, each device choosing its own, the game starting when all are taken.

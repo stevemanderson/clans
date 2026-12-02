@@ -26,6 +26,8 @@ export interface TouchButton extends Placement {
   text: string; // what the button shows
   // Holding the button and dragging away from where it was touched sets the aim (touch-one-button-combat REQ-4). One button at most.
   aims?: boolean;
+  // Hidden until a scene shows it (touch-rename-delete): a button for a list screen, which does nothing in play.
+  onDemand?: boolean;
 }
 
 export type TouchControl = TouchStick | TouchButton;
@@ -39,6 +41,9 @@ export const TOUCH_LAYOUT: readonly TouchControl[] = [
   { kind: "button", action: "confirm", text: "USE", side: "right", edge: 36, lift: 5, size: 15 },
   { kind: "button", action: "cancel", text: "BACK", side: "right", edge: 36, lift: 22, size: 12 },
   { kind: "button", action: "menu", text: "MENU", side: "left", edge: 3, lift: 36, size: 12 },
+  // Rename and delete (touch-rename-delete REQ-TRD-1): the previous-tab and next-tab actions on the lists, shown only there (REQ-TRD-2).
+  { kind: "button", action: "tabPrev", text: "RENAME", side: "left", edge: 18, lift: 36, size: 12, onDemand: true },
+  { kind: "button", action: "tabNext", text: "DELETE", side: "left", edge: 33, lift: 36, size: 12, onDemand: true },
 ];
 
 // A stick is at full deflection when dragged this far from its centre, as a share of the stick's size.

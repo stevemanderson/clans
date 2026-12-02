@@ -174,6 +174,17 @@ export function named(seat: SeatState, name: string | null): { seat: SeatState; 
     : { seat, message: `No character made. ${checked.reason}.` };
 }
 
+// REQ-TRD-2 (touch-rename-delete): the rename and delete buttons show when the seat is on one of the saved characters (not Make a character or
+// Play a guest), and not while a delete is asking or a save is running.
+export function seatListActions(seat: SeatState, characters: number): boolean {
+  return seat.stage === "pick" && seat.cursor < characters;
+}
+
+// REQ-TRD-4: the lobby's hint for rename and delete on a character.
+export function characterHint(touch: boolean): string {
+  return touch ? "On a character: RENAME renames it, DELETE deletes it" : "On a character: Q (LB) renames it, R (RB) deletes it";
+}
+
 // What the seat shows after the device's label, for the lobby text.
 export function seatText(seat: SeatState, characters: readonly CharacterRecord[], taken: ReadonlySet<string> = new Set()): string {
   switch (seat.stage) {

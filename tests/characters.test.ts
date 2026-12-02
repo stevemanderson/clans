@@ -6,7 +6,7 @@ import { NAME_MAX } from "../src/config/save";
 import { WHELP_COLORS } from "../src/config/players";
 import {
   characterRowText, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatState,
-  seatText, stepSeat, SeatEffect,
+  seatText, stepSeat, SeatEffect, seatListActions, characterHint,
 } from "../src/state/characters";
 import { addItem } from "../src/state/inventory";
 import { createParty } from "../src/state/party";
@@ -117,6 +117,15 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   check("a taken character is marked", seatText({ stage: "pick", cursor: 1 }, chars, new Set(["c-2"])).includes("(taken)"));
   check("a ready seat shows who is ready", seatText({ stage: "ready", characterId: "c-1", clanIndex: 0 }, chars) === "Ember  Cursed  Lv 1 (ready)" && seatText({ stage: "ready", characterId: null, clanIndex: 0 }, chars).startsWith("Guest"));
   check("a new character's clan step shows its name", seatText({ stage: "clan", clanIndex: 0, make: "Ash" }, chars).includes("New: Ash"));
+}
+
+// REQ-TRD-2 and 4: the rename and delete buttons show on a character, and the hint names them on touch.
+{
+  check("the buttons show on a saved character", seatListActions({ stage: "pick", cursor: 0 }, 2) && seatListActions({ stage: "pick", cursor: 1 }, 2));
+  check("the buttons are hidden on Make a character and Play a guest", !seatListActions({ stage: "pick", cursor: 2 }, 2) && !seatListActions({ stage: "pick", cursor: 3 }, 2));
+  check("the buttons are hidden with no characters", !seatListActions({ stage: "pick", cursor: 0 }, 0));
+  check("the buttons are hidden while a delete asks, a seat is ready, choosing a clan or saving", !seatListActions({ stage: "delete", characterId: "c-1" }, 2) && !seatListActions({ stage: "ready", characterId: "c-1", clanIndex: 0 }, 2) && !seatListActions({ stage: "clan", clanIndex: 0, make: null }, 2) && !seatListActions({ stage: "busy" }, 2));
+  check("the touch hint names the buttons and the other names the keys", characterHint(true).includes("RENAME") && characterHint(true).includes("DELETE") && characterHint(false).includes("Q") && characterHint(false).includes("R"));
 }
 
 // REQ-PER-14: rename, and a delete refused for a character a saved session names.

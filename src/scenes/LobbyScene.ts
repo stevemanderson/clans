@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
-import { touchControls } from "../input/TouchControls";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
 import { createPartyMember, PartyMember } from "../state/party";
@@ -9,10 +8,11 @@ import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
 import { validateSkills } from "../state/skill";
 import { CharacterRecord, SessionRecord } from "../state/save";
+import { touchControls } from "../input/TouchControls";
 import { gameStore } from "../storage/gameStore";
 import { listCharactersIn, listSessionsIn, loadCharacterFrom, removeFrom, saveCharacterTo } from "../state/saveStore";
 import {
-  createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatText, stepSeat,
+  characterHint, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatListActions, seatText, stepSeat,
 } from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
 
@@ -84,11 +84,13 @@ export class LobbyScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
       this.actions.destroy();
+      touchControls()?.setListButtons(false);
     });
   }
 
   update(_time: number, delta: number): void {
     this.actions.update();
+    this.syncTouchButtons();
     this.messageSec = Math.max(0, this.messageSec - delta / 1000);
 
     // A joystick that has been unplugged gives up its slot.
@@ -154,6 +156,12 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     this.redraw();
+  }
+
+  // The rename and delete buttons show while the touch seat is on a saved character (touch-rename-delete REQ-TRD-2).
+  private syncTouchButtons(): void {
+    const seat = this.joined.find((e) => e.device === TOUCH_DEVICE)?.seat;
+    touchControls()?.setListButtons(seat !== undefined && this.characters !== null && seatListActions(seat, this.characters.length));
   }
 
   // Resuming (REQ-PER-8, REQ-PER-9): each device chooses a waiting seat, and once every seat has one the Academy opens with the saved state.
@@ -262,7 +270,7 @@ export class LobbyScene extends Phaser.Scene {
     for (const { entry, seatIndex } of replacing) {
       lines.push(`${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}`);
     }
-    lines.push("", "Left and right to choose, confirm to take it, cancel to go back. On a character: Q renames, R deletes", this.resumeMessage, this.message);
+    lines.push("", `Left and right to choose, confirm to take it, cancel to go back. ${characterHint(touchControls() !== null)}`, this.resumeMessage, this.message);
     const next = lines.join("\n");
     if (next !== this.lastText) {
       this.lastText = next;
@@ -285,7 +293,7 @@ export class LobbyScene extends Phaser.Scene {
       ...slots,
       "",
       touchControls() ? "Join: USE, A on a joystick, or Enter or E" : "Join: A on a joystick, or Enter or E on the keyboard",
-      this.joined.length > 0 ? "Seat: left and right to choose, confirm to take it, cancel to go back. On a character: Q renames, R deletes" : "",
+      this.joined.length > 0 ? `Seat: left and right to choose, confirm to take it, cancel to go back. ${characterHint(touchControls() !== null)}` : "",
       this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a character or a guest",
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
       this.message,

@@ -30,6 +30,9 @@
         border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
         color: #e8edf5; font: bold 2.6vh monospace; border-radius: 50%;
       }
+      /* A list button (touch-rename-delete) draws nothing until a scene shows it. */
+      #touch-ui .touch-on-demand { display: none; }
+      #touch-ui.touch-lists .touch-on-demand { display: flex; }
       /* Hidden (touch-hide-toggle): sticks and buttons draw nothing and take no touches, so a tap reaches the canvas. Only the toggle stays. */
       #touch-ui.touch-hidden .touch-stick, #touch-ui.touch-hidden .touch-button { display: none; }
       .touch-toggle {

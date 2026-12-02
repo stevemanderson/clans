@@ -3,8 +3,9 @@ import { InputActions } from "../input/InputActions";
 import { gameStore } from "../storage/gameStore";
 import { SessionRecord } from "../state/save";
 import { listSessionsIn, loadSessionFrom, removeFrom, saveSessionTo } from "../state/saveStore";
+import { touchControls } from "../input/TouchControls";
 import { setSaveNotice } from "../state/saveNotice";
-import { newestFirst, renamed, sessionRowText, START_STATE, StartState, stepStart, visibleWindow } from "../state/session";
+import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart, visibleWindow } from "../state/session";
 
 // The start screen (Persistence 02, REQ-PER-7, REQ-PER-10): New game, then the saved sessions newest first. Choosing a saved one opens the
 // lobby with its seats waiting. A group that has saved nothing never sees it: it goes straight to the lobby, as before. Any device's
@@ -37,6 +38,7 @@ export class StartScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
       this.actions.destroy();
+      touchControls()?.setListButtons(false);
     });
     void this.refresh(true);
   }
@@ -91,6 +93,7 @@ export class StartScene extends Phaser.Scene {
         void this.remove(this.saved[action.index]);
       }
     }
+    touchControls()?.setListButtons(this.saved !== null && !this.busy && startListActions(this.state, this.saved.length));
     this.redraw();
   }
 
@@ -158,7 +161,7 @@ export class StartScene extends Phaser.Scene {
       } else {
         foot.push("Up and down to choose, confirm to start");
         if (this.saved.length > 0) {
-          foot.push("On a saved game: the previous-tab button renames it (Q), the next-tab button deletes it (R)");
+          foot.push(startListHint(touchControls() !== null));
         }
       }
     }

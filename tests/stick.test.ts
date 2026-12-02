@@ -60,7 +60,13 @@ const throws = (fn: () => void): boolean => {
   check("an unknown action fails", throws(() => validateTouchLayout([...sticks, { ...button("attack", 0), action: "nope" as never }])));
   check("two buttons for one action fail", throws(() => validateTouchLayout([...sticks, button("attack", 0), button("attack", 10)])));
   check("a missing move stick fails", throws(() => validateTouchLayout([{ ...button("attack", 0), side: "right" }])));
-  check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
+  check("the shipped layout has RENAME for the previous-tab action and DELETE for the next-tab action, both on demand", (() => {
+  const rename = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabPrev");
+  const del = TOUCH_LAYOUT.find((c) => c.kind === "button" && c.action === "tabNext");
+  return rename?.kind === "button" && rename.text === "RENAME" && rename.onDemand === true && del?.kind === "button" && del.text === "DELETE" && del.onDemand === true;
+})());
+check("no other button is on demand", TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.onDemand).length === 2);
+check("the shipped layout has no aim stick and one aiming ATTACK", TOUCH_LAYOUT.every((c) => c.kind !== "stick" || c.role === "move") && TOUCH_LAYOUT.filter((c) => c.kind === "button" && c.aims && c.action === "attack").length === 1);
   check("two aiming buttons fail", throws(() => validateTouchLayout([...sticks, { ...button("attack", 10), aims: true }, { ...button("tabNext", 30), aims: true }])));
   check("two move sticks fail", throws(() => validateTouchLayout([...sticks, stick("move", "right")])));
   check("two overlapping controls on a side fail", throws(() => validateTouchLayout([...sticks, button("attack", 2)])));
@@ -74,7 +80,7 @@ const throws = (fn: () => void): boolean => {
       check(`the ${c.text} button's action has a touch entry`, CONTROLS.find((r) => r.id === c.action)?.touch !== null);
     }
   }
-  check("tab switching is a tap, with no button", CONTROLS.find((r) => r.id === "tabNext")?.touch === "Tap a tab" && !TOUCH_LAYOUT.some((c) => c.kind === "button" && (c.action === "tabNext" || c.action === "tabPrev")));
+  check("tab switching is a tap in the menu, and the only tab buttons are the on-demand list buttons", CONTROLS.find((r) => r.id === "tabNext")?.touch?.startsWith("Tap a tab") === true && TOUCH_LAYOUT.filter((c) => c.kind === "button" && (c.action === "tabNext" || c.action === "tabPrev")).every((c) => c.kind === "button" && c.onDemand === true));
   check("the table gives a touch label for every row", CONTROLS.every((r) => r.touch !== null));
 }
 

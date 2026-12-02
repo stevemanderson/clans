@@ -84,6 +84,20 @@ export class TouchControls {
     return { move: this.vectors.move, aim: this.aimDrag, down };
   }
 
+  // Shows or hides the rename and delete buttons (touch-rename-delete REQ-TRD-2). A scene sets it once a frame from what is under its cursor.
+  // Hiding lets go of them, so a press that was down when they went is not left held.
+  setListButtons(show: boolean): void {
+    this.root.classList.toggle("touch-lists", show);
+    if (!show) {
+      for (const c of TOUCH_LAYOUT) {
+        if (c.kind === "button" && c.onDemand) {
+          this.held.delete(c.action);
+          this.latched.delete(c.action);
+        }
+      }
+    }
+  }
+
   // Dims a button while its skill is cooling down, and restores it after (Clan skills 01, REQ-135). It stays pressable.
   setCooling(action: ActionName, cooling: boolean): void {
     this.buttons.get(action)?.classList.toggle("cooling", cooling);
@@ -188,7 +202,7 @@ export class TouchControls {
 
   private buildButton(c: TouchButton): HTMLElement {
     const el = document.createElement("div");
-    el.className = "touch-button";
+    el.className = c.onDemand ? "touch-button touch-on-demand" : "touch-button";
     el.textContent = c.text;
     this.place(el, c);
     this.buttons.set(c.action, el);
