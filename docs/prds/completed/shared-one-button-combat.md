@@ -3,7 +3,7 @@
 Status: completed. 2026-12-01
 
 ### Problem
-[Touch one-button combat](completed/touch-one-button-combat.md) gave the phone an aim that works with one attack button: it faces the movement, turns to a close creature, and a manual aim overrides both. The keyboard and the pad still use the older rule, where the first mouse or right-stick aim holds for good and movement never turns the whelp again. A keyboard-only or one-handed pad player cannot aim at all, and a player who aimed once keeps facing that way after walking off.
+[Touch one-button combat](touch-one-button-combat.md) gave the phone an aim that works with one attack button: it faces the movement, turns to a close creature, and a manual aim overrides both. The keyboard and the pad still use the older rule, where the first mouse or right-stick aim holds for good and movement never turns the whelp again. A keyboard-only or one-handed pad player cannot aim at all, and a player who aimed once keeps facing that way after walking off.
 
 ### Goal
 Every device aims by the same three steps: a manual aim while it is being used, else the nearest creature in weapon reach, else the way the whelp moves. Keyboard and pad play stays as good as it is for anyone who aims by hand, and becomes playable with the movement keys and the attack key alone.
@@ -14,7 +14,7 @@ Every device aims by the same three steps: a manual aim while it is being used, 
 - **Touch players:** unchanged.
 
 ### Product Fit
-One aim rule for every device keeps the control table simple and means magic, when it comes, aims the same way everywhere ([Standard controls](completed/controls-standard.md)). The rules are already pure and device-agnostic (`stepAutoAim`, touch-one-button-combat REQ-9), so this is mostly about what each device counts as a manual aim.
+One aim rule for every device keeps the control table simple and means magic, when it comes, aims the same way everywhere ([Standard controls](controls-standard.md)). The rules are already pure and device-agnostic (`stepAutoAim`, touch-one-button-combat REQ-9), so this is mostly about what each device counts as a manual aim.
 
 ### User Journeys Affected
 Play only. Menus and the lobby are unchanged.
@@ -51,7 +51,7 @@ stateDiagram-v2
 
 **Out of scope**
 - A turn-in-place control for the keyboard. The mouse covers anyone who wants a manual aim, and a held key can come later if keyboard-only play feels stuck.
-- Remapping (see [Control remapping](controls-remap.md)).
+- Remapping (see [Control remapping](../controls-remap.md)).
 - Magic, a command selector and lock-on.
 - Any change to weapons, reach, cooldowns, the aim cone or the touch device.
 
@@ -63,7 +63,7 @@ stateDiagram-v2
 - **REQ-5 The pointer follows the camera.** The mouse aim uses the pointer's current world point every frame, not the point where it last moved, so the aim stays on the pointer while the camera follows the whelp.
 - **REQ-6 Devices stay separate.** Each whelp aims from its own device's input. A mouse never aims a pad's whelp, and a stick never aims the keyboard's.
 - **REQ-7 Menus unchanged.** The lobby and every menu read nothing new, and the mouse and sticks do what they did there.
-- **REQ-8 Touch unchanged.** The touch device behaves exactly as built in [Touch one-button combat](completed/touch-one-button-combat.md).
+- **REQ-8 Touch unchanged.** The touch device behaves exactly as built in [Touch one-button combat](touch-one-button-combat.md).
 - **REQ-9 Tables and docs.** The control table and `controls.md` say the keyboard aims with the mouse or automatically, and the pad with the right stick or automatically. The stale-doc test passes.
 
 ### Edge Cases & Constraints

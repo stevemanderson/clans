@@ -54,7 +54,7 @@ flowchart LR
 - Phone page behaviour: gesture blocking, safe-area insets, fullscreen and landscape request, a rotate hint in portrait.
 
 **Out of scope**
-- Gamepad or keyboard remapping, a controls screen, a hide toggle for the touch buttons, and two players on one touch screen: each its own PRD: [Control remapping](../controls-remap.md), [Touch hide toggle](../touch-hide-toggle.md) and [Two players on one touch screen](../shared-touch-screen.md).
+- Gamepad or keyboard remapping, a controls screen, a hide toggle for the touch buttons, and two players on one touch screen: each its own PRD: [Control remapping](../controls-remap.md), [Touch hide toggle](touch-hide-toggle.md) and [Two players on one touch screen](../shared-touch-screen.md).
 - Tilt, haptics, an installable app.
 - A portrait layout (a hint asks for landscape).
 - Changing any game rule, balance, map or menu content.

@@ -3,7 +3,7 @@
 Status: completed. 2026-12-01
 
 ### Problem
-The touch layout from [Mobile touch controls](completed/mobile-touch-controls.md) has a right aim stick and a separate ATTACK button. A player has two thumbs: the right thumb cannot hold the stick and press ATTACK at once, so a whelp cannot aim and swing together.
+The touch layout from [Mobile touch controls](mobile-touch-controls.md) has a right aim stick and a separate ATTACK button. A player has two thumbs: the right thumb cannot hold the stick and press ATTACK at once, so a whelp cannot aim and swing together.
 
 ### Goal
 Fight with the left thumb moving and the right thumb on one ATTACK button. The feel is inspired by the one-button, face-where-you-walk play of Final Fantasy Crystal Chronicles, with two additions of our own. The whelp faces where it walks and turns to a creature that comes close. Holding ATTACK and dragging aims by hand, as in PUBG Mobile's fire button, so one thumb aims and attacks together.
@@ -13,7 +13,7 @@ Fight with the left thumb moving and the right thumb on one ATTACK button. The f
 - **Keyboard and pad players:** unaffected (mouse aim and the pad's right stick stay).
 
 ### Product Fit
-Touch has to be playable with thumbs alone ([Mobile touch controls](completed/mobile-touch-controls.md) goal). The aim stick met the letter of that and not the spirit. Aim rules stay pure state ([Academy POC 13](../../../references/learnings/2026-11-29-academy-poc-13-aim-mouse-and-stick.md)); this adds new ways an aim is set and removes none. The new rules are written as pure state that any device can use, with touch the first user, so the follow-up PRD for keyboard and pad needs no new aim logic.
+Touch has to be playable with thumbs alone ([Mobile touch controls](mobile-touch-controls.md) goal). The aim stick met the letter of that and not the spirit. Aim rules stay pure state ([Academy POC 13](../../../references/learnings/2026-11-29-academy-poc-13-aim-mouse-and-stick.md)); this adds new ways an aim is set and removes none. The new rules are written as pure state that any device can use, with touch the first user, so the follow-up PRD for keyboard and pad needs no new aim logic.
 
 ### User Journeys Affected
 Play only. The lobby, menus and every other device are unchanged.
@@ -48,7 +48,7 @@ flowchart TD
 - Keyboard and pad. A second PRD, built after this one has merged, applies the same rules to them: auto-turn and face-follows-movement for every device, with the mouse and the pad's right stick kept as the manual override, and a way to turn in place if one is wanted by then.
 
 ### Requirements
-- **REQ-1 One attack control.** The touch layout has no aim stick. Its move stick and its ATTACK button work together, each with its own touch point, as before ([Mobile touch controls](completed/mobile-touch-controls.md) REQ-TOUCH-8). ATTACK is large and sits where the aim stick was.
+- **REQ-1 One attack control.** The touch layout has no aim stick. Its move stick and its ATTACK button work together, each with its own touch point, as before ([Mobile touch controls](mobile-touch-controls.md) REQ-TOUCH-8). ATTACK is large and sits where the aim stick was.
 - **REQ-2 Face follows movement.** For the touch device, while the move stick is past the dead zone and there is no manual aim (REQ-4), the aim is the direction the whelp is moving, every frame. Letting go leaves the aim where it was.
 - **REQ-3 Auto-turn to a close creature.** For the touch device with no manual aim, when a living creature is within the whelp's weapon reach, the aim points at the nearest one, every frame, even while the whelp moves. When none is, REQ-2 applies.
 - **REQ-4 Drag aim.** While ATTACK is held, dragging the thumb away from where it touched down, past the dead zone, sets the aim to the drag direction, as the pad's right stick does. It overrides REQ-2 and REQ-3 for as long as the drag is past the dead zone, and the attack keeps running. Moving the thumb back inside the dead zone, or letting go, ends the manual aim, and REQ-2 and REQ-3 apply again. A press with no drag attacks along the automatic aim.
