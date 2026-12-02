@@ -127,13 +127,21 @@ export class ControlsPage implements MenuPage {
   }
 
   setVisible(visible: boolean): void {
+    // Leaving the tab ends any wait for a key, so coming back never finds the page armed.
+    if (!visible) {
+      this.listening = false;
+    }
     this.text.setVisible(visible);
   }
 
   // Reads this frame's raw presses. While waiting, the first key or button of the opener's own device becomes the binding.
   // A reserved one is ignored with a line of text, and the page keeps waiting (REQ-REMAP-3, REQ-REMAP-6).
   frame(): boolean {
-    if (!this.listening || this.readOnly) {
+    if (this.readOnly) {
+      this.listening = false;
+      return false;
+    }
+    if (!this.listening) {
       return false;
     }
     const press = this.context.controls.raw.find((p) => (this.padId === null ? p.kind === "key" : p.kind === "pad"));

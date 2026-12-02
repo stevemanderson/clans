@@ -574,6 +574,7 @@ export class AcademyScene extends Phaser.Scene {
     // Cancel closes the whole menu when the page does not use it (PRD 16, REQ-60).
     const frame = this.actions.frame(this.menuOwner.device);
     this.menuContext.controls.raw = frame?.raw ?? [];
+    this.menuContext.controls.padId = this.actions.padId(this.menuOwner.device);
     const close = this.menu.frame(menuPresses(frame), menuPresses(frame && { pressed: frame.fixedPressed, pointerPressed: null }));
     if (close) {
       this.closeMenu();
