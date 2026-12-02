@@ -25,6 +25,8 @@ import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
 import { SkillCharge } from "../entities/SkillCharge";
 import { Fireball, playBurstRing } from "../entities/Fireball";
+import { BodyView } from "../entities/Body";
+import { Body, bodyOnDefeat, stepBodies, validateBodyConfig } from "../state/body";
 import { playBolt } from "../entities/BoltLine";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
@@ -128,6 +130,12 @@ interface LiveFireball {
   radiusPx: number;
 }
 
+// One lingering body on the map (Raise Dead 01, REQ-162): its state and the sprite that shows it.
+interface LiveBody {
+  state: Body;
+  view: BodyView;
+}
+
 // One enemy projectile in flight (Status effects 02). Its damage is the enemy's raw hit; the whelp's Defence comes off when it lands.
 interface EnemyProjectile {
   state: ProjectileState;
@@ -215,6 +223,8 @@ export class AcademyScene extends Phaser.Scene {
   private poisonedBy: (Whelp | undefined)[] = [];
   // Spit projectiles in flight. A whelp's own projectiles are cleared when it respawns (PRD 14).
   private projectiles: LiveProjectile[] = [];
+  // The bodies of defeated creatures, apart from the creature list (Raise Dead 01, REQ-162). Cleared with the scene.
+  private bodies: LiveBody[] = [];
   // Fireballs in flight (Clan skills 02). A whelp's own are cleared when it respawns.
   private fireballs: LiveFireball[] = [];
   // Enemy projectiles in flight (Status effects 02, REQ-117). They hit whelps only, and fly on when their target goes down.
@@ -304,6 +314,7 @@ export class AcademyScene extends Phaser.Scene {
     this.hitBy = [];
     this.poisonedBy = [];
     this.projectiles = [];
+    this.bodies = [];
     this.fireballs = [];
     this.enemyProjectiles = [];
     this.groundLoot = [];
@@ -326,6 +337,7 @@ export class AcademyScene extends Phaser.Scene {
     validateEnemyTypes();
     validateWeapons();
     validateSkills();
+    validateBodyConfig();
     validateItems();
     validateTrials();
     validateShopConfig();
@@ -463,6 +475,7 @@ export class AcademyScene extends Phaser.Scene {
     this.stepEnemyProjectiles(dtSec);
     this.creditFrameHits();
     this.stepCreatures(dtSec);
+    this.stepBodyTimes(dtSec);
     this.settleDefeats(dtSec);
     // In a Trial, a defeated monster stays down for the rest of the run (Academy and Trials 09, REQ-86).
     if (!this.trial) {
@@ -1233,6 +1246,9 @@ export class AcademyScene extends Phaser.Scene {
     this.creatureStates.forEach((c, i) => {
       // Granted once, on the frame the creature is defeated. The defeated check keeps the reward from being paid again (REQ-23).
       if (!c.defeated && c.hp <= 0) {
+        // The creature leaves a body where it fell, whatever dealt the blow. It is made before the defeat is recorded, so it is made once
+        // (Raise Dead 01, REQ-162), and it never joins the creature list (REQ-167).
+        this.leaveBody(bodyOnDefeat(c));
         c.defeated = true;
         // In a Trial a defeated monster stays down (REQ-86), so it gets no return timer.
         this.creatureRespawn[i] = this.trial ? null : randomRespawnSec(CREATURE_RESPAWN_MIN_SEC, CREATURE_RESPAWN_MAX_SEC, Math.random());
@@ -1261,6 +1277,34 @@ export class AcademyScene extends Phaser.Scene {
         this.respawnWhelp(p);
       }
     }
+  }
+
+  // Puts a new body on the map, drawn below the creatures and ignored by the HUD camera (REQ-164).
+  private leaveBody(body: Body | null): void {
+    if (!body) {
+      return;
+    }
+    const view = new BodyView(this, body);
+    this.hudCamera.ignore(view.objects);
+    view.show(body);
+    this.bodies.push({ state: body, view });
+  }
+
+  // Counts every body's time down, redraws its fade and removes those whose time has run out (REQ-163, REQ-164). Called after the
+  // menu gate, so the time stands still while a menu, the Trial select, the countdown or a results screen holds play still (REQ-165).
+  private stepBodyTimes(dtSec: number): void {
+    const survivors: LiveBody[] = [];
+    for (const live of this.bodies) {
+      const [after] = stepBodies([live.state], dtSec);
+      if (after) {
+        live.state = after;
+        live.view.show(after);
+        survivors.push(live);
+      } else {
+        live.view.destroy();
+      }
+    }
+    this.bodies = survivors;
   }
 
   // A defeated creature returns at full HP on a random open tile once its random delay runs out (same-screen-multiplayer-03).

@@ -44,7 +44,7 @@ export class Creature {
 
   constructor(scene: Phaser.Scene, state: CreatureState) {
     this.scene = scene;
-    const key = ensureSpriteTexture(scene, state.type.color ?? BODY_COLOR);
+    const key = creatureTextureKey(scene, state.type.color);
     this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
@@ -116,6 +116,11 @@ export function creatureSpawnPixels(spawn: { col: number; row: number }): Vec2 {
     x: spawn.col * TILE_SIZE + TILE_SIZE / 2,
     y: spawn.row * TILE_SIZE + TILE_SIZE / 2,
   };
+}
+
+// The texture key for a creature type's colour, made if it is not there yet. A body is drawn with the same texture (Raise Dead 01).
+export function creatureTextureKey(scene: Phaser.Scene, color: number | undefined): string {
+  return ensureSpriteTexture(scene, color ?? BODY_COLOR);
 }
 
 // One texture per body colour, made the first time a creature of that colour appears. Returns its key.

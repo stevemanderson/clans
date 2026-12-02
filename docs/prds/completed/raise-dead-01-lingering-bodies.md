@@ -1,6 +1,6 @@
 # PRD: Raise Dead 01: Lingering bodies
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A defeated creature is hidden the instant its HP reaches zero, so a fight leaves no trace, and nothing exists for a necromancer to raise.
@@ -12,7 +12,7 @@ A defeated creature leaves a body where it fell. The body lingers for a short wh
 - **All players**, who see the bodies. Nothing yet uses them.
 
 ### Product Fit
-The first step of [Raise Dead](raise-dead.md), and a small change to how a fight reads on its own.
+The first step of [Raise Dead](../raise-dead.md), and a small change to how a fight reads on its own.
 
 ### User Journeys Affected
 Play only.
@@ -63,6 +63,10 @@ stateDiagram-v2
 | REQ-166 | In the training ground, kill a blob and let it return: its body is still there until its time is up. |
 | REQ-167 | The goal panel's counts and the results are the same as without bodies. |
 | All | `npm test` and `npm run build` pass. |
+
+### Build notes
+- `bodyOnDefeat(creature)` is the one place that decides a body is made: it returns null for a creature that is up or already defeated, and the scene calls it just before it records the defeat in `settleDefeats`, so one defeat leaves one body.
+- The body reuses the creature's own texture (`creatureTextureKey` in `src/entities/Creature.ts`), tinted grey and scaled to 45% of its height, and sits at depth 8, below the creatures (9).
 
 ### Open Questions
 - **How long should bodies linger?** 15 s is a guess. Raise Dead's charge and the length of a fight should set it.

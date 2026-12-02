@@ -48,7 +48,7 @@ Each slice is built, verified and merged before the next starts, each in its own
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Lingering bodies](raise-dead-01-lingering-bodies.md) | A timed body where each creature is defeated, drawn and faded |
+| 01 | [Lingering bodies](completed/raise-dead-01-lingering-bodies.md) | A timed body where each creature is defeated, drawn and faded |
 | 02 | [Skill choice](raise-dead-02-skill-choice.md) | A clan holds a list of skills, and the Stats tab picks the equipped one |
 | 03 | [Raise Dead and minions](raise-dead-03-raise-dead-and-minions.md) | The skill, the minions and their behaviour |
 

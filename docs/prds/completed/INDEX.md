@@ -62,3 +62,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Clan skills 02: Cursed and Fireball](clan-skills-02-cursed-and-fireball.md) — a third clan, Cursed, and its Fireball: charge 3 s, a ball that bursts on a creature, wall or its reach · completed
 - [Clan skills](clan-skills.md) — series overview: a second SKILL button on every device, hold to charge rooted and steer, release to use a clan's skill · completed
 - [Clan skills 03: Shadow Lightning](clan-skills-03-shadow-lightning.md) — Shadow's Lightning: an instant bolt down a line that damages and stalls every creature on it · completed
+- [Raise Dead 01: Lingering bodies](raise-dead-01-lingering-bodies.md) — a defeated creature leaves a timed body that fades · completed
