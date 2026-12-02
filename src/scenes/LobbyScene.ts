@@ -4,7 +4,7 @@ import { InputActions } from "../input/InputActions";
 import { touchControls } from "../input/TouchControls";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
-import { createPartyMember } from "../state/party";
+import { createPartyMember, PartyMember } from "../state/party";
 import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
 import { validateSkills } from "../state/skill";
@@ -42,6 +42,10 @@ export class LobbyScene extends Phaser.Scene {
   private resumeMessage = "";
   // The saved characters (Persistence 03, REQ-PER-11), or null while they load. A seat cannot join until they are known.
   private characters: CharacterRecord[] | null = null;
+  // A resume whose seat's character is gone (Persistence 04, REQ-PER-18): those seats choose a character or a guest, each on its own
+  // device, and the game starts when they are ready. `resumed` holds the other seats as they resumed. Null until every seat has a device.
+  private replacing: { entry: Entry; seatIndex: number }[] | null = null;
+  private resumed: (Extract<ReturnType<typeof resumeSession>, { ok: true }>) | null = null;
   private message = "";
 
   constructor() {
@@ -54,6 +58,8 @@ export class LobbyScene extends Phaser.Scene {
     this.resumeMessage = "";
     this.characters = null;
     this.message = "";
+    this.replacing = null;
+    this.resumed = null;
   }
 
   create(): void {
@@ -66,9 +72,7 @@ export class LobbyScene extends Phaser.Scene {
     this.actions = new InputActions(this);
     this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "center" }).setOrigin(0.5);
     this.layout(this.scale.width, this.scale.height);
-    if (!this.resume) {
-      void this.loadCharacters();
-    }
+    void this.loadCharacters();
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       this.layout(gameSize.width, gameSize.height);
@@ -152,6 +156,10 @@ export class LobbyScene extends Phaser.Scene {
   // Resuming (REQ-PER-8, REQ-PER-9): each device chooses a waiting seat, and once every seat has one the Academy opens with the saved state.
   private updateResume(live: ReadonlySet<DeviceId>): void {
     const record = this.resume!;
+    if (this.replacing) {
+      this.updateReplacing(record);
+      return;
+    }
     for (const device of Object.keys(this.claims.cursors).concat(this.claims.claims.filter((d): d is DeviceId => d !== null))) {
       if (!live.has(device)) {
         this.claims = dropDevice(this.claims, device);
@@ -168,14 +176,24 @@ export class LobbyScene extends Phaser.Scene {
         this.claims = stepClaim(this.claims, device, frame.pressed);
       }
     }
-    if (allClaimed(this.claims)) {
-      const resumed = resumeSession(record, this.claims.claims);
-      if (resumed.ok) {
-        this.scene.start("AcademyScene", { party: resumed.party, map: ACADEMY, completed: resumed.completed, seen: resumed.seen, shop: resumed.shop, session: resumed.info });
+    if (allClaimed(this.claims) && this.characters !== null) {
+      const resumed = resumeSession(record, this.claims.claims, this.characters);
+      if (!resumed.ok) {
+        this.resumeMessage = resumed.message;
+        this.claims = newClaims(record.seats.length);
+      } else if (resumed.seats.every((m) => m !== null)) {
+        this.startResumed(resumed, resumed.seats as PartyMember[]);
+        return;
+      } else {
+        // A character that is gone since the save: its seat asks for a character or a guest, and the others wait.
+        this.resumed = resumed;
+        this.replacing = resumed.seats.flatMap((m, i) =>
+          m === null ? [{ entry: { device: this.claims.claims[i]!, label: labelFor(this.claims.claims[i]!), seat: { stage: "pick", cursor: 0 } as SeatState }, seatIndex: i }] : [],
+        );
+        this.joined = this.replacing.map((r) => r.entry);
+        this.resumeMessage = "A saved character is gone. Its seat chooses a character or a guest.";
         return;
       }
-      this.resumeMessage = resumed.message;
-      this.claims = newClaims(record.seats.length);
     }
     const lines = [`RESUME: ${record.name}`, "", "Seats"];
     record.seats.forEach((seat, i) => {
@@ -184,6 +202,52 @@ export class LobbyScene extends Phaser.Scene {
       lines.push(`${i + 1}  ${findClan(seat.clan).name}  Lv ${seat.member?.stats.level ?? "?"}  ${holder ? `${labelFor(holder)} (ready)` : looking.length > 0 ? `< ${looking.join(", ")} >` : "-- waiting --"}`);
     });
     lines.push("", "Join: confirm. Left and right to pick a seat, confirm to take it, cancel to give it up (cancel again: back to the list)", "The game starts when every seat has a device", this.resumeMessage);
+    const next = lines.join("\n");
+    if (next !== this.lastText) {
+      this.lastText = next;
+      this.text.setText(next);
+      this.fit();
+    }
+  }
+
+  private startResumed(resumed: Extract<ReturnType<typeof resumeSession>, { ok: true }>, party: PartyMember[]): void {
+    this.scene.start("AcademyScene", { party, map: ACADEMY, completed: resumed.completed, seen: resumed.seen, shop: resumed.shop, session: resumed.info });
+  }
+
+  // The seats whose characters are gone choose again (REQ-PER-18), as a new game's seats do. When all are ready the game starts.
+  private updateReplacing(record: SessionRecord): void {
+    const replacing = this.replacing!;
+    for (const { entry, seatIndex } of replacing) {
+      const frame = this.actions.frame(entry.device);
+      if (frame) {
+        const step = stepSeat(entry.seat, frame.pressed, this.offered(entry.device));
+        entry.seat = step.seat;
+        if (step.effect) {
+          void this.run(entry, step.effect);
+        }
+      }
+      // A character taken for this seat that has since vanished sends it back to its choices.
+      if (entry.seat.stage === "ready" && entry.seat.characterId !== null && !this.characters!.some((c) => c.id === (entry.seat as { characterId: string }).characterId)) {
+        entry.seat = { stage: "pick", cursor: 0 };
+      }
+      void seatIndex;
+    }
+    if (replacing.every((r) => r.entry.seat.stage === "ready")) {
+      const seats = [...this.resumed!.seats];
+      for (const { entry, seatIndex } of replacing) {
+        const seat = entry.seat as { characterId: string | null; clanIndex: number };
+        const colour = record.seats[seatIndex].colorIndex;
+        const character = this.characters!.find((c) => c.id === seat.characterId);
+        seats[seatIndex] = character ? memberFromCharacter(character, entry.device, colour) : { ...createPartyMember(entry.device, colour, CLANS[seat.clanIndex].id) };
+      }
+      this.startResumed(this.resumed!, seats as PartyMember[]);
+      return;
+    }
+    const lines = [`RESUME: ${record.name}`, "", "Seats that need a character"];
+    for (const { entry, seatIndex } of replacing) {
+      lines.push(`${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}`);
+    }
+    lines.push("", "Left and right to choose, confirm to take it, cancel to go back. On a character: Q renames, R deletes", this.resumeMessage, this.message);
     const next = lines.join("\n");
     if (next !== this.lastText) {
       this.lastText = next;
@@ -223,15 +287,21 @@ export class LobbyScene extends Phaser.Scene {
     return this.joined.filter((e) => e.seat.stage === "ready").length;
   }
 
+  // The characters other seats of a resumed session already hold.
+  private heldByResumed(): string[] {
+    return (this.resumed?.seats ?? []).flatMap((m) => (m?.characterId ? [m.characterId] : []));
+  }
+
   private takenIds(): Set<string> {
-    return new Set(this.joined.flatMap((e) => (e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : [])));
+    return new Set([...this.heldByResumed(), ...this.joined.flatMap((e) => (e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : []))]);
   }
 
   // The characters as one device's seat is offered them: one that another seat has is taken.
   private offered(device: DeviceId): Offered[] {
-    const others = new Set(
-      this.joined.flatMap((e) => (e.device !== device && e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : [])),
-    );
+    const others = new Set([
+      ...this.heldByResumed(),
+      ...this.joined.flatMap((e) => (e.device !== device && e.seat.stage === "ready" && e.seat.characterId !== null ? [e.seat.characterId] : [])),
+    ]);
     return (this.characters ?? []).map((c) => ({ id: c.id, taken: others.has(c.id) }));
   }
 
@@ -272,7 +342,10 @@ export class LobbyScene extends Phaser.Scene {
     };
     const store = gameStore();
     const find = (id: string): CharacterRecord | undefined => this.characters?.find((c) => c.id === id);
-    if (effect.kind === "askName") {
+    if (effect.kind === "taken") {
+      // REQ-PER-17: two seats cannot play one character, and the second is told why.
+      this.message = `${find(effect.characterId)?.name ?? "That character"} is already in another seat.`;
+    } else if (effect.kind === "askName") {
       // A browser prompt takes the name: it works with a keyboard and on a phone, and the name is checked as a record's name is.
       const answer = named(entry.seat, window.prompt("Name your character", ""));
       entry.seat = answer.seat;

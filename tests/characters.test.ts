@@ -79,7 +79,7 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   const take = step({ stage: "pick", cursor: 1 }, offered(), "confirm").seat;
   check("confirm on a character makes the seat ready with it", take.stage === "ready" && take.characterId === "c-2");
   const taken = step({ stage: "pick", cursor: 1 }, offered(false, true), "confirm");
-  check("a character another seat has cannot be taken", taken.seat.stage === "pick" && taken.effect === null);
+  check("a character another seat has cannot be taken, and the seat is told why", taken.seat.stage === "pick" && taken.effect?.kind === "taken" && (taken.effect as any).characterId === "c-2");
   const mk = step({ stage: "pick", cursor: 2 }, offered(), "confirm");
   check("Make a character asks for a name", mk.effect?.kind === "askName" && mk.seat.stage === "pick");
   const guest = step({ stage: "pick", cursor: 3 }, offered(), "confirm").seat;

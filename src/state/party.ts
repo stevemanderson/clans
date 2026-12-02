@@ -26,6 +26,8 @@ export interface PartyMember {
   chest: (BagStack | null)[];
   // This member's own gold (Shop 01, REQ-103). Starts at START_GOLD and lives in memory, like the chest.
   gold: number;
+  // The saved character this member plays (Persistence 04), or left out for a guest. Its progress is saved back to the character.
+  characterId?: string;
 }
 
 // One member per joined device, in join order. The first to join is the starting whelp.

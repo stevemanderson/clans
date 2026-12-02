@@ -4,7 +4,8 @@ import { CLANS } from "../config/clans";
 import { findClan } from "./clans";
 import { createPartyMember, PartyMember } from "./party";
 import { DeviceId, whelpColor } from "./players";
-import { CharacterRecord, characterRecord, Checked, checkName, fromWhelpState, SessionRecord } from "./save";
+import { SAVE_VERSION } from "../config/save";
+import { CharacterRecord, characterRecord, Checked, checkName, fromWhelpState, SessionRecord, toWhelpState } from "./save";
 
 // ---- Records ----
 
@@ -39,7 +40,13 @@ export function renameCharacter(record: CharacterRecord, name: string): Checked<
 
 // REQ-PER-13: a chosen character as the seat's party member, with the seat's device and join colour, as it was saved.
 export function memberFromCharacter(record: CharacterRecord, device: DeviceId, joinIndex: number): PartyMember {
-  return { device, color: whelpColor(joinIndex), clan: record.clan, ...fromWhelpState(record) };
+  return { device, color: whelpColor(joinIndex), clan: record.clan, ...fromWhelpState(record), characterId: record.id };
+}
+
+// REQ-PER-15: the character as it is stored now, with a member's own state written over it. The stored record gives the id, name and clan, so
+// a rename made since the game began is kept, and the member gives the level, gear, chest, gold, skill and stats. The last save wins.
+export function memberToCharacter(current: CharacterRecord, member: PartyMember): CharacterRecord {
+  return { ...current, version: SAVE_VERSION, ...toWhelpState(member) };
 }
 
 // REQ-PER-14: why a character cannot be deleted, or null when it can. A saved session that names it keeps it. `sessions` is every saved
@@ -72,7 +79,8 @@ export type SeatEffect =
   | { kind: "askName" }
   | { kind: "create"; name: string; clanIndex: number }
   | { kind: "rename"; characterId: string }
-  | { kind: "delete"; characterId: string };
+  | { kind: "delete"; characterId: string }
+  | { kind: "taken"; characterId: string };
 
 export interface SeatPresses {
   has(action: string): boolean;
@@ -114,7 +122,7 @@ export function stepSeat(seat: SeatState, pressed: SeatPresses, characters: read
       const shown = characters[cursor];
       if (pressed.has("confirm")) {
         if (shown) {
-          return shown.taken ? { seat: { stage: "pick", cursor }, effect: null } : { seat: { stage: "ready", characterId: shown.id, clanIndex: 0 }, effect: null };
+          return shown.taken ? { seat: { stage: "pick", cursor }, effect: { kind: "taken", characterId: shown.id } } : { seat: { stage: "ready", characterId: shown.id, clanIndex: 0 }, effect: null };
         }
         return cursor === characters.length
           ? { seat: { stage: "pick", cursor }, effect: { kind: "askName" } }

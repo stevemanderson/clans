@@ -20,6 +20,7 @@ import { MENU_TEXT_DEPTH, MenuContext } from "../entities/MenuPage";
 import { gameStore } from "../storage/gameStore";
 import { saveSessionTo } from "../state/saveStore";
 import { setSaveNotice, takeSaveNotice } from "../state/saveNotice";
+import { saveMembersBack } from "../state/saveBack";
 import { buildSession, canSaveIn, newSessionInfo, SessionInfo } from "../state/session";
 import { ResultsScreen } from "../entities/ResultsScreen";
 import { TrialSelect } from "../entities/TrialSelect";
@@ -844,18 +845,21 @@ export class AcademyScene extends Phaser.Scene {
   // moved on, and a save that could not be kept leaves a message for the next screen to show. The game goes on either way.
   private saveGroup(completed: ReadonlySet<string>): void {
     this.session ??= newSessionInfo(Date.now(), Math.random());
-    const record = buildSession(this.session, Date.now(), this.party, completed, this.seen, this.shop);
     // A whelp that is down is saved at full HP, as the return to the Academy gives it back.
-    this.players.forEach((p, i) => {
-      if (p.respawn !== null && record.seats[i]?.member) {
-        record.seats[i].member!.stats.hp = record.seats[i].member!.stats.maxHp;
-      }
-    });
-    void saveSessionTo(gameStore(), record).then((result) => {
+    const members = this.party.map((m, i) => (this.players[i]?.respawn !== null && this.players[i] ? { ...m, stats: { ...m.stats, hp: m.stats.maxHp } } : m));
+    const record = buildSession(this.session, Date.now(), members, completed, this.seen, this.shop);
+    const store = gameStore();
+    void (async () => {
+      const result = await saveSessionTo(store, record);
       if (!result.ok) {
         setSaveNotice(result.message);
       }
-    });
+      // Each seat that plays a character saves its whelp back to it (Persistence 04, REQ-PER-15), over the stored record, so the latest save wins.
+      const failed = await saveMembersBack(store, members);
+      if (failed) {
+        setSaveNotice(failed);
+      }
+    })();
   }
 
   // Shows a waiting message about saving for a few seconds.

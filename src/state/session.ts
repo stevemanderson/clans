@@ -7,7 +7,9 @@ import { findClan } from "./clans";
 import type { GroupPhase } from "./phase";
 import { DeviceId } from "./players";
 import type { Party } from "./party";
-import { Checked, checkName, fromWhelpState, seatRecord, SessionRecord, sessionRecord, shopFromRecord } from "./save";
+import { memberFromCharacter } from "./characters";
+import type { PartyMember } from "./party";
+import { CharacterRecord, Checked, checkName, fromWhelpState, seatRecord, SessionRecord, sessionRecord, shopFromRecord } from "./save";
 import type { Shop } from "./shop";
 
 // What a running game knows of its saved session: the record it saves to, and the name the list shows. Missing until the first save.
@@ -41,7 +43,7 @@ export function newSessionInfo(now: number, random: number): SessionInfo {
 
 // REQ-PER-6: the record to save, from the party and the shared state. Each seat is saved as its member is (a guest, until characters).
 export function buildSession(info: SessionInfo, now: number, party: Party, completed: ReadonlySet<string>, seen: ReadonlySet<string>, shop: Shop): SessionRecord {
-  return sessionRecord(info.id, info.name, now, completed, seen, shop, party.map((m) => seatRecord(m)), info.difficulty);
+  return sessionRecord(info.id, info.name, now, completed, seen, shop, party.map((m) => seatRecord(m, m.characterId)), info.difficulty);
 }
 
 // REQ-PER-10: a saved session under a new name, or the reason the name is refused. Its saved time is not changed by a rename.
@@ -182,26 +184,26 @@ export function allClaimed(state: ClaimState): boolean {
 // ---- Resuming ----
 
 export type Resumed =
-  | { ok: true; party: Party; completed: Set<string>; seen: Set<string>; shop: Shop; info: SessionInfo }
+  | { ok: true; seats: (PartyMember | null)[]; completed: Set<string>; seen: Set<string>; shop: Shop; info: SessionInfo }
   | { ok: false; message: string };
 
-// REQ-PER-9: the party and the shared state a checked record becomes, each seat taken by the device that claimed it. Each seat's member is
-// as saved, with the join colour of its seat. A seat that plays a character is not resumed yet (the next slices), and says so.
-export function resumeSession(record: SessionRecord, devices: readonly (DeviceId | null)[]): Resumed {
+// REQ-PER-9, REQ-PER-18: the seats and shared state a checked record becomes, each seat taken by the device that claimed it. A guest's member
+// is as saved. A seat that plays a character takes the character as it is stored now (levelled in another game, say), in the seat's join colour.
+// A seat whose character is gone is null, for the lobby to ask for a character or a guest. The game still starts.
+export function resumeSession(record: SessionRecord, devices: readonly (DeviceId | null)[], characters: readonly CharacterRecord[] = []): Resumed {
   if (devices.length !== record.seats.length || devices.some((d) => d === null)) {
     return { ok: false, message: "Every seat needs a device before the game starts." };
   }
-  const party: Party = [];
-  for (let i = 0; i < record.seats.length; i++) {
-    const seat = record.seats[i];
-    if (!seat.member) {
-      return { ok: false, message: "This saved game has a seat that plays a character, which this version cannot resume yet." };
+  const seats = record.seats.map((seat, i): PartyMember | null => {
+    if (seat.member) {
+      return { device: devices[i]!, color: WHELP_COLORS[seat.colorIndex], clan: seat.clan, ...fromWhelpState(seat.member) };
     }
-    party.push({ device: devices[i]!, color: WHELP_COLORS[seat.colorIndex], clan: seat.clan, ...fromWhelpState(seat.member) });
-  }
+    const character = characters.find((c) => c.id === seat.characterId);
+    return character ? memberFromCharacter(character, devices[i]!, seat.colorIndex) : null;
+  });
   return {
     ok: true,
-    party,
+    seats,
     completed: new Set(record.completed),
     seen: new Set(record.seen),
     shop: shopFromRecord(record.shop),

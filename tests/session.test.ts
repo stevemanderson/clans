@@ -6,6 +6,7 @@ import { addItem } from "../src/state/inventory";
 import { createParty } from "../src/state/party";
 import { GroupPhase } from "../src/state/phase";
 import { validateSession } from "../src/state/save";
+import { createCharacter } from "../src/state/characters";
 import { createShop } from "../src/state/shop";
 import { takeSaveNotice, setSaveNotice } from "../src/state/saveNotice";
 import {
@@ -26,6 +27,8 @@ const press = (...a: string[]) => ({ has: (x: string) => a.includes(x) });
   check("saving is allowed in the Academy and its Trial select", canSaveIn("academy") && canSaveIn("trialSelect"));
   check("saving is refused in the countdown, a Trial and the results screens", phases.filter((p) => !canSaveIn(p)).join() === "countdown,trial,results,failed");
 }
+
+const ember = (() => { const c = createCharacter("c-1", "Ember", "cursed"); if (!c.ok) throw new Error(c.reason); return c.record; })();
 
 // REQ-PER-6: the record built from a party and the shared state.
 const party = createParty(["keyboard", "pad0"], ["drone", "mystic"]);
@@ -50,16 +53,22 @@ const record = buildSession(info, 1_700_000_100_000, party, new Set(["training-g
   const r = resumeSession(JSON.parse(JSON.stringify(record)), ["keyboard", "pad0"]);
   check("a record resumes", r.ok);
   if (r.ok) {
-    check("each seat's member is as saved, on its device and colour", r.party[0].device === "keyboard" && r.party[0].gold === 33 && r.party[0].color === WHELP_COLORS[0] && r.party[1].stats.level === 3 && r.party[1].clan === "mystic");
-    check("the bag's items come back from the tables", r.party[0].inventory.bag.some((s) => s?.item.id === "whelp-scale" && s.count === 5) && r.party[0].inventory.equipped.weapon?.id === "bow");
+    check("each seat's member is as saved, on its device and colour", r.seats[0].device === "keyboard" && r.seats[0].gold === 33 && r.seats[0].color === WHELP_COLORS[0] && r.seats[1].stats.level === 3 && r.seats[1].clan === "mystic");
+    check("the bag's items come back from the tables", r.seats[0]!.inventory.bag.some((s) => s?.item.id === "whelp-scale" && s.count === 5) && r.seats[0]!.inventory.equipped.weapon?.id === "bow");
     check("completed, seen and the shop come back", r.completed.has("training-ground") && r.seen.has("blob") && r.shop.gold === 77 && r.info.id === info.id);
   }
   const swapped = resumeSession(record, ["pad1", "keyboard"]);
-  check("the device that claimed a seat plays that seat", swapped.ok && swapped.party[0].device === "pad1" && swapped.party[0].clan === "drone");
+  check("the device that claimed a seat plays that seat", swapped.ok && swapped.seats[0].device === "pad1" && swapped.seats[0].clan === "drone");
   check("a seat without a device does not resume", !resumeSession(record, ["keyboard", null]).ok);
-  const withCharacter = { ...record, seats: [{ clan: "drone", colorIndex: 0, characterId: "c-1" }] };
-  const refused = resumeSession(withCharacter, ["keyboard"]);
-  check("a seat that plays a character says it cannot resume yet", !refused.ok && /character/.test(refused.message));
+  // REQ-PER-18: a seat that plays a character takes it as it is stored now, and a seat whose character is gone is left for the lobby to ask.
+  const levelled = { ...ember, stats: { ...ember.stats, level: 9 }, gold: 500 };
+  const withCharacter = { ...record, seats: [record.seats[0], { clan: "cursed", colorIndex: 1, characterId: "c-1" }] };
+  const taken = resumeSession(withCharacter, ["keyboard", "pad0"], [levelled]);
+  check("a character seat takes the character as it is now", taken.ok && taken.seats[1]?.stats.level === 9 && taken.seats[1]?.gold === 500 && taken.seats[1]?.characterId === "c-1");
+  check("a character seat has the seat's device and join colour", taken.ok && taken.seats[1]?.device === "pad0" && taken.seats[1]?.color === WHELP_COLORS[1]);
+  const gone = resumeSession(withCharacter, ["keyboard", "pad0"], []);
+  check("a seat whose character is gone is left for the lobby, and the game still resumes", gone.ok && gone.seats[1] === null && gone.seats[0] !== null);
+  check("with no characters given, a character seat is left for the lobby", (() => { const g = resumeSession(withCharacter, ["keyboard", "pad0"]); return g.ok && g.seats[1] === null; })());
 }
 
 // REQ-PER-7: newest first, with the details.
