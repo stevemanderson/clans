@@ -18,7 +18,7 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `npm run typecheck`: `tsc --noEmit`.
 - `npm run build`: typecheck, then production build into `dist/`.
 - `npm run preview`: serve the production build.
-- `npm test`: bundles every suite listed in the `test` script of `package.json` and runs each under Node (pure state only, no Phaser). esbuild comes from Vite; there is no separate test runner yet. A new suite goes into that script.
+- `npm test`: `scripts/run-tests.mjs` bundles every `tests/*.test.ts` with esbuild (it comes from Vite) and runs each under Node (pure state only, no Phaser). A new suite is a new file in `tests/`, with nothing to register. It prints only failures and one summary line, and exits 1 on any failure. `npm test -- skill minion` runs only the suites whose file name contains a word, and `npm test -- --verbose` prints every suite's full output.
 
 ## Release to the cluster
 
