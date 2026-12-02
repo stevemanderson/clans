@@ -2,7 +2,7 @@
 // The charge is a small state machine stepped once a frame per whelp: hold SKILL to charge, release when ready to use it.
 // Nothing here names a device or a key: the input layer says whether the skill control is held (REQ-145).
 import { ENEMY_TYPES } from "../config/enemy-types";
-import { SKILL_KINDS, SKILLS, SkillDef } from "../config/skills";
+import { SKILL_KINDS, SKILLS, SkillDef, SUPPORT_ACTION_KINDS } from "../config/skills";
 import { isInAttackRange } from "./combat";
 import { unitOrNull } from "./aim";
 import { Vec2 } from "./movement";
@@ -247,6 +247,25 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       if (!(s.hpFraction > 0 && s.hpFraction <= 1)) {
         throw new Error(`${owner} needs an HP share above 0 and up to 1.`);
       }
+    } else if (s.kind === "support") {
+      // Support magic 01, REQ-SUP-1.
+      if (typeof s.action !== "object" || s.action === null || !SUPPORT_ACTION_KINDS.includes(s.action.kind)) {
+        throw new Error(`${owner} has an unknown action "${String((s.action as { kind?: unknown } | null)?.kind)}". Use ${SUPPORT_ACTION_KINDS.map((k) => `"${k}"`).join(" or ")}.`);
+      }
+      for (const [field, value] of [
+        ["distance", s.distanceTiles],
+        ["ring radius", s.radiusTiles],
+      ] as const) {
+        if (!(value >= 0) || !Number.isFinite(value)) {
+          throw new Error(`${owner} needs a ${field} of zero or more.`);
+        }
+      }
+      if (!Number.isInteger(s.color) || s.color < 0 || s.color > 0xffffff) {
+        throw new Error(`${owner} needs a cue colour from 0 to 0xffffff.`);
+      }
+      if (s.action.kind === "heal" && !(s.action.fraction > 0 && s.action.fraction <= 1)) {
+        throw new Error(`${owner} needs a heal share above 0 and up to 1.`);
+      }
     } else if (s.kind === "bolt") {
       // Clan skills 03, REQ-156.
       if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
@@ -321,7 +340,7 @@ export function skillMarkerTiles(def: SkillDef): number {
   if (def.kind === "summon") {
     return 0;
   }
-  return def.kind === "raise" ? def.distanceTiles : def.reachTiles;
+  return def.kind === "raise" || def.kind === "support" ? def.distanceTiles : def.reachTiles;
 }
 
 // The radius of the ring drawn at the marker's end while charging, in tiles, or 0 for a skill with none (Raise Dead 03, REQ-177).
@@ -330,7 +349,7 @@ export function skillRingTiles(def: SkillDef): number {
     return def.reachTiles;
   }
   // Summon has no marker: the slimes appear beside the whelp.
-  return def.kind === "raise" ? def.radiusTiles : 0;
+  return def.kind === "raise" || def.kind === "support" ? def.radiusTiles : 0;
 }
 
 // A use that did nothing starts no cooldown (Raise Dead 03, REQ-179): the charge is spent, and the cooldown the use would have started is not.

@@ -42,6 +42,18 @@ export function raiseCentre(origin: Vec2, aim: Vec2, distancePx: number): Vec2 {
   return { x: origin.x + aim.x * distancePx, y: origin.y + aim.y * distancePx };
 }
 
+// The whelps a support skill acts on (Support magic 01, REQ-SUP-2): the indices of those whose centre is within `radiusPx` of the ring's
+// centre, the edge included. A downed whelp is not in the game, so `up` says which are. The caster is a whelp like any other.
+export function whelpsInRing(centre: Vec2, whelps: ReadonlyArray<{ position: Vec2; up: boolean }>, radiusPx: number): number[] {
+  const out: number[] = [];
+  whelps.forEach((w, i) => {
+    if (w.up && length({ x: w.position.x - centre.x, y: w.position.y - centre.y }) <= radiusPx) {
+      out.push(i);
+    }
+  });
+  return out;
+}
+
 // Which bodies rise (REQ-178): the indices of those whose centre is within `radiusPx` of the ring's centre, the edge included, the
 // nearest to the centre first (the lower index first on a tie), at most `maxRaised` and at most `freePlaces` under the whelp's minion limit.
 // `reachable` says whether the whelp can see a body's place, so a ring past a wall does not raise what is on the far side.

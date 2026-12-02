@@ -75,6 +75,24 @@ export interface SummonSkill {
   hpFraction: number;
 }
 
+// What a support skill does to each whelp in its ring (Support magic 01, REQ-SUP-1). Haste adds its own action in slice 02.
+export type SupportAction = { kind: "heal"; fraction: number };
+
+export const SUPPORT_ACTION_KINDS: readonly SupportAction["kind"][] = ["heal"];
+
+// Acts on every living whelp inside a ring ahead of the caster, the caster included (Support magic 01, REQ-SUP-1, REQ-SUP-2).
+export interface SupportSkill {
+  kind: "support";
+  // What it does to each whelp. Heal restores this share of the whelp's maximum HP, above 0 and up to 1, rounded up (REQ-SUP-3).
+  action: SupportAction;
+  // How far ahead of the whelp along the aim the ring's centre is, in tiles. Zero or more.
+  distanceTiles: number;
+  // The ring's radius, in tiles. A whelp whose centre is within it is acted on. Zero or more.
+  radiusTiles: number;
+  // The colour of the cue drawn at the ring when it is used (REQ-SUP-5), told apart from the effect, clan and join colours by a test.
+  color: number;
+}
+
 // Each kind carries its own fields, and the id, name and timings every skill has.
 export type SkillDef = {
   // The key a clan names it by (config/clans.ts). Unique.
@@ -85,9 +103,9 @@ export type SkillDef = {
   chargeSec: number;
   // Seconds after a use before another charge can start (REQ-140).
   cooldownSec: number;
-} & (SweepSkill | BurstSkill | BoltSkill | RaiseSkill | SummonSkill);
+} & (SweepSkill | BurstSkill | BoltSkill | RaiseSkill | SummonSkill | SupportSkill);
 
-export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt", "raise", "summon"];
+export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt", "raise", "summon", "support"];
 
 export const SKILLS: readonly SkillDef[] = [
   // Drone's skill: a wide, hard swipe (REQ-144).
@@ -102,4 +120,6 @@ export const SKILLS: readonly SkillDef[] = [
   { id: "summon", name: "Summon", chargeSec: 2, cooldownSec: 8, kind: "summon", types: ["blob"], count: 2, minionLimit: 4, minionLifeSec: 20, hpFraction: 1 },
   // Cursed's second skill: raise the bodies in a ring ahead as minions (Raise Dead 03, REQ-176).
   { id: "raise-dead", name: "Raise Dead", chargeSec: 2.5, cooldownSec: 8, kind: "raise", distanceTiles: 4, radiusTiles: 3, maxRaised: 3, minionLimit: 3, minionLifeSec: 20, hpFraction: 0.5 },
+  // Mystic's support skill: heals every whelp in a ring ahead of it, itself included (Support magic 01, REQ-SUP-3).
+  { id: "heal", name: "Heal", chargeSec: 1.5, cooldownSec: 8, kind: "support", action: { kind: "heal", fraction: 0.4 }, distanceTiles: 2, radiusTiles: 3, color: 0xf4f4ff },
 ];

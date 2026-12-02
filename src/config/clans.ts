@@ -75,7 +75,7 @@ export const CLANS: readonly Clan[] = [
     color: 0xd8607f,
     marking: 0xffe6c8,
     attributes: [{ kind: "skill-cooldown", reduction: 0.25 }],
-    skills: ["arcane-nova"],
+    skills: ["arcane-nova", "heal"],
   },
   // Terracotta with sand markings (Mystic and Summoner clans 02, REQ-MS-6), kept apart from every other clan, join, effect and creature colour;
   // tests/skill.test.ts checks the distance. Its minions live 50% longer (REQ-MS-14). Its skill is Summon.

@@ -28,7 +28,7 @@ import { Fireball, playBurstRing } from "../entities/Fireball";
 import { BodyView } from "../entities/Body";
 import { MinionView } from "../entities/Minion";
 import { NOTHING_RAISED_COLOR } from "../config/minion";
-import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion, summonedTypes } from "../state/minion";
+import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion, summonedTypes, whelpsInRing } from "../state/minion";
 import { nearestOpenTile } from "../state/combat";
 import { Body, bodyOnDefeat, stepBodies, validateBodyConfig } from "../state/body";
 import { playBolt } from "../entities/BoltLine";
@@ -81,7 +81,7 @@ import { giveTrialRewards, RewardGrant } from "../state/rewards";
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
-import { contactDamageTaken, createWhelpStats, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
+import { contactDamageTaken, createWhelpStats, heal, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
@@ -902,6 +902,8 @@ export class AcademyScene extends Phaser.Scene {
       return this.raiseDead(p, skill);
     } else if (skill.kind === "summon") {
       return this.summon(p, skill);
+    } else if (skill.kind === "support") {
+      return this.useSupport(p, skill);
     } else {
       // A new skill kind must be handled above: this fails to compile until it is.
       const unhandled: never = skill;
@@ -965,6 +967,24 @@ export class AcademyScene extends Phaser.Scene {
     const raised = new Set(rising);
     this.bodies = this.bodies.filter((_, i) => !raised.has(i));
     return true;
+  }
+
+  // A support skill (Support magic 01, REQ-SUP-2 to REQ-SUP-5): acts on every living whelp in the ring ahead of the caster, the caster
+  // included. Heal restores a share of maximum HP and flashes the whelp. The ring is drawn in the skill's colour, or in grey when no one
+  // changed, and then it returns false so the use starts no cooldown.
+  private useSupport(p: Player, skill: SkillDef & { kind: "support" }): boolean {
+    const centre = raiseCentre(p.whelp.position, p.aim.dir, rangePx(skill.distanceTiles));
+    const radiusPx = rangePx(skill.radiusTiles);
+    let changed = 0;
+    for (const i of whelpsInRing(centre, this.whelps.map((w) => ({ position: w.position, up: w.stats.hp > 0 })), radiusPx)) {
+      const w = this.whelps[i];
+      if (skill.action.kind === "heal" && heal(w.stats, skill.action.fraction) > 0) {
+        w.flash(skill.color);
+        changed++;
+      }
+    }
+    playBurstRing(this, centre, radiusPx, this.hudCamera, changed > 0 ? skill.color : NOTHING_RAISED_COLOR);
+    return changed > 0;
   }
 
   // Summon (Mystic and Summoner clans 02, REQ-MS-8, REQ-MS-10): calls a minion of a random listed type for each one it calls, up to the

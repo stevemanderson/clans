@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Support magic 01: Heal](2026-12-02-support-magic-01-heal.md) — Heal is a `support` skill kind: whelpsInRing picks the living whelps in a Raise-Dead-style ring, heal() returns HP gained so a use that changes no one refunds its cooldown
 - [Mystic and Summoner clans 02: Summoner](2026-12-02-mystic-and-summoner-clans-02-summoner.md) — Summon is its own skill kind that calls minions of a random listed type on the nearest open tiles, sharing the whelp's minion limit with raised ones; the minion-life attribute lengthens every minion a clan makes via clanMinionLife()
 - [Mystic and Summoner clans 01: Mystic](2026-12-02-mystic-and-summoner-clans-01-mystic.md) — a clan's skill cooldown share is an attribute applied to a copy of the skill def by clanSkillDef(), so it covers every skill the clan holds and leaves charge time and the table alone; Arcane Nova is a 180° sweep (no new kind) with a ring marker · clans, skill, attribute, config, test
 - [Raise Dead 03: Raise Dead and minions](2026-12-01-raise-dead-03-raise-dead-and-minions.md) — Cursed's Raise Dead: a ring ahead of the whelp raises the nearest bodies as minions in their own list, each stepped by a pure stepMinion (target in sight, follow, hit on contact, time), credited to the whelp, never targeted by creatures; a use that raises nothing starts no cooldown; ends the Raise Dead series · skill, minion, clans, scene, config, test

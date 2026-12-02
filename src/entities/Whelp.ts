@@ -26,6 +26,8 @@ const WHELP_DEPTH = 10;
 // each side, just behind it, as on creatures (entities/Creature.ts). Above creatures (9), below the whelp.
 const GLOW_PX = 2;
 const GLOW_DEPTH = WHELP_DEPTH - 0.5;
+// How long a flash lasts, in milliseconds.
+const FLASH_MS = 150;
 
 // One whelp on the map (PRD 02, extended by same-screen-multiplayer-01, -03 and -04). Each whelp shows and moves a
 // party member's progress (Academy and Trials 01): its stats and inventory live in the party, outside the scene, so
@@ -40,6 +42,7 @@ export class Whelp {
   // The effect glow behind the sprite (Status effects 02). Map-space, like the sprite.
   readonly glow: Phaser.GameObjects.Graphics;
   private glowColor: number | null = null;
+  private flashTimer: Phaser.Time.TimerEvent | null = null;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
   // Movement bounds for this whelp's map (Academy and Trials 02), set once from the grid it was made on.
@@ -88,6 +91,17 @@ export class Whelp {
       this.glow.fillStyle(color, 1);
       this.glow.fillRect(-half, -half, half * 2, half * 2);
     }
+  }
+
+  // A brief flash in `color` when the whelp is healed (Support magic 01, REQ-SUP-5).
+  flash(color: number): void {
+    this.flashTimer?.remove(false);
+    this.sprite.setTintFill(color);
+    this.flashTimer = this.sprite.scene.time.delayedCall(FLASH_MS, () => {
+      if (this.sprite.active) {
+        this.sprite.clearTint();
+      }
+    });
   }
 
   // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.

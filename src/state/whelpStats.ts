@@ -98,6 +98,14 @@ export function takeDamage(stats: WhelpStats, amount: number): void {
   stats.hp = Math.max(0, stats.hp - amount);
 }
 
+// Restores `fraction` of the whelp's maximum HP, rounded up and never above the maximum (Support magic 01, REQ-SUP-3). Returns the HP
+// gained, so a whelp already at full HP gains none.
+export function heal(stats: WhelpStats, fraction: number): number {
+  const before = stats.hp;
+  stats.hp = Math.min(stats.maxHp, stats.hp + Math.ceil(stats.maxHp * fraction));
+  return stats.hp - before;
+}
+
 // Restores the whelp to full HP, for a respawn (PRD 07).
 export function restoreFullHp(stats: WhelpStats): void {
   stats.hp = stats.maxHp;

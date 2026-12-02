@@ -12,7 +12,7 @@ Haste, a skill that makes every living whelp in a ring ahead of the caster move 
 - **Players** and the **designer (Steve)**, as in the [overview](support-magic.md).
 
 ### Product Fit
-The second slice of [Support magic](support-magic.md). It reuses the `support` skill kind from [Heal](support-magic-01-heal.md) and the status effects already in the game.
+The second slice of [Support magic](support-magic.md). It reuses the `support` skill kind from [Heal](completed/support-magic-01-heal.md) and the status effects already in the game.
 
 ### User Journeys Affected
 The Mystic's Stats tab skill row cycles three skills. See the overview's diagram.
@@ -60,7 +60,7 @@ The across-the-series requirements in the overview (REQ-SUP-13, REQ-SUP-14) appl
 - Numbers and colours are to tune in playtesting.
 
 ### Where to start
-Build after [Heal](support-magic-01-heal.md) has merged.
+Build after [Heal](completed/support-magic-01-heal.md) has merged.
 - `src/config/effects.ts`: `EffectKind` and `EFFECT_KINDS` (lines 5 and 8), a `HasteDef` in the `EffectDef` union (line 37), a `haste()` builder beside `freeze()` (line 44), and entries in `EFFECT_NAMES`, `EFFECT_VERBS` and `EFFECT_COLORS` (lines 56 to 70).
 - `src/state/effects.ts`: `applyEffect` (line 45), `stepEffects` (line 58), `effectText` (line 111) and `validateEffect` (line 117) each take a branch for the new kind.
 - `src/scenes/AcademyScene.ts`: `Player.effects` (line 103) is the whelp's scene-only effect slot, cleared when it goes down. `fx.speedFactor` is passed to `whelp.move` at line 833: find where it is computed from the effects and multiply haste in beside Freeze's slow.

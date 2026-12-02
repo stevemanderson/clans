@@ -9,5 +9,5 @@ export const MINION_FOLLOW_TILES = 2;
 export const MINION_FADE_SEC = 3;
 // The pale mint glow behind a minion, the Cursed clan's marking colour (REQ-186).
 export const MINION_GLOW_COLOR = 0xb6f2dc;
-// The cue when a use raises nothing: the ring's colour as it flashes out (REQ-179).
+// The cue when a use raises nothing, or a support skill changes no one (Support magic 01, REQ-SUP-4): the ring's colour as it flashes out (REQ-179).
 export const NOTHING_RAISED_COLOR = 0x9aa3a0;

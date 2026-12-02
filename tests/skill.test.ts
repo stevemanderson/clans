@@ -15,6 +15,8 @@ import { clanAttributeLines, clanChoiceText, clanMinionLife, clanSkillDef, clanS
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
 import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { heal } from "../src/state/whelpStats";
+import { whelpsInRing } from "../src/state/minion";
 import { createWhelpStats } from "../src/state/whelpStats";
 import { TILE_SIZE } from "../src/config/map";
 import { rangePx } from "../src/state/weapons";
@@ -532,6 +534,54 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   const withAttr = (increase: unknown): Clan[] => [{ ...summoner, attributes: [{ kind: "minion-life", increase } as ClanAttribute] }];
   check("a minion life share of 0 fails and names the clan", throwsWith(() => validateClans(withAttr(0)), "Clan Summoner"));
   check("a non-number minion life share fails", throwsWith(() => validateClans(withAttr("x")), "minion life share"));
+}
+
+// Support magic 01. REQ-SUP-1 to REQ-SUP-6.
+{
+  const healSkill = findSkill("heal");
+  check("Heal is a support skill that charges 1.5 s and cools down 8 s", healSkill.kind === "support" && healSkill.chargeSec === 1.5 && healSkill.cooldownSec === 8);
+  check("the shipped skill table passes its check", !throwsWith(() => validateSkills(), ""));
+  const bad = (change: object): SkillDef[] => [{ ...healSkill, ...change } as SkillDef];
+  check("an unknown action fails and names the skill", throwsWith(() => validateSkills(bad({ action: { kind: "bless" } })), "Heal in config/skills.ts has an unknown action"));
+  check("a negative distance fails and names the skill", throwsWith(() => validateSkills(bad({ distanceTiles: -1 })), "Heal in config/skills.ts needs a distance"));
+  check("a negative radius fails and names the skill", throwsWith(() => validateSkills(bad({ radiusTiles: -1 })), "Heal in config/skills.ts needs a ring radius"));
+  check("a zero distance and radius are allowed", !throwsWith(() => validateSkills(bad({ distanceTiles: 0, radiusTiles: 0 })), ""));
+  check("a missing cue colour fails", throwsWith(() => validateSkills(bad({ color: undefined })), "cue colour"));
+  check("a heal share above 1 fails", throwsWith(() => validateSkills(bad({ action: { kind: "heal", fraction: 1.5 } })), "heal share"));
+
+  const centre = { x: 100, y: 100 };
+  const w = (x: number, y: number, up = true) => ({ position: { x, y }, up });
+  const ring = whelpsInRing(centre, [w(100, 100), w(130, 100), w(131, 100), w(100, 70, false), w(0, 0)], 30);
+  check("a whelp inside the ring, the caster's own place and the edge included, is in it", ring.join() === "0,1", ring.join());
+  check("a downed whelp is not in the ring", !ring.includes(3));
+
+  const stats = (hp: number) => ({ ...createWhelpStats(), maxHp: 10, hp });
+  const a = stats(2);
+  check("Heal restores a share of the maximum, rounded up", heal(a, 0.25) === 3 && a.hp === 5);
+  const b = stats(9);
+  check("Heal never goes above the maximum", heal(b, 0.5) === 1 && b.hp === 10);
+  const c = stats(10);
+  check("a whelp at full HP gains none", heal(c, 0.4) === 0 && c.hp === 10);
+
+  check("the ring's marker and radius show while charging", skillMarkerTiles(healSkill) === 2 && skillRingTiles(healSkill) === 3);
+  check("a use that changes no one starts no cooldown", refundCooldown({ ...createSkillState(), cooldownSec: 8 }).cooldownSec === 0);
+
+  const mystic = findClan("mystic");
+  check("Mystic's skill list is Arcane Nova then Heal", mystic.skills?.join() === "arcane-nova,heal");
+  check("a Mystic's Stats tab cycles the two", cycleSkill(clanSkillIds(mystic), "arcane-nova", 1) === "heal" && cycleSkill(clanSkillIds(mystic), "heal", 1) === "arcane-nova");
+
+  const rgb = (col: number): number[] => [(col >> 16) & 255, (col >> 8) & 255, col & 255];
+  const apart = (x: number, y: number): number => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));
+  const heals = healSkill.kind === "support" ? healSkill.color : 0;
+  const others: [string, number][] = [
+    ...WHELP_COLORS.map((col, i): [string, number] => [`join colour ${i + 1}`, col]),
+    ...Object.entries(EFFECT_COLORS).map(([k, col]): [string, number] => [`${k} colour`, col]),
+    ...ENEMY_TYPES.filter((t) => t.color !== undefined).map((t): [string, number] => [`${t.name} colour`, t.color!]),
+    ...CLANS.flatMap((cl): [string, number][] => [[`${cl.name}'s colour`, cl.color], [`${cl.name}'s markings`, cl.marking]]),
+  ];
+  for (const [name, col] of others) {
+    check(`Heal's cue is told apart from the ${name}`, apart(heals, col) >= 40, `${Math.round(apart(heals, col))}`);
+  }
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);
