@@ -408,7 +408,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0, effects: NO_EFFECTS }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0, effects: NO_EFFECTS, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -563,7 +563,7 @@ export class AcademyScene extends Phaser.Scene {
           this.openMenu(opener);
         }
       }
-    } else if (this.actions.frame(this.menuOwner.device)?.pressed.has("menu")) {
+    } else if (!this.menu.capturing() && this.actions.frame(this.menuOwner.device)?.pressed.has("menu")) {
       this.closeMenu();
     }
     if (!this.menuOwner) {
@@ -572,7 +572,9 @@ export class AcademyScene extends Phaser.Scene {
 
     // The owner's frame carries its presses. Only the keyboard device's frame has a mouse click, so only the keyboard can click the tabs (REQ-36).
     // Cancel closes the whole menu when the page does not use it (PRD 16, REQ-60).
-    const close = this.menu.frame(menuPresses(this.actions.frame(this.menuOwner.device)));
+    const frame = this.actions.frame(this.menuOwner.device);
+    this.menuContext.controls.raw = frame?.raw ?? [];
+    const close = this.menu.frame(menuPresses(frame), menuPresses(frame && { pressed: frame.fixedPressed, pointerPressed: null }));
     if (close) {
       this.closeMenu();
     }
@@ -590,6 +592,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.skill = owner.skillDef;
     this.menuContext.skills = clanSkillIds(owner.clan).map((id) => findSkill(id));
     this.menuContext.gold = findMember(this.party, owner.device)?.gold ?? START_GOLD;
+    this.menuContext.controls = { device: owner.device, padId: this.actions.padId(owner.device), raw: [] };
     this.menu.openMenu();
   }
 

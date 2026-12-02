@@ -19,6 +19,22 @@ const GUTTER_PX = 16;
 // Tab labels shrink to fit the row, but never below this size, in game pixels (PRD 10 edge cases).
 const TAB_MIN_FONT_PX = 9;
 
+const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null };
+
+function mergePresses(a: MenuPresses, b: MenuPresses): MenuPresses {
+  return {
+    tabPrev: a.tabPrev || b.tabPrev,
+    tabNext: a.tabNext || b.tabNext,
+    up: a.up || b.up,
+    down: a.down || b.down,
+    left: a.left || b.left,
+    right: a.right || b.right,
+    confirm: a.confirm || b.confirm,
+    cancel: a.cancel || b.cancel,
+    click: a.click,
+  };
+}
+
 interface TabRow {
   size: number;
   widths: number[];
@@ -57,8 +73,14 @@ export class PauseMenu {
   openMenu(): void {
     this.isOpen = true;
     this.tabIndex = 0;
+    this.pages.forEach((page) => page.open?.());
     this.dirty = true;
     this.setVisible(true);
+  }
+
+  // True while the current page waits for a key or button, so the scene's own menu key does not close the menu then.
+  capturing(): boolean {
+    return this.isOpen && (this.pages[this.tabIndex].capturing?.() ?? false);
   }
 
   closeMenu(): void {
@@ -76,10 +98,19 @@ export class PauseMenu {
   // Applies this frame's keys: tab switches stay with the menu, and everything else goes to the current page (PRD 10, REQ-30).
   // Cancel goes to the page first. When the page does not use it, the menu closes (PRD 16, REQ-60). Returns true when the menu should close.
   // Redraws only when something changed. Does nothing while the menu is closed.
-  frame(presses: MenuPresses): boolean {
+  // `fixed` is the same presses by the device's default bindings, which a page that asks for them (the Controls tab) gets as well.
+  frame(shown: MenuPresses, fixed: MenuPresses = shown): boolean {
     if (!this.isOpen) {
       return false;
     }
+    // The current page reads its own raw input first. While it waits for a key it takes nothing else, except a click that moves its row,
+    // so the press that assigns never also navigates (controls-remap REQ-REMAP-3).
+    const current = this.pages[this.tabIndex];
+    const wasCapturing = current.capturing?.() ?? false;
+    if (current.frame?.()) {
+      this.dirty = true;
+    }
+    const presses = wasCapturing ? { ...NO_PRESSES, click: shown.click } : current.fixedNavigation ? mergePresses(shown, fixed) : shown;
     const count = this.pages.length;
     if (presses.tabPrev) {
       this.selectTab(stepTab(this.tabIndex, count, -1));
@@ -114,8 +145,8 @@ export class PauseMenu {
     if (presses.confirm) {
       page.confirm();
     }
-    const close = presses.cancel && !page.cancel();
-    if (presses.up || presses.down || presses.left || presses.right || presses.confirm || presses.cancel) {
+    const close = (presses.cancel && !page.cancel()) || (page.wantsClose?.() ?? false);
+    if (presses.up || presses.down || presses.left || presses.right || presses.confirm || presses.cancel || wasCapturing) {
       this.dirty = true;
     }
 

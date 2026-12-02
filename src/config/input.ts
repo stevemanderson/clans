@@ -102,8 +102,30 @@ export function resolvePad(profiles: readonly PadProfile[], padId: string, id: C
   return profile?.buttons[id] ?? ROWS.get(id)!.pad;
 }
 
-// Button index for an action on the pad with this id, or null for a stick. Read once per pad per frame.
+// A player's own layout (controls-remap). This file holds no storage and no Phaser: the layer that loads and saves layouts
+// (src/input/layouts.ts) installs itself here as the source, and the two lookups below read it. With no source, or nothing
+// saved, they return the defaults from the table.
+export interface LayoutSource {
+  // The keys the player has for this action, or null when the keyboard layout is the default.
+  keyboard(action: ActionName): readonly string[] | null;
+  // The pad's button for this action, `undefined` when the pad has no own layout, or null when the action has no button.
+  pad(padId: string, action: ActionName): number | null | undefined;
+}
+
+let layoutSource: LayoutSource | null = null;
+
+export function setLayoutSource(source: LayoutSource | null): void {
+  layoutSource = source;
+}
+
+// Button index for an action on the pad with this id, or null for a stick or an action left without a button. Read once per pad per frame.
 export function gamepadButtonIndex(padId: string, action: ActionName): number | null {
+  const own = layoutSource?.pad(padId, action);
+  return own === undefined ? defaultGamepadButtonIndex(padId, action) : own;
+}
+
+// The table's button for this pad model, ignoring the player's layout.
+export function defaultGamepadButtonIndex(padId: string, action: ActionName): number | null {
   return resolvePad(PAD_PROFILES, padId, action).index;
 }
 
@@ -118,10 +140,19 @@ function byAction<T>(pick: (row: ControlRow) => T): Record<ActionName, T> {
   return out;
 }
 
-// Keyboard: Phaser key names. Arrow keys and WASD both move.
-export const KEYBOARD_BINDINGS: Readonly<Record<ActionName, readonly string[]>> = byAction((row) => row.keyboard);
+// Keyboard defaults: Phaser key names. Arrow keys and WASD both move. The reference doc shows these.
+export const DEFAULT_KEYBOARD_BINDINGS: Readonly<Record<ActionName, readonly string[]>> = byAction((row) => row.keyboard);
 
-// Standard gamepad button indices. Only the actions with a button have one.
+// Keyboard: Phaser key names, the player's layout where there is one (controls-remap REQ-REMAP-8). Read once per scene start.
+export const KEYBOARD_BINDINGS: Readonly<Record<ActionName, readonly string[]>> = (() => {
+  const out = {} as Record<ActionName, readonly string[]>;
+  for (const action of Object.keys(DEFAULT_KEYBOARD_BINDINGS) as ActionName[]) {
+    Object.defineProperty(out, action, { enumerable: true, get: () => layoutSource?.keyboard(action) ?? DEFAULT_KEYBOARD_BINDINGS[action] });
+  }
+  return out;
+})();
+
+// Standard gamepad button indices, as the table has them. Only the actions with a button have one.
 export const GAMEPAD_BUTTONS: Readonly<Record<ActionName, number | null>> = byAction((row) => row.pad.index);
 
 // Stick deflection below this length (0 to 1) counts as zero, so stick drift does not move the whelp.

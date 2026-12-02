@@ -3,6 +3,8 @@ import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH
 import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
 import { canJoin, canStart, DeviceId } from "../state/players";
+import { PadAction, joinPrompt, startPrompt } from "../state/layout";
+import { layouts } from "../input/layouts";
 import { createPartyMember, PartyMember } from "../state/party";
 import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
@@ -275,13 +277,27 @@ export class LobbyScene extends Phaser.Scene {
     for (const { entry, seatIndex } of replacing) {
       lines.push(`${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}`);
     }
-    lines.push("", `Left and right to choose, confirm to take it, cancel to go back. ${characterHint(touchControls() !== null)}`, this.resumeMessage, this.message);
+    lines.push("", `Left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}`, this.resumeMessage, this.message);
     const next = lines.join("\n");
     if (next !== this.lastText) {
       this.lastText = next;
       this.text.setText(next);
       this.fit();
     }
+  }
+
+  // A prompt names a button by the layout of the pads that are connected, and a key by the keyboard's (controls-remap REQ-REMAP-9).
+  private padPrompt(action: PadAction): string {
+    return layouts.padPrompt(this.actions.padIds(), action);
+  }
+
+  private characterHintText(): string {
+    return characterHint(touchControls() !== null, {
+      prevKey: layouts.keyboardPrompt("tabPrev"),
+      prevPad: this.padPrompt("tabPrev"),
+      nextKey: layouts.keyboardPrompt("tabNext"),
+      nextPad: this.padPrompt("tabNext"),
+    });
   }
 
   private redraw(): void {
@@ -297,9 +313,9 @@ export class LobbyScene extends Phaser.Scene {
       "Players",
       ...slots,
       "",
-      touchControls() ? "Join: USE, A on a joystick, or Enter or E" : "Join: A on a joystick, or Enter or E on the keyboard",
-      this.joined.length > 0 ? `Seat: left and right to choose, confirm to take it, cancel to go back. ${characterHint(touchControls() !== null)}` : "",
-      this.joined.length === 0 ? "" : allLocked ? "Start: any joined device presses Start (ESC or I)" : "Every player picks a character or a guest",
+      joinPrompt(touchControls() !== null, this.padPrompt("confirm"), layouts.keyboardPrompt("confirm")),
+      this.joined.length > 0 ? `Seat: left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}` : "",
+      this.joined.length === 0 ? "" : allLocked ? startPrompt(this.padPrompt("menu"), layouts.keyboardPrompt("menu")) : "Every player picks a character or a guest",
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
       this.message,
     ];

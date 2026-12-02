@@ -3,6 +3,8 @@ import type { Clan } from "../config/clans";
 import type { SkillDef } from "../config/skills";
 import type { Inventory } from "../state/inventory";
 import type { ActiveEffects } from "../state/effects";
+import type { DeviceId } from "../state/players";
+import type { RawPress } from "../state/layout";
 import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
 
@@ -33,6 +35,17 @@ export interface MenuContext {
   gold: number;
   // The effects on the opener's whelp when the menu opened (Support magic 02, REQ-SUP-10). The Stats tab lists haste while it lasts.
   effects: ActiveEffects;
+  // The opener's device, for the Controls tab (controls-remap REQ-REMAP-1).
+  controls: ControlsContext;
+}
+
+// What the Controls tab needs about the device that opened the menu (controls-remap). The scene fills it when the menu opens and every frame after.
+export interface ControlsContext {
+  device: DeviceId;
+  // The opener's pad id (its model, as the browser names it), or null when the opener is not a pad.
+  padId: string | null;
+  // The keys or buttons that went down this frame on the opener's device, first presses only.
+  raw: readonly RawPress[];
 }
 
 export interface MenuSize {
@@ -68,4 +81,21 @@ export interface MenuPage {
   // A mouse click at a screen point, inside the page. Returns true when the page used the click, so the menu redraws (PRD 16).
   // Pages without clickable parts leave it out.
   click?(x: number, y: number): boolean;
+
+  // --- Optional, for the Controls tab (controls-remap) ---
+
+  // True when the page is driven by the device's default confirm, cancel, direction and tab bindings as well as its current ones (REQ-REMAP-5).
+  readonly fixedNavigation?: boolean;
+
+  // Called when the menu opens, so a page can start from its first row.
+  open?(): void;
+
+  // Called every frame the page is current, before its inputs. Returns true when the page changed and the menu should redraw.
+  frame?(): boolean;
+
+  // True while the page waits for the next key or button. The menu then gives the page nothing else, so the press that assigns never also navigates.
+  capturing?(): boolean;
+
+  // True once, when the page asks the menu to close (the Done row).
+  wantsClose?(): boolean;
 }

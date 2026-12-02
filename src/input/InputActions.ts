@@ -2,15 +2,19 @@ import Phaser from "phaser";
 import {
   ActionName,
   ButtonAction,
+  DEFAULT_KEYBOARD_BINDINGS,
   DirectionAction,
   KEYBOARD_BINDINGS,
   MENU_REPEAT_DELAY_SEC,
   MENU_REPEAT_INTERVAL_SEC,
   MOUSE_AIM_HOLD_SEC,
   STICK_DEAD_ZONE,
+  defaultGamepadButtonIndex,
   gamepadButtonIndex,
 } from "../config/input";
+import { KEY_NAV_ACTIONS, PAD_NAV_ACTIONS, RawPress } from "../state/layout";
 import { TOUCH_DEVICE } from "../config/players";
+import { layouts } from "./layouts";
 import { TouchReading, touchControls } from "./TouchControls";
 import { pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
@@ -37,7 +41,16 @@ export interface DeviceFrame {
   // The screen point of a click this frame: a mouse click on the keyboard device, a tap on the touch device, and nothing
   // for a pad (controls-standard REQ-6, mobile-touch-controls REQ-3, REQ-10).
   pointerPressed: Vec2 | null;
+  // Presses of this device's default navigation controls (the direction, confirm, cancel and tab bindings in the table) whatever its
+  // layout is, so a Controls page that a bad layout has left without a key can still be driven (controls-remap REQ-REMAP-5).
+  fixedPressed: ReadonlySet<ActionName>;
+  // The raw keys or buttons that went down this frame, first press only (never key repeat, never a button already held), for the
+  // Controls page to assign (REQ-REMAP-3). Empty on the touch device.
+  raw: readonly RawPress[];
 }
+
+// What a source reports before the presses are worked out.
+type Part = Omit<DeviceFrame, "pressed" | "fixedPressed"> & { fixedDown: ReadonlySet<ActionName> };
 
 // The only code that reads raw keys, pads and touches. Once per frame it builds one DeviceFrame from each source: the keyboard
 // (with the mouse), each connected joystick, and the on-screen touch controls where they exist. A new device kind is a new
@@ -46,6 +59,13 @@ export interface DeviceFrame {
 export class InputActions {
   private readonly scene: Phaser.Scene;
   private readonly keys: Record<ActionName, Phaser.Input.Keyboard.Key[]>;
+  // The default keys of the navigation actions, kept apart from the layout's.
+  private readonly fixedKeys: Partial<Record<ActionName, Phaser.Input.Keyboard.Key[]>> = {};
+  private readonly fixedLast = new Map<DeviceId, Set<ActionName>>();
+  // Keys that went down since the last update, and every pad button held at the last update (to find the new ones).
+  private keyPresses: string[] = [];
+  private readonly keyCodeNames = new Map<number, string>();
+  private padHeld = new Map<number, Set<number>>();
   private readonly frames = new Map<DeviceId, DeviceFrame>();
   // What each device held last frame, to find the presses.
   private readonly downLast = new Map<DeviceId, Set<ActionName>>();
@@ -54,6 +74,7 @@ export class InputActions {
   private menuOpen = false;
   // True until the first update of this scene has run. A button held from the previous scene is not a press then.
   private firstFrame = true;
+  private boundVersion = 0;
   // Mouse aim: the pointer counts only while it is over the canvas, and as a manual aim only for MOUSE_AIM_HOLD_SEC after it moves
   // (or while the button is down), so a pointer left resting does not keep the aim from turning to a creature.
   private pointerOnCanvas = false;
@@ -68,11 +89,17 @@ export class InputActions {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     const keyboard = scene.input.keyboard!;
-    const names = Object.keys(KEYBOARD_BINDINGS) as ActionName[];
     this.keys = {} as Record<ActionName, Phaser.Input.Keyboard.Key[]>;
-    for (const name of names) {
-      this.keys[name] = KEYBOARD_BINDINGS[name].map((key) => keyboard.addKey(key));
+    this.bindKeys();
+    for (const name of KEY_NAV_ACTIONS) {
+      this.fixedKeys[name] = DEFAULT_KEYBOARD_BINDINGS[name].map((key) => keyboard.addKey(key));
     }
+    for (const [name, code] of Object.entries(Phaser.Input.Keyboard.KeyCodes)) {
+      if (!this.keyCodeNames.has(code)) {
+        this.keyCodeNames.set(code, name);
+      }
+    }
+    keyboard.on(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKeyDown);
     this.canvas = scene.game.canvas;
     // The right button is a game control, so the browser's context menu must not open over the canvas (Clan skills 01, REQ-134).
     scene.input.mouse?.disableContextMenu();
@@ -83,12 +110,40 @@ export class InputActions {
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
   }
 
+  // Binds the keyboard's keys from the player's layout (controls-remap REQ-REMAP-8). Done at scene start, and again after a remap in the pause menu.
+  private bindKeys(): void {
+    const keyboard = this.scene.input.keyboard!;
+    for (const name of Object.keys(KEYBOARD_BINDINGS) as ActionName[]) {
+      this.keys[name] = KEYBOARD_BINDINGS[name].map((key) => keyboard.addKey(key));
+    }
+    this.boundVersion = layouts.keyboardVersion;
+  }
+
+  // The pad id of a connected pad device, or null for the keyboard, the touch device and a pad that has gone.
+  padId(device: DeviceId): string | null {
+    return this.connectedPads().find((pad) => padDevice(pad.index) === device)?.id ?? null;
+  }
+
+  // The browser ids of the connected pads, for prompts that name a button.
+  padIds(): string[] {
+    return this.connectedPads().map((pad) => pad.id);
+  }
+
   // Removes the listeners. Call when the scene shuts down, so a restarted scene does not stack them.
   destroy(): void {
+    this.scene.input.keyboard?.off(Phaser.Input.Keyboard.Events.ANY_KEY_DOWN, this.onKeyDown);
     this.canvas.removeEventListener("pointerenter", this.onPointerEnter);
     this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
     this.scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
   }
+
+  // A first press of any key, by its Phaser name. Key repeat is not a press (controls-remap REQ-REMAP-3).
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const name = event.repeat ? null : this.keyCodeNames.get(event.keyCode) ?? null;
+    if (name) {
+      this.keyPresses.push(name);
+    }
+  };
 
   private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
     // A right press is the skill, held in keyboardSource, and is not a click on a menu or a tap (Clan skills 01, REQ-134).
@@ -135,6 +190,9 @@ export class InputActions {
   // Call once per frame, before anything reads a frame.
   update(): void {
     this.frames.clear();
+    if (this.boundVersion !== layouts.keyboardVersion) {
+      this.bindKeys();
+    }
 
     const pointer = this.scene.input.activePointer;
     const mouse = this.pointerOnCanvas && !pointer.wasTouch;
@@ -147,10 +205,13 @@ export class InputActions {
 
     this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld));
     this.click = null;
+    this.keyPresses = [];
 
+    const padHeldNow = new Map<number, Set<number>>();
     for (const pad of this.connectedPads()) {
-      this.record(padDevice(pad.index), this.padSource(pad));
+      this.record(padDevice(pad.index), this.padSource(pad, padHeldNow));
     }
+    this.padHeld = padHeldNow;
 
     const touch = touchControls();
     if (touch) {
@@ -162,18 +223,22 @@ export class InputActions {
     for (const device of [...this.downLast.keys()]) {
       if (!this.frames.has(device)) {
         this.downLast.delete(device);
+        this.fixedLast.delete(device);
         this.repeats.forget(`${device}:`);
       }
     }
     this.firstFrame = false;
   }
 
-  private record(device: DeviceId, part: Omit<DeviceFrame, "pressed">): void {
+  private record(device: DeviceId, part: Part): void {
+    const { fixedDown, ...rest } = part;
     const last = this.downLast.get(device) ?? new Set<ActionName>();
-    const pressed = newPresses(part.down, last, this.firstFrame);
-    this.addRepeats(device, part.down, pressed);
-    this.downLast.set(device, new Set(part.down));
-    this.frames.set(device, { ...part, pressed });
+    const pressed = newPresses(rest.down, last, this.firstFrame);
+    this.addRepeats(device, rest.down, pressed);
+    this.downLast.set(device, new Set(rest.down));
+    const fixedPressed = newPresses(fixedDown, this.fixedLast.get(device) ?? new Set<ActionName>(), this.firstFrame);
+    this.fixedLast.set(device, new Set(fixedDown));
+    this.frames.set(device, { ...rest, pressed, fixedPressed });
   }
 
   // A direction held in a menu steps again after the delay and then every interval (menu-hold-to-repeat REQ-1 to REQ-4). Only the
@@ -189,7 +254,7 @@ export class InputActions {
   }
 
   // The keyboard and the mouse (the mouse is the keyboard device's pointer).
-  private keyboardSource(mouse: boolean, pointer: Phaser.Input.Pointer, pointerWorld: Phaser.Math.Vector2 | null): Omit<DeviceFrame, "pressed"> {
+  private keyboardSource(mouse: boolean, pointer: Phaser.Input.Pointer, pointerWorld: Phaser.Math.Vector2 | null): Part {
     const down = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
     if (mouse && pointer.leftButtonDown()) {
       down.add("attack");
@@ -204,11 +269,13 @@ export class InputActions {
       pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
       pointerPressed: this.click,
       down,
+      fixedDown: new Set(KEY_NAV_ACTIONS.filter((name) => this.fixedKeys[name]?.some((key) => key.isDown))),
+      raw: this.firstFrame ? [] : this.keyPresses.map((name) => ({ kind: "key", name })),
     };
   }
 
   // One joystick: its buttons, D-pad and sticks.
-  private padSource(pad: Phaser.Input.Gamepad.Gamepad): Omit<DeviceFrame, "pressed"> {
+  private padSource(pad: Phaser.Input.Gamepad.Gamepad, heldNow: Map<number, Set<number>>): Part {
     const move = this.padDirection(pad);
     const down = new Set<ActionName>();
     for (const action of BUTTON_ACTIONS) {
@@ -219,17 +286,33 @@ export class InputActions {
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down };
+    // Every held button, to tell a new press from one held since before (controls-remap REQ-REMAP-3).
+    const held = new Set<number>();
+    pad.buttons.forEach((button, index) => {
+      if (button?.pressed) {
+        held.add(index);
+      }
+    });
+    heldNow.set(pad.index, held);
+    const before = this.padHeld.get(pad.index);
+    const raw: RawPress[] = before ? [...held].filter((index) => !before.has(index)).map((index) => ({ kind: "pad", index })) : [];
+    const fixedDown = new Set<ActionName>(
+      PAD_NAV_ACTIONS.filter((action) => {
+        const index = defaultGamepadButtonIndex(pad.id, action);
+        return index !== null && held.has(index);
+      }),
+    );
+    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down, fixedDown, raw };
   }
 
   // The on-screen controls: a move stick through the same dead zone as a pad's, buttons (ATTACK also aims by a drag), and a tap on the canvas.
-  private touchSource(reading: TouchReading): Omit<DeviceFrame, "pressed"> {
+  private touchSource(reading: TouchReading): Part {
     const move = rescaleDeadZone(reading.move, STICK_DEAD_ZONE);
     const down = new Set<ActionName>(reading.down);
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down };
+    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down, fixedDown: down, raw: [] };
   }
 
   private keyboardHeld(action: ActionName): boolean {

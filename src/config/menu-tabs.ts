@@ -3,6 +3,7 @@
 // This file imports the page modules, so it loads Phaser. Only the menu reads it; the pure rules stay in src/state.
 import Phaser from "phaser";
 import { BestiaryPage } from "../entities/BestiaryPage";
+import { ControlsPage } from "../entities/ControlsPage";
 import { InventoryPage } from "../entities/InventoryPage";
 import { MenuContext, MenuPage } from "../entities/MenuPage";
 import { StatsPage } from "../entities/StatsPage";
@@ -18,4 +19,5 @@ export const MENU_TABS: readonly MenuTab[] = [
   { label: "Inventory", create: (scene, context) => new InventoryPage(scene, context) },
   { label: "Stats", create: (scene, context) => new StatsPage(scene, context) },
   { label: "Bestiary", create: (scene, context) => new BestiaryPage(scene, context) },
+  { label: "Controls", create: (scene, context) => new ControlsPage(scene, context) },
 ];

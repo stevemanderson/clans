@@ -181,8 +181,11 @@ export function seatListActions(seat: SeatState, characters: number): boolean {
 }
 
 // REQ-TRD-4: the lobby's hint for rename and delete on a character.
-export function characterHint(touch: boolean): string {
-  return touch ? "On a character: RENAME renames it, DELETE deletes it" : "On a character: Q (LB) renames it, R (RB) deletes it";
+// `keys` are the previous-tab and next-tab keys and buttons as the current layout names them (controls-remap REQ-REMAP-9).
+export function characterHint(touch: boolean, keys: { prevKey: string; prevPad: string; nextKey: string; nextPad: string } = { prevKey: "Q", prevPad: "LB", nextKey: "R", nextPad: "RB" }): string {
+  return touch
+    ? "On a character: RENAME renames it, DELETE deletes it"
+    : `On a character: ${keys.prevKey} (${keys.prevPad}) renames it, ${keys.nextKey} (${keys.nextPad}) deletes it`;
 }
 
 // What the seat shows after the device's label, for the lobby text.

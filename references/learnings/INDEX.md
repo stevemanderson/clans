@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Control remapping](2026-12-02-controls-remap.md) — a Controls tab remaps a device's keys or pad buttons; pure assign/steal/reserved/load/save rules over an injected store, an override layer under KEYBOARD_BINDINGS and gamepadButtonIndex, default navigation always on, prompts follow the layout · input, config, menu, state, storage, test
 - [Touch rename and delete](2026-12-02-touch-rename-delete.md) — RENAME and DELETE are on-demand touch buttons that press tabPrev and tabNext, shown by a pure rule only on a saved game or character · touch, rename, delete, input
 - [Persistence 04: Characters in sessions](2026-12-02-persistence-04-characters-in-sessions.md) — a character seat is saved by id and its whelp written back over the stored record (latest save wins, renames kept); a resume takes the character as stored and a gone one's seat asks again · persistence, characters, sessions, resume
 - [Persistence 03: Characters](2026-12-02-persistence-03-characters.md) — the lobby seat is a pure state machine returning effects the scene carries out; names via window.prompt; a character a saved session names cannot be deleted; guests are never saved · persistence, characters, lobby, seat
