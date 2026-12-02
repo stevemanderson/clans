@@ -16,7 +16,7 @@ A player starts a session and gets a short session ID. Friends open the game, ty
 ### Product Fit
 Same-screen multiplayer already treats every control source as its own seat: a device id, a whelp, a clan, a party member. A remote player is one more kind of device. Lobby, clans, party, menus and the four-whelp cap need no new rule.
 
-This is the first step toward teams that gather for harder Trials. Persistence (saved sessions and characters) is a separate PRD that builds on this one.
+This is the first step toward teams that gather for harder Trials. Saving is a separate matter: the Persistence PRD covers couch co-op in the browser, and saving for network play is a later PRD that builds on this one.
 
 ### User Journeys Affected
 Adds a step before the lobby, and changes the lobby so a seat can be remote.
@@ -78,7 +78,7 @@ stateDiagram-v2
 - A joiner leaving mid-session, and the host leaving.
 
 **Out of scope (later work)**
-- Saving a session or a character, and rejoining by character. That is the Persistence PRD.
+- Saving a session or a character, and rejoining by character. The Persistence PRD covers couch co-op only. Saving for network play, with the player key pair and the relay's store, is its own PRD after this series.
 - A server that runs the game, so a session can outlive its host.
 - Accounts, logins, friends lists or a public list of sessions.
 - Voice or text chat.
@@ -188,4 +188,4 @@ Settled on 2026-12-02, with the choices kept here for the record:
 - **Snapshot rate and where the relay lives.** Decided: about 20 snapshots a second as a starting number to tune, and the relay is a second service in this repo.
 
 Still open:
-- **Characters and saved sessions.** Left to the Persistence PRD. Until then, a joiner's whelp exists only in the host's session.
+- **Characters and saved sessions.** Left to a PRD after this series. Until then, a joiner's whelp exists only in the host's session.
