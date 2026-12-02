@@ -8,10 +8,10 @@ Heal is the only support skill. A team cannot speed each other up to cross a map
 Haste, a skill that makes every living whelp in a ring ahead of the caster move 1.5 times faster for 8 seconds. It is a new status effect, shown on the whelp, and picked on the Mystic's Stats tab.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](../support-magic.md).
+- **Players** and the **designer (Steve)**, as in the [overview](support-magic.md).
 
 ### Product Fit
-The second slice of [Support magic](../support-magic.md). It reuses the `support` skill kind from [Heal](support-magic-01-heal.md) and the status effects already in the game.
+The second slice of [Support magic](support-magic.md). It reuses the `support` skill kind from [Heal](support-magic-01-heal.md) and the status effects already in the game.
 
 ### User Journeys Affected
 The Mystic's Stats tab skill row cycles three skills. See the overview's diagram.
@@ -29,7 +29,7 @@ The Mystic's Stats tab skill row cycles three skills. See the overview's diagram
 - Stacking: a repeat restarts the timer.
 
 ### Requirements
-Copied from the [overview](../support-magic.md), where the IDs are provisional until built.
+Copied from the [overview](support-magic.md), where the IDs are provisional until built.
 
 - **REQ-SUP-7** Haste is a new kind of status effect in the effects module, with its speed multiplier and duration, checked at startup like the others, and it can be put on a whelp by a support skill with a chance of one.
 - **REQ-SUP-8** A hasted whelp's movement speed is multiplied while the effect lasts. It combines with Freeze's slow by multiplying. Attack, aim and skill timing do not change.

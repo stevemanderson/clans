@@ -1,7 +1,6 @@
 # PRD: Mystic and Summoner clans
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 The game has three clans, and all three fight: Shadow poisons, Drone hits hard, Cursed throws fire and raises the dead. A player who wants to support a team, or to fight through creatures of their own, has no clan to choose.
 
@@ -13,7 +12,7 @@ Two clans join the lobby's list. **Mystic** is a caster: its skill is an offensi
 - **Designer (Steve):** adds the clans, their skills and their numbers as config.
 
 ### Product Fit
-Finishes the first round of clans in the design brief and answers the "More clans come later, when Steve names them" note in [Clans](completed/clans.md). Summoner reuses the minions that [Raise Dead](completed/raise-dead.md) built, and Mystic is the clan the next PRD, Support magic, builds on. [Skill tree](skill-tree.md) will later give each clan more to grow into.
+Finishes the first round of clans in the design brief and answers the "More clans come later, when Steve names them" note in [Clans](clans.md). Summoner reuses the minions that [Raise Dead](raise-dead.md) built, and Mystic is the clan the next PRD, Support magic, builds on. [Skill tree](../skill-tree.md) will later give each clan more to grow into.
 
 ### User Journeys Affected
 The lobby's clan choice gains two entries, and play gains two skills. Nothing else changes.
@@ -65,8 +64,8 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Mystic](completed/mystic-and-summoner-clans-01-mystic.md) | Mystic: the clan entry, its colours, the cooldown attribute and Arcane Nova |
-| 02 | [Summoner](completed/mystic-and-summoner-clans-02-summoner.md) | Summoner: the clan entry, its colours, longer-lived minions and the Summon skill kind |
+| 01 | [Mystic](mystic-and-summoner-clans-01-mystic.md) | Mystic: the clan entry, its colours, the cooldown attribute and Arcane Nova |
+| 02 | [Summoner](mystic-and-summoner-clans-02-summoner.md) | Summoner: the clan entry, its colours, longer-lived minions and the Summon skill kind |
 
 ### Requirements
 Provisional IDs, `REQ-MS-n`, until built.

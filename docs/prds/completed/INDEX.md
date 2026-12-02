@@ -76,3 +76,5 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Persistence 03: Characters](persistence-03-characters.md) — named characters: make, rename, delete and choose one in the lobby, with guests still possible · completed
 - [Persistence 04: Characters in sessions](persistence-04-characters-in-sessions.md) — saving a character's progress back after play, and using one character in several sessions · completed
 - [Touch rename and delete](touch-rename-delete.md) — RENAME and DELETE buttons on the touch layout, shown only on the saved-games list and the lobby's character step, so a phone can rename and delete what the keyboard's Q and R do · completed
+- [Mystic and Summoner clans](mystic-and-summoner-clans.md) — two more clans: Mystic, a caster with an arcane nova (support magic comes next), and Summoner, who summons slimes to fight beside it · completed
+- [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · completed

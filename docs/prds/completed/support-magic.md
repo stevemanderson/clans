@@ -1,7 +1,6 @@
 # PRD: Support magic
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 Every skill in the game hurts something. A team has no way to look after each other, and the Mystic clan, which is meant to be mostly support, has only an attack.
 
@@ -14,7 +13,7 @@ Two support skills, **Heal** and **Haste**, that a whelp uses on its allies inst
 - **Designer (Steve):** adds a support skill, or tunes one, as config.
 
 ### Product Fit
-Follows [Mystic and Summoner clans](mystic-and-summoner-clans.md), which makes the Mystic and gives it an attack and a shorter skill cooldown, both of which suit casting support often. It adds a third purpose to skills: an attack skill hurts creatures, [Raise Dead](completed/raise-dead.md) makes allies, and a support skill helps the whelps there already. [Skill tree](skill-tree.md) will later make Heal and Haste nodes to unlock.
+Follows [Mystic and Summoner clans](mystic-and-summoner-clans.md), which makes the Mystic and gives it an attack and a shorter skill cooldown, both of which suit casting support often. It adds a third purpose to skills: an attack skill hurts creatures, [Raise Dead](raise-dead.md) makes allies, and a support skill helps the whelps there already. [Skill tree](../skill-tree.md) will later make Heal and Haste nodes to unlock.
 
 ### User Journeys Affected
 Play, and the Stats tab's skill row, which already cycles a clan's skills when it has more than one.
@@ -63,8 +62,8 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Heal](completed/support-magic-01-heal.md) | Heal: the `support` skill kind, the ring, healing, the cue, and the skill in the Mystic's list |
-| 02 | [Haste](completed/support-magic-02-haste.md) | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
+| 01 | [Heal](support-magic-01-heal.md) | Heal: the `support` skill kind, the ring, healing, the cue, and the skill in the Mystic's list |
+| 02 | [Haste](support-magic-02-haste.md) | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
 
 ### Requirements
 Provisional IDs, `REQ-SUP-n`, until built.
@@ -95,7 +94,7 @@ Provisional IDs, `REQ-SUP-n`, until built.
 - **A whelp respawns after a heal.** The heal does not carry over. A downed whelp has no HP to restore.
 - **Poison and Heal.** Heal restores HP now. Poison goes on ticking, and a poisoned whelp can go down after being healed. Heal does not cure effects.
 - **Two Mystics.** Each has its own cooldown. Two Haste uses on one whelp only restart the timer.
-- **Over the network.** The whelps, the ring and the effect are all in the host's game and its snapshot. A joiner sees the cue and the effect on its screen with no extra work, if the snapshot carries the cue and the effect, as the [Network play](network-play.md) rules require.
+- **Over the network.** The whelps, the ring and the effect are all in the host's game and its snapshot. A joiner sees the cue and the effect on its screen with no extra work, if the snapshot carries the cue and the effect, as the [Network play](../network-play.md) rules require.
 - **A pause or freeze** stops the timer, because effects are stepped below the gates.
 - **State:** the skill table, the ring, Heal and Haste are plain config and pure functions (stack decision).
 

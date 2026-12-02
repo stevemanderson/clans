@@ -8,10 +8,10 @@ There is no clan that fights through creatures of its own, and Raise Dead needs 
 A fifth clan, Summoner. Its skill, Summon, calls slimes next to the whelp at once. They fight for it by the minion rules built for Raise Dead, and live longer than any other clan's.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](../mystic-and-summoner-clans.md).
+- **Players** and the **designer (Steve)**, as in the [overview](mystic-and-summoner-clans.md).
 
 ### Product Fit
-The second slice of [Mystic and Summoner clans](../mystic-and-summoner-clans.md). It reuses the minions from [Raise Dead](raise-dead.md) and needs nothing from Mystic, but is built after it.
+The second slice of [Mystic and Summoner clans](mystic-and-summoner-clans.md). It reuses the minions from [Raise Dead](raise-dead.md) and needs nothing from Mystic, but is built after it.
 
 ### User Journeys Affected
 The lobby's clan choice gains a fifth entry, and play gains Summon on the SKILL control. See the overview's diagram.
@@ -29,7 +29,7 @@ The lobby's clan choice gains a fifth entry, and play gains Summon on the SKILL 
 - Targeting a place. Slimes appear beside the whelp.
 
 ### Requirements
-Copied from the [overview](../mystic-and-summoner-clans.md), where the IDs are provisional until built.
+Copied from the [overview](mystic-and-summoner-clans.md), where the IDs are provisional until built.
 
 - **REQ-MS-6** Summoner is the fifth entry in the clan table, with colours that pass the same test as REQ-MS-2.
 - **REQ-MS-7** Summon is a new skill kind. Its definition names the creature types it can call, how many per use, how long each lives, and the share of HP each starts with. The table's checks fail at startup, naming the skill, for an unknown type, a count below one, or a life or HP share out of range.

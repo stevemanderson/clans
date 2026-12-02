@@ -8,10 +8,10 @@ Every skill hurts something. A team has no way to look after each other, and the
 Heal, a skill that restores HP to every living whelp inside a ring ahead of the caster, aimed just like Raise Dead. A Mystic picks it on the Stats tab beside its attack.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](../support-magic.md).
+- **Players** and the **designer (Steve)**, as in the [overview](support-magic.md).
 
 ### Product Fit
-The first slice of [Support magic](../support-magic.md). It builds the `support` skill kind that [Haste](support-magic-02-haste.md) reuses, and needs the Mystic clan. Needs Mystic from [Mystic and Summoner clans](mystic-and-summoner-clans-01-mystic.md).
+The first slice of [Support magic](support-magic.md). It builds the `support` skill kind that [Haste](support-magic-02-haste.md) reuses, and needs the Mystic clan. Needs Mystic from [Mystic and Summoner clans](mystic-and-summoner-clans-01-mystic.md).
 
 ### User Journeys Affected
 The Mystic's Stats tab skill row cycles two skills, and a use of Heal heals the whelps in the ring. See the overview's diagram.
@@ -30,7 +30,7 @@ The Mystic's Stats tab skill row cycles two skills, and a use of Heal heals the 
 - A second skill button.
 
 ### Requirements
-Copied from the [overview](../support-magic.md), where the IDs are provisional until built.
+Copied from the [overview](support-magic.md), where the IDs are provisional until built.
 
 - **REQ-SUP-1** A new skill kind, `support`, names an action, a ring (a distance ahead and a radius, in tiles) and the usual id, name, charge and cooldown. The skill table's checks fail at startup, naming the skill, for an unknown action or a ring with a radius below zero or a distance below zero.
 - **REQ-SUP-2** Using a support skill finds every living whelp whose centre is inside the ring, the caster included, and applies the action to each. Creatures, minions and downed whelps are not affected.
