@@ -51,6 +51,12 @@ function validateAttribute(attr: ClanAttribute, clanName: string, weapons: reado
     validateEffect(attr.effect, owner);
     return;
   }
+  if (attr.kind === "skill-cooldown") {
+    if (!(typeof attr.reduction === "number" && Number.isFinite(attr.reduction) && attr.reduction >= 0.01 && attr.reduction < 1)) {
+      throw new Error(`${owner} has a skill cooldown share that is not a number from 0.01 up to, but not including, 1.`);
+    }
+    return;
+  }
   if (!Array.isArray(attr.weapons) || attr.weapons.length === 0) {
     throw new Error(`${owner} has a weapon bonus that names no weapon.`);
   }
@@ -81,12 +87,29 @@ export function clanHitEffects(clan: Clan): EffectDef[] {
   return clan.attributes.flatMap((attr) => (attr.kind === "on-hit-effect" ? [attr.effect] : []));
 }
 
+// The skill as a whelp of this clan uses it (REQ-MS-5): a copy with the cooldown shortened by each skill-cooldown attribute. The charge
+// time and the table are untouched, and a clan with no such attribute gets the same def back.
+export function clanSkillDef<T extends { cooldownSec: number }>(clan: Clan, def: T): T {
+  let factor = 1;
+  let shortened = false;
+  for (const attr of clan.attributes) {
+    if (attr.kind === "skill-cooldown") {
+      factor *= 1 - attr.reduction;
+      shortened = true;
+    }
+  }
+  return shortened ? { ...def, cooldownSec: def.cooldownSec * factor } : def;
+}
+
 // The clan's attributes as the Stats tab lists them (REQ-128), e.g. "25% chance to poison on hit" and
 // "Sword and pike +50% Attack bonus".
 export function clanAttributeLines(clan: Clan, weapons: readonly WeaponDef[] = WEAPONS): string[] {
   return clan.attributes.map((attr) => {
     if (attr.kind === "on-hit-effect") {
       return `${percent(attr.effect.chance)}% chance to ${EFFECT_VERBS[attr.effect.kind]} on hit`;
+    }
+    if (attr.kind === "skill-cooldown") {
+      return `Skill cooldown -${percent(attr.reduction)}%`;
     }
     const names = attr.weapons.map((id, i) => {
       const name = weapons.find((w) => w.id === id)?.name ?? id;

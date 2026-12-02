@@ -69,7 +69,7 @@ import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/pla
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, findMember, Party, PartyMember, swapSkill } from "../state/party";
 import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
-import { clanHitEffects, clanSkillIds, findClan } from "../state/clans";
+import { clanHitEffects, clanSkillDef, clanSkillIds, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
@@ -858,7 +858,7 @@ export class AcademyScene extends Phaser.Scene {
     if (!p.skillDef) {
       return false;
     }
-    const step = stepSkill(p.skill, dtSec, frame.down.has("skill"), p.skillDef, notStalled && !this.map.safe);
+    const step = stepSkill(p.skill, dtSec, frame.down.has("skill"), clanSkillDef(p.clan, p.skillDef), notStalled && !this.map.safe);
     p.skill = step.skill;
     return step.used;
   }

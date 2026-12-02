@@ -11,7 +11,7 @@ import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
 import { SKILLS, SkillDef } from "../src/config/skills";
 import { TOUCH_LAYOUT } from "../src/config/touch";
 import { createAimState, steerAim } from "../src/state/aim";
-import { clanChoiceText, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { clanChoiceText, clanSkillDef, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
 import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
@@ -224,8 +224,8 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("Cursed's markings are told apart from its body", apart(cursed.color, cursed.marking) >= 60);
   const third = stepClanChoice({ clanIndex: 1, locked: false }, new Set(["right"]));
   check("the lobby's right from Drone reaches Cursed", third.clanIndex === 2 && clanChoiceText(third) === "< Cursed >");
-  check("right past Cursed wraps to Shadow", stepClanChoice(third, new Set(["right"])).clanIndex === 0);
-  check("left from Shadow wraps to Cursed", stepClanChoice({ clanIndex: 0, locked: false }, new Set(["left"])).clanIndex === 2);
+  check("right past Cursed reaches Mystic and then wraps to Shadow", stepClanChoice(third, new Set(["right"])).clanIndex === 3 && stepClanChoice({ clanIndex: 3, locked: false }, new Set(["right"])).clanIndex === 0);
+  check("left from Shadow wraps to Mystic", stepClanChoice({ clanIndex: 0, locked: false }, new Set(["left"])).clanIndex === 3);
 }
 
 // REQ-148, REQ-149: the burst kind is in the table and checked, with the Fireball numbers.
@@ -450,6 +450,45 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("after a refund a fresh press charges again", run(run(refundCooldown(started), 1, false).s, 1, true).s.phase === "charging");
   check("the marker reaches the ring's centre for Raise Dead", skillMarkerTiles(raise) === 4 && skillRingTiles(raise) === 3);
   check("the marker reaches the reach for the others, with no ring", skillMarkerTiles(findSkill("fireball")) === 8 && skillRingTiles(findSkill("fireball")) === 0 && skillRingTiles(SWIPE) === 0);
+}
+
+// Mystic and Summoner clans 01. REQ-MS-1, REQ-MS-2, REQ-MS-4.
+{
+  const mystic = findClan("mystic");
+  check("Mystic is the fourth clan with Arcane Nova", CLANS[3].id === "mystic" && mystic.skills?.[0] === "arcane-nova");
+  const rgb = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const apart = (a: number, b: number): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  const others: [string, number][] = [
+    ...WHELP_COLORS.map((c, i): [string, number] => [`join colour ${i + 1}`, c]),
+    ...Object.entries(EFFECT_COLORS).map(([k, c]): [string, number] => [`${k} colour`, c]),
+    ...ENEMY_TYPES.filter((t) => t.color !== undefined).map((t): [string, number] => [`${t.name} colour`, t.color!]),
+    ...CLANS.filter((c) => c.id !== "mystic").map((c): [string, number] => [`${c.name}'s colour`, c.color]),
+  ];
+  for (const [name, color] of others) {
+    check(`Mystic's body is told apart from the ${name}`, apart(mystic.color, color) >= 60, `${Math.round(apart(mystic.color, color))}`);
+  }
+  check("Mystic's markings are told apart from its body", apart(mystic.color, mystic.marking) >= 60);
+  for (const c of CLANS.filter((c) => c.id !== "mystic")) {
+    check(`Mystic's markings are told apart from ${c.name}'s markings`, apart(mystic.marking, c.marking) >= 60, `${Math.round(apart(mystic.marking, c.marking))}`);
+  }
+  const nova = findSkill("arcane-nova");
+  check("Arcane Nova is a full-circle sweep", nova.kind === "sweep" && nova.halfAngleDeg === 180);
+  const reach = 3 * TILE_SIZE;
+  const at = (x: number, y: number) => ({ position: { x: 500 + x, y: 500 + y }, defeated: false });
+  const ring = [at(reach, 0), at(-reach, 0), at(0, reach), at(0, -reach), at(0, 0), at(reach + 1, 0), { ...at(10, 0), defeated: true }];
+  const hit = sweepTargets({ x: 500, y: 500 }, { x: 1, y: 0 }, ring, reach, 180);
+  check("a full circle hits every living creature in reach on all sides, none beyond", hit.join() === "0,1,2,3,4", hit.join());
+  check("Arcane Nova's marker is a ring around the whelp", skillMarkerTiles(nova) === 0 && skillRingTiles(nova) === 3);
+  const used = (clanId: string): number => {
+    const def = clanSkillDef(findClan(clanId), nova);
+    const ready: SkillState = { phase: "ready", chargeSec: def.chargeSec, cooldownSec: 0, blocked: false };
+    return stepSkill(ready, DT, false, def, true).skill.cooldownSec;
+  };
+  check("a Mystic's use starts the shortened cooldown", used("mystic") === nova.cooldownSec * 0.75, `${used("mystic")}`);
+  check("a Drone's use of the same skill starts the full cooldown", used("drone") === nova.cooldownSec);
+  check("the table's Arcane Nova keeps its cooldown", findSkill("arcane-nova").cooldownSec === 6);
+  check("a Drone's Power Swipe cooldown is the table's", clanSkillDef(findClan("drone"), findSkill("power-swipe")).cooldownSec === 4);
+  check("the multiplier is rounded down", skillDamage(7, 1.5) === 10);
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);

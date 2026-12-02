@@ -283,13 +283,24 @@ export function skillRowText(name: string): string {
   return `< ${name} >`;
 }
 
+function isFullCircle(def: SkillDef): def is SkillDef & { kind: "sweep" } {
+  return def.kind === "sweep" && def.halfAngleDeg >= 180;
+}
+
 // How far ahead of the whelp the charge marker reaches, in tiles: the skill's reach, or for Raise Dead the distance to its ring's centre.
+// A full-circle sweep has no direction, so its marker has no length and the ring is drawn around the whelp.
 export function skillMarkerTiles(def: SkillDef): number {
+  if (isFullCircle(def)) {
+    return 0;
+  }
   return def.kind === "raise" ? def.distanceTiles : def.reachTiles;
 }
 
 // The radius of the ring drawn at the marker's end while charging, in tiles, or 0 for a skill with none (Raise Dead 03, REQ-177).
 export function skillRingTiles(def: SkillDef): number {
+  if (isFullCircle(def)) {
+    return def.reachTiles;
+  }
   return def.kind === "raise" ? def.radiusTiles : 0;
 }
 

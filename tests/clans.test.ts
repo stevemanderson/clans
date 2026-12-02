@@ -1,7 +1,7 @@
 // Checks for the clan table and the lobby clan choice (Clans 01): the table check, cycling with wrap, locking, unlocking,
 // and the join frame. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { Clan, CLANS } from "../src/config/clans";
-import { ClanChoice, clanAttackBonus, clanAttributeLines, clanChoiceText, clanHitEffects, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { ClanChoice, clanAttackBonus, clanAttributeLines, clanChoiceText, clanHitEffects, clanSkillDef, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { poison } from "../src/config/effects";
 import { WeaponDef } from "../src/config/weapons";
 import { findWeapon } from "../src/state/weapons";
@@ -32,7 +32,7 @@ const NONE = press();
 
 // REQ-124: the table starts with Shadow and Drone, passes its check, and a bad table fails naming the problem.
 {
-  check("the table lists Shadow, Drone then Cursed", CLANS.map((c) => c.name).join(",") === "Shadow,Drone,Cursed", CLANS.map((c) => c.name).join(","));
+  check("the table lists Shadow, Drone, Cursed then Mystic", CLANS.map((c) => c.name).join(",") === "Shadow,Drone,Cursed,Mystic", CLANS.map((c) => c.name).join(","));
   check("the shipped table passes its check", !throwsWith(() => validateClans(), ""));
   const dup: Clan[] = [...CLANS, { ...CLANS[0] }];
   check("a duplicate clan id fails and names it", throwsWith(() => validateClans(dup), `"${CLANS[0].id}" is listed twice`));
@@ -101,6 +101,16 @@ const NONE = press();
   check("Shadow lists its poison", clanAttributeLines(shadow).join("|") === "25% chance to poison on hit", clanAttributeLines(shadow).join("|"));
   check("a null attribute fails and names the clan", throwsWith(() => validateClans(withAttr([null])), "Clan Shadow"));
   check("an on-hit attribute with no effect fails and names the clan", throwsWith(() => validateClans(withAttr([{ kind: "on-hit-effect" }])), "Clan Shadow"));
+  check("a cooldown share of 0 fails and names the clan", throwsWith(() => validateClans(withAttr([{ kind: "skill-cooldown", reduction: 0 }])), "Clan Shadow"));
+  check("a cooldown share of 1 fails", throwsWith(() => validateClans(withAttr([{ kind: "skill-cooldown", reduction: 1 }])), "skill cooldown share"));
+  const mystic = findClan("mystic");
+  check("Mystic lists its cooldown", clanAttributeLines(mystic).join("|") === "Skill cooldown -25%", clanAttributeLines(mystic).join("|"));
+  const def = { chargeSec: 1.5, cooldownSec: 8 };
+  check("a Mystic's cooldown is shortened by 25%", clanSkillDef(mystic, def).cooldownSec === 6);
+  check("a Mystic's charge time is not shortened", clanSkillDef(mystic, def).chargeSec === 1.5);
+  check("a share below 1% fails", throwsWith(() => validateClans(withAttr([{ kind: "skill-cooldown", reduction: 1e-17 }])), "Clan Shadow"));
+  check("the table's def is left alone", def.cooldownSec === 8);
+  check("another clan's cooldown is unchanged", clanSkillDef(drone, def).cooldownSec === 8 && clanSkillDef(shadow, def) === def);
   check("Drone lists its bonus", clanAttributeLines(drone).join("|") === "Sword and pike +50% Attack bonus", clanAttributeLines(drone).join("|"));
 }
 

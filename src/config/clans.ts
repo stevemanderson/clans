@@ -10,9 +10,11 @@ export type ClanAttribute =
   // carries its own chance and strength, as a weapon's does (config/effects.ts).
   | { kind: "on-hit-effect"; effect: EffectDef }
   // Multiplies the Attack bonus of the named weapons, rounded down (REQ-130). Not the whelp's base Attack.
-  | { kind: "weapon-bonus"; weapons: readonly string[]; multiplier: number };
+  | { kind: "weapon-bonus"; weapons: readonly string[]; multiplier: number }
+  // Shortens the cooldown of every skill the whelp holds by this share, 0 to 1 (Mystic and Summoner clans 01, REQ-MS-3). Not the charge time.
+  | { kind: "skill-cooldown"; reduction: number };
 
-export const CLAN_ATTRIBUTE_KINDS: readonly ClanAttribute["kind"][] = ["on-hit-effect", "weapon-bonus"];
+export const CLAN_ATTRIBUTE_KINDS: readonly ClanAttribute["kind"][] = ["on-hit-effect", "weapon-bonus", "skill-cooldown"];
 
 export interface Clan {
   // The key the party record holds (PartyMember.clan). Unique.
@@ -62,5 +64,15 @@ export const CLANS: readonly Clan[] = [
     marking: 0xb6f2dc,
     attributes: [],
     skills: ["fireball", "raise-dead"],
+  },
+  // Rose with cream markings (Mystic and Summoner clans 01, REQ-MS-1), kept apart from every other clan, join, effect and creature colour;
+  // tests/skill.test.ts checks the distance. Skill cooldowns are 25% shorter (REQ-MS-3). Its skill is Arcane Nova.
+  {
+    id: "mystic",
+    name: "Mystic",
+    color: 0xd8607f,
+    marking: 0xffe6c8,
+    attributes: [{ kind: "skill-cooldown", reduction: 0.25 }],
+    skills: ["arcane-nova"],
   },
 ];
