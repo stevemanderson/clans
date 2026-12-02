@@ -39,7 +39,7 @@ stateDiagram-v2
 **Out of scope**
 - Choosing or changing skills. The slot is filled from the clan when it is locked in the lobby.
 - Fireball, Lightning and Cursed (slices 02 and 03).
-- Remapping the new key (see [Control remapping](../controls-remap.md)).
+- Remapping the new key (see [Control remapping](controls-remap.md)).
 
 ### Requirements
 - **REQ-131 Skill table.** Skills are one config table (`src/config/skills.ts`), checked at startup, every error naming the skill. A skill has an id, a name, a charge time in seconds, a cooldown in seconds, and a kind with its own fields. Slice 01 has one kind, `sweep`: a damage multiplier on the whelp's Attack total, a reach in tiles and a half-angle in degrees.

@@ -1,7 +1,6 @@
 # PRD: Control remapping
 
-Status: draft. 2026-12-01
-
+Status: completed. 2026-12-01
 ### Problem
 Every key and button is fixed in `src/config/input.ts`. A player who wants attack on a face button, or movement on IJKL, can only get it by editing the table.
 
@@ -12,7 +11,7 @@ A player changes any key or pad button from inside the game, with the device the
 - **Keyboard players** and **pad players**, each remapping their own device.
 
 ### Product Fit
-Every binding already lives in one table and game logic reads named actions, so a player's layout is one more layer over that table and nothing in game logic changes ([Standard controls](completed/controls-standard.md)). This follows Uprite Royale's gamepad remap (steal then replace, saved per device, reset to default), adapted to Clans' keyboard, many pad models and pause menu.
+Every binding already lives in one table and game logic reads named actions, so a player's layout is one more layer over that table and nothing in game logic changes ([Standard controls](controls-standard.md)). This follows Uprite Royale's gamepad remap (steal then replace, saved per device, reset to default), adapted to Clans' keyboard, many pad models and pause menu.
 
 ### User Journeys Affected
 The pause menu gains a Controls tab.
@@ -77,7 +76,7 @@ flowchart TD
 2. Should the Controls tab also be reachable from the lobby, before the first game? Today a first game always starts on the defaults.
 
 ### Where to start
-Build after [Mobile touch controls](completed/mobile-touch-controls.md) has merged, because the Controls tab reads the touch table column.
+Build after [Mobile touch controls](mobile-touch-controls.md) has merged, because the Controls tab reads the touch table column.
 - A new pure `src/state/layout.ts`: assign with steal, the reserved sets, and load and save over an injected `Storage` so it runs under Node. Model: `assign`, `sanitizeLayout`, `loadLayout` and `saveLayout` in `../uprite-royale/public/src/remap.js`.
 - A new `src/entities/ControlsPage.ts`, shaped like `src/entities/BestiaryPage.ts`, and one entry in `MENU_TABS` (`src/config/menu-tabs.ts`).
 - `src/config/input.ts`: `KEYBOARD_BINDINGS` is a constant built at load, and `gamepadButtonIndex` reads the table. Give both an override layer.

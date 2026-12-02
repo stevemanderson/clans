@@ -12,7 +12,7 @@ Each player changes how their own whelp's manual aim behaves from the pause menu
 - **Every player**, each setting their own whelp. A player's choice never changes another whelp's aim.
 
 ### Product Fit
-The aim rule is one pure step with a few inputs ([Shared one-button combat](completed/shared-one-button-combat.md)), so a setting is a parameter to that step, and nothing in game logic names a device. Saving per device follows [Control remapping](controls-remap.md), so the two features share one settings store.
+The aim rule is one pure step with a few inputs ([Shared one-button combat](completed/shared-one-button-combat.md)), so a setting is a parameter to that step, and nothing in game logic names a device. Saving per device follows [Control remapping](completed/controls-remap.md), so the two features share one settings store.
 
 ### User Journeys Affected
 The pause menu gains an Aim page. Play itself is unchanged until a setting is changed.
@@ -38,7 +38,7 @@ flowchart TD
 **Out of scope**
 - A per-clan, per-whelp-name or server-side profile.
 - Sensitivity, dead zones and the touch drag distance.
-- Remapping keys and buttons ([Control remapping](controls-remap.md)).
+- Remapping keys and buttons ([Control remapping](completed/controls-remap.md)).
 - A settings screen in the lobby.
 
 ### Requirements
@@ -72,5 +72,5 @@ flowchart TD
 
 ### Open Questions
 - **Where the page lives:** a tab beside the planned Controls tab, or one Settings tab holding both. Decide when the second of the two is built.
-- **Shared store:** the browser store is shared with [Control remapping](controls-remap.md). Whichever is built first defines it.
+- **Shared store:** the browser store is shared with [Control remapping](completed/controls-remap.md). Whichever is built first defines it.
 - **Is `stay` worth keeping:** it is the old behavior. Drop it if nobody asks for it after a play test.

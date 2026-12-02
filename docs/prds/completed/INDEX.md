@@ -79,3 +79,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Mystic and Summoner clans](mystic-and-summoner-clans.md) — two more clans: Mystic, a caster with an arcane nova (support magic comes next), and Summoner, who summons slimes to fight beside it · completed
 - [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · completed
 - [Undead take damage](undead-take-damage.md) — monsters target minions as well as whelps, hit them by contact, weapon and projectile, and a minion that runs out of HP crumbles · completed
+- [Control remapping](controls-remap.md) — a Controls tab in the pause menu to remap keyboard keys and pad buttons, saved per device · completed

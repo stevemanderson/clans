@@ -51,7 +51,7 @@ stateDiagram-v2
 
 **Out of scope**
 - A turn-in-place control for the keyboard. The mouse covers anyone who wants a manual aim, and a held key can come later if keyboard-only play feels stuck.
-- Remapping (see [Control remapping](../controls-remap.md)).
+- Remapping (see [Control remapping](controls-remap.md)).
 - Magic, a command selector and lock-on.
 - Any change to weapons, reach, cooldowns, the aim cone or the touch device.
 
