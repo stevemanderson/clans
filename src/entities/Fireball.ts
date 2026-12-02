@@ -38,8 +38,8 @@ export class Fireball {
 }
 
 // Plays the burst: a ring at the burst's radius that fades, then removes itself. The HUD camera ignores it, as for every map-space object.
-export function playBurstRing(scene: Phaser.Scene, at: Vec2, radiusPx: number, hudCamera: Phaser.Cameras.Scene2D.Camera): void {
-  const ring = scene.add.circle(at.x, at.y, radiusPx).setStrokeStyle(RING_LINE_PX, RING_COLOR, 1).setDepth(FIREBALL_DEPTH);
+export function playBurstRing(scene: Phaser.Scene, at: Vec2, radiusPx: number, hudCamera: Phaser.Cameras.Scene2D.Camera, color = RING_COLOR): void {
+  const ring = scene.add.circle(at.x, at.y, radiusPx).setStrokeStyle(RING_LINE_PX, color, 1).setDepth(FIREBALL_DEPTH);
   hudCamera.ignore(ring);
   scene.tweens.add({ targets: ring, alpha: 0, duration: RING_MS, onComplete: () => ring.destroy() });
 }

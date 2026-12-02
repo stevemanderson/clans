@@ -14,7 +14,7 @@ import { createAimState, steerAim } from "../src/state/aim";
 import { clanChoiceText, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
-import { cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
 import { createWhelpStats } from "../src/state/whelpStats";
 import { TILE_SIZE } from "../src/config/map";
 import { rangePx } from "../src/state/weapons";
@@ -353,7 +353,7 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
 // Raise Dead 02. REQ-169: a clan holds a list of skills, checked at startup.
 {
   const two = { ...CLANS[2], id: "two", name: "Two", skills: ["fireball", "power-swipe"] };
-  check("the shipped clans each hold one skill", CLANS.every((c) => clanSkillIds(c).length === 1));
+  check("Drone and Shadow hold one skill each, and Cursed two", clanSkillIds(findClan("drone")).length === 1 && clanSkillIds(findClan("shadow")).length === 1 && clanSkillIds(findClan("cursed")).join() === "fireball,raise-dead");
   check("a clan with two known skills passes", !throwsWith(() => validateClans([two]), ""));
   check("a repeated skill fails and names the clan", throwsWith(() => validateClans([{ ...two, skills: ["fireball", "fireball"] }]), "Clan Two in config/clans.ts lists the skill \"fireball\" twice"));
   check("an unknown skill in the list fails and names the clan", throwsWith(() => validateClans([{ ...two, skills: ["fireball", "nope"] }]), "Clan Two in config/clans.ts names the unknown skill \"nope\""));
@@ -423,6 +423,33 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   const after = stepSkill(interruptSkill(cooling), DT, false, DEF, true);
   check("the kept cooldown still counts down after the swap", after.skill.cooldownSec === 3.25);
   check("a swap needs a fresh press before the next charge", run(interruptSkill(cooling), 40, true).s.phase === "idle");
+}
+
+// Raise Dead 03. REQ-175, REQ-176: the raise kind and Raise Dead's numbers.
+{
+  const raise = findSkill("raise-dead");
+  check("Raise Dead is a raise skill", raise.kind === "raise");
+  check("Raise Dead charges 2.5 s and cools down 8 s", raise.chargeSec === 2.5 && raise.cooldownSec === 8);
+  if (raise.kind === "raise") {
+    check("its ring is 4 tiles ahead with a 3 tile radius", raise.distanceTiles === 4 && raise.radiusTiles === 3);
+    check("it raises 3 at most, 3 minions at once, for 20 s, with half the HP", raise.maxRaised === 3 && raise.minionLimit === 3 && raise.minionLifeSec === 20 && raise.hpFraction === 0.5);
+  }
+  const bad = (change: object): SkillDef[] => [{ ...raise, ...change } as SkillDef];
+  check("a zero distance fails and names the skill", throwsWith(() => validateSkills(bad({ distanceTiles: 0 })), "Raise Dead in config/skills.ts needs a distance"));
+  check("a zero ring radius fails and names the skill", throwsWith(() => validateSkills(bad({ radiusTiles: 0 })), "Raise Dead in config/skills.ts needs a ring radius"));
+  check("a zero minion life fails and names the skill", throwsWith(() => validateSkills(bad({ minionLifeSec: 0 })), "Raise Dead in config/skills.ts needs a minion life"));
+  check("a most-raised of zero fails and names the skill", throwsWith(() => validateSkills(bad({ maxRaised: 0 })), "Raise Dead in config/skills.ts needs a most raised"));
+  check("a fractional minion limit fails and names the skill", throwsWith(() => validateSkills(bad({ minionLimit: 1.5 })), "Raise Dead in config/skills.ts needs a minion limit"));
+  check("an HP share of zero fails and names the skill", throwsWith(() => validateSkills(bad({ hpFraction: 0 })), "Raise Dead in config/skills.ts needs an HP share"));
+  check("an HP share above one fails and names the skill", throwsWith(() => validateSkills(bad({ hpFraction: 1.5 })), "Raise Dead"));
+  check("Cursed starts on Fireball", clanSkillIds(findClan("cursed"))[0] === "fireball" && createPartyMember("keyboard", 0, "cursed").skill === "fireball");
+  check("Cursed can equip Raise Dead and not Lightning", (() => { const m = createPartyMember("keyboard", 0, "cursed"); return equipSkill(m, "raise-dead") && !equipSkill(m, "lightning") && m.skill === "raise-dead"; })());
+  const started = run(run(idle(), 4, true).s, 1, false).s;
+  check("a use starts the cooldown", started.cooldownSec === DEF.cooldownSec);
+  check("a use that did nothing is refunded its cooldown, keeping the rest", refundCooldown(started).cooldownSec === 0 && refundCooldown(started).phase === "idle" && refundCooldown(started).blocked === started.blocked);
+  check("after a refund a fresh press charges again", run(run(refundCooldown(started), 1, false).s, 1, true).s.phase === "charging");
+  check("the marker reaches the ring's centre for Raise Dead", skillMarkerTiles(raise) === 4 && skillRingTiles(raise) === 3);
+  check("the marker reaches the reach for the others, with no ring", skillMarkerTiles(findSkill("fireball")) === 8 && skillRingTiles(findSkill("fireball")) === 0 && skillRingTiles(SWIPE) === 0);
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);

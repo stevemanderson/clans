@@ -12,7 +12,7 @@ A defeated creature leaves a body where it fell. The body lingers for a short wh
 - **All players**, who see the bodies. Nothing yet uses them.
 
 ### Product Fit
-The first step of [Raise Dead](../raise-dead.md), and a small change to how a fight reads on its own.
+The first step of [Raise Dead](raise-dead.md), and a small change to how a fight reads on its own.
 
 ### User Journeys Affected
 Play only.

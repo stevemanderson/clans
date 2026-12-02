@@ -26,6 +26,9 @@ import { playSwingArc } from "../entities/SwingArc";
 import { SkillCharge } from "../entities/SkillCharge";
 import { Fireball, playBurstRing } from "../entities/Fireball";
 import { BodyView } from "../entities/Body";
+import { MinionView } from "../entities/Minion";
+import { NOTHING_RAISED_COLOR } from "../config/minion";
+import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion } from "../state/minion";
 import { Body, bodyOnDefeat, stepBodies, validateBodyConfig } from "../state/body";
 import { playBolt } from "../entities/BoltLine";
 import { Whelp } from "../entities/Whelp";
@@ -40,7 +43,7 @@ import {
   stepCreature,
 } from "../state/creature";
 import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
-import { boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
+import { refundCooldown, skillMarkerTiles, skillRingTiles, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
 import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
@@ -54,7 +57,7 @@ import { ActiveEffects, applyEffect, effectColor, NO_EFFECTS, rollsEffect, stepE
 import { enemyAttack, enemyDamageTaken, enemyHitDamage } from "../state/enemy-attack";
 import { armourDefence, resistances, scaleEffect } from "../state/armour";
 import { GroundLoot } from "../entities/GroundLoot";
-import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, TileCoord } from "../state/obstacles";
+import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, segmentHitsBlockedTile, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
 import { enemyArmour, enemyWeapon, findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
@@ -128,6 +131,13 @@ interface LiveFireball {
   owner: Whelp;
   damage: number;
   radiusPx: number;
+}
+
+// One raised minion (Raise Dead 03, REQ-180): its state, the sprite that shows it, and the whelp it fights for, which gets its kills.
+interface LiveMinion {
+  state: MinionState;
+  view: MinionView;
+  owner: Player;
 }
 
 // One lingering body on the map (Raise Dead 01, REQ-162): its state and the sprite that shows it.
@@ -225,6 +235,8 @@ export class AcademyScene extends Phaser.Scene {
   private projectiles: LiveProjectile[] = [];
   // The bodies of defeated creatures, apart from the creature list (Raise Dead 01, REQ-162). Cleared with the scene.
   private bodies: LiveBody[] = [];
+  // The minions raised from them, apart from the creatures and the bodies (Raise Dead 03, REQ-180). Cleared with the scene.
+  private minions: LiveMinion[] = [];
   // Fireballs in flight (Clan skills 02). A whelp's own are cleared when it respawns.
   private fireballs: LiveFireball[] = [];
   // Enemy projectiles in flight (Status effects 02, REQ-117). They hit whelps only, and fly on when their target goes down.
@@ -315,6 +327,7 @@ export class AcademyScene extends Phaser.Scene {
     this.poisonedBy = [];
     this.projectiles = [];
     this.bodies = [];
+    this.minions = [];
     this.fireballs = [];
     this.enemyProjectiles = [];
     this.groundLoot = [];
@@ -472,6 +485,7 @@ export class AcademyScene extends Phaser.Scene {
     this.pickUpLoot();
     this.stepProjectiles(dtSec);
     this.stepFireballs(dtSec);
+    this.stepMinions(dtSec);
     this.stepEnemyProjectiles(dtSec);
     this.creditFrameHits();
     this.stepCreatures(dtSec);
@@ -827,8 +841,9 @@ export class AcademyScene extends Phaser.Scene {
       p.aim = rooted || skillUsed
         ? steerAim(p.aim, manual, frame.move)
         : stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
-      if (skillUsed && p.skillDef) {
-        this.useSkill(p, p.skillDef);
+      if (skillUsed && p.skillDef && !this.useSkill(p, p.skillDef)) {
+        // A use that did nothing starts no cooldown (Raise Dead 03, REQ-179). The charge was still spent.
+        p.skill = refundCooldown(p.skill);
       }
       this.showSkillCharge(p);
       // A stalled or charging whelp cannot swing, but its weapon cooldown still runs down (REQ-138).
@@ -854,7 +869,14 @@ export class AcademyScene extends Phaser.Scene {
       p.charge.hide();
       return;
     }
-    p.charge.show(p.whelp.position, p.aim.dir, chargeFraction(p.skill, p.skillDef), p.skill.phase === "ready", rangePx(p.skillDef.reachTiles));
+    p.charge.show(
+      p.whelp.position,
+      p.aim.dir,
+      chargeFraction(p.skill, p.skillDef),
+      p.skill.phase === "ready",
+      rangePx(skillMarkerTiles(p.skillDef)),
+      rangePx(skillRingTiles(p.skillDef)),
+    );
   }
 
   // Ends every whelp's charge when play freezes under a menu, a page or a phase (REQ-141). The cooldown that was running is kept, and
@@ -867,18 +889,22 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Uses the whelp's skill along its aim. A sweep hits at once (REQ-144) and a burst skill throws a ball (Clan skills 02, REQ-150).
-  private useSkill(p: Player, skill: SkillDef): void {
+  // Returns false when the use did nothing at all, which only Raise Dead can do (Raise Dead 03, REQ-179).
+  private useSkill(p: Player, skill: SkillDef): boolean {
     if (skill.kind === "sweep") {
       this.useSweep(p, skill);
     } else if (skill.kind === "projectile-burst") {
       this.throwFireball(p, skill);
     } else if (skill.kind === "bolt") {
       this.strikeBolt(p, skill);
+    } else if (skill.kind === "raise") {
+      return this.raiseDead(p, skill);
     } else {
       // A new skill kind must be handled above: this fails to compile until it is.
       const unhandled: never = skill;
       throw new Error(`Unhandled skill kind ${String((unhandled as { kind?: unknown }).kind)}`);
     }
+    return true;
   }
 
   // A sweep hits every living creature in its arc for the Attack total times the multiplier, rolling the weapon's effect and the
@@ -908,6 +934,73 @@ export class AcademyScene extends Phaser.Scene {
     this.hudCamera.ignore(shape.objects);
     shape.show(state);
     this.fireballs.push({ state, shape, owner: p.whelp, damage: skillDamage(totals.attack, skill.multiplier), radiusPx: rangePx(skill.burstRadiusTiles) });
+  }
+
+  // Raise Dead (Raise Dead 03, REQ-176, REQ-178, REQ-179): the bodies in the ring ahead of the whelp rise as minions, nearest the centre
+  // first, up to the most one use raises and up to the whelp's free places under its limit. A body that rises leaves the body list. A
+  // use that raises nothing flashes the ring out and returns false, so it starts no cooldown.
+  private raiseDead(p: Player, skill: SkillDef & { kind: "raise" }): boolean {
+    const centre = raiseCentre(p.whelp.position, p.aim.dir, rangePx(skill.distanceTiles));
+    const radiusPx = rangePx(skill.radiusTiles);
+    const alive = this.minions.filter((m) => m.owner === p).length;
+    // Only the bodies the whelp can see rise: a wall between them stops it, as it stops a minion's sight.
+    const from = p.whelp.position;
+    const rising = raisedBodies(centre, this.bodies.map((b) => b.state), radiusPx, skill.maxRaised, skill.minionLimit - alive, (at) => !segmentHitsBlockedTile(from, at, TILE_SIZE, this.blockedTiles));
+    if (rising.length === 0) {
+      playBurstRing(this, centre, radiusPx, this.hudCamera, NOTHING_RAISED_COLOR);
+      return false;
+    }
+    for (const index of rising) {
+      const body = this.bodies[index];
+      const state = createMinion(body.state, skill.hpFraction, skill.minionLifeSec);
+      const view = new MinionView(this, state);
+      this.hudCamera.ignore(view.objects);
+      view.show(state);
+      this.minions.push({ state, view, owner: p });
+      body.view.destroy();
+    }
+    const raised = new Set(rising);
+    this.bodies = this.bodies.filter((_, i) => !raised.has(i));
+    return true;
+  }
+
+  // Each minion moves, hits and counts its time down one frame (Raise Dead 03, REQ-181, REQ-182, REQ-184). A hit is credited to the whelp
+  // that raised it, as if it had struck the blow, and goes through the creature's Defence as a whelp's does (REQ-183). Called after the
+  // menu gate, so minions freeze while a menu is open, and before this frame's hits are credited. Creatures never target a minion (REQ-185).
+  private stepMinions(dtSec: number): void {
+    const kept: LiveMinion[] = [];
+    for (const live of this.minions) {
+      // A whelp that is down has already cleared its minions in settleDefeats; this keeps the list true if that ever changes.
+      if (live.owner.respawn !== null) {
+        live.view.destroy();
+        continue;
+      }
+      const step = stepMinion(live.state, live.owner.whelp.position, this.creatureStates, dtSec, this.creatureEnv);
+      if (!step.state) {
+        live.view.destroy();
+        continue;
+      }
+      live.state = step.state;
+      live.view.show(step.state);
+      kept.push(live);
+      if (step.hit >= 0) {
+        this.hitCreature(step.hit, step.damage);
+        this.creatures[step.hit].flash();
+        this.frameHits.push({ creature: step.hit, by: live.owner.whelp });
+      }
+    }
+    this.minions = kept;
+  }
+
+  // Removes a whelp's minions with no body when it goes down (Raise Dead 03, REQ-184).
+  private clearMinionsOf(p: Player): void {
+    this.minions = this.minions.filter((m) => {
+      if (m.owner !== p) {
+        return true;
+      }
+      m.view.destroy();
+      return false;
+    });
   }
 
   // A bolt strikes at once along the aim, to its reach or the first wall (Clan skills 03, REQ-158). Every living creature on the line takes
@@ -1253,6 +1346,8 @@ export class AcademyScene extends Phaser.Scene {
       if (p.respawn === null && p.whelp.stats.hp <= 0) {
         p.respawn = WHELP_RESPAWN_SEC;
         p.attack = createAttackState();
+        // Its minions crumble with it (Raise Dead 03, REQ-184).
+        this.clearMinionsOf(p);
         // A downed whelp's charge ends with no cooldown started, and a running cooldown is kept, so dying is no free reset (REQ-141).
         p.skill = interruptSkill(p.skill);
         p.charge.hide();

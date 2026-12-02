@@ -1,6 +1,6 @@
 # PRD: Raise Dead 03: Raise Dead and minions
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 Bodies linger and a Cursed whelp can choose between skills, but nothing can be done with a body.
@@ -83,9 +83,17 @@ stateDiagram-v2
 | REQ-188, REQ-189 | Tests for the swap; in play, the Academy does nothing. |
 | All | `npm test` and `npm run build` pass. Fireball, the other skills and plain attacks are unchanged. |
 
+### Build notes
+- A minion with nothing to fight follows its whelp at its type's **chase** speed, not its roam speed as REQ-181 first said: the roam speed is slower than a whelp's, so a minion would be left behind.
+- `raisedBodies` takes the free places as a number, so a full limit (zero or below) raises none and the use starts no cooldown (REQ-179). The scene refunds the cooldown by setting the skill state's cooldown to zero, which is why `useSkill` returns whether it did anything.
+- Creature-against-minion contact uses two creature-sized boxes, not the whelp's, so a minion and a creature touch at one creature width.
+- Only bodies the whelp can see rise: a body whose line from the whelp crosses a wall is skipped, as a minion's sight is. A creature at 0 HP but not yet marked defeated this frame is no target and takes no hit.
+- The Stats tab's Skill row (Raise Dead 02) is now live for Cursed: its two skills are Fireball, the start, and Raise Dead.
+
 ### Open Questions
 - **Should minions take damage?** Not here. If they can, monsters need a target rule: nearest of a whelp or a minion, or whelps first.
 - **Should a minion keep its type's weapon?** This slice makes them melee only. A raised archer could keep its bow.
+- **A minion can catch on a wall corner.** It heads straight for a creature in sight and slides along each axis, but a creature just past an inside corner can stall it until its time runs out. Pathing is out of scope here.
 - **Is 8 s too short a cooldown** for a skill that needs a body each time? It is a guess.
 
 ### Where to start

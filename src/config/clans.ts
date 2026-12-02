@@ -54,13 +54,13 @@ export const CLANS: readonly Clan[] = [
     skills: ["power-swipe"],
   },
   // Sea green with pale mint markings (Clan skills 02, REQ-147), kept apart from the poison green, the join greens, the freeze blue and the
-  // purples; tests/skill.test.ts checks the distance. No attribute yet: its necromancy waits for Raise Dead. Its skills are Fireball, and Raise Dead once slice 03 adds it.
+  // purples; tests/skill.test.ts checks the distance. No attribute yet: its necromancy waits for Raise Dead. Its skills are Fireball (the start) and Raise Dead.
   {
     id: "cursed",
     name: "Cursed",
     color: 0x1f8a70,
     marking: 0xb6f2dc,
     attributes: [],
-    skills: ["fireball"],
+    skills: ["fireball", "raise-dead"],
   },
 ];

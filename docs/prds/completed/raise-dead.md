@@ -1,6 +1,6 @@
 # PRD: Raise Dead
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A defeated monster vanishes at once, so a kill leaves nothing behind. The Cursed clan is meant to be necromancers, but its only skill, Fireball, is no different from any other clan's attack, and a clan can hold only one skill with no way to pick another.
@@ -14,7 +14,7 @@ Monsters leave a body that lingers for a short while. A Cursed whelp can choose 
 - **Designer (Steve):** tunes bodies and minions as config.
 
 ### Product Fit
-Finishes the Cursed clan's identity from [Clan skills](completed/clan-skills.md) and answers its open question about necromancy. The skill choice is the first piece of the skill tree the design brief points at, kept to the smallest form that Raise Dead needs.
+Finishes the Cursed clan's identity from [Clan skills](clan-skills.md) and answers its open question about necromancy. The skill choice is the first piece of the skill tree the design brief points at, kept to the smallest form that Raise Dead needs.
 
 ### User Journeys Affected
 Play, plus one new row on the pause menu's Stats tab.
@@ -48,8 +48,8 @@ Each slice is built, verified and merged before the next starts, each in its own
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [Lingering bodies](completed/raise-dead-01-lingering-bodies.md) | A timed body where each creature is defeated, drawn and faded |
-| 02 | [Skill choice](completed/raise-dead-02-skill-choice.md) | A clan holds a list of skills, and the Stats tab picks the equipped one |
+| 01 | [Lingering bodies](raise-dead-01-lingering-bodies.md) | A timed body where each creature is defeated, drawn and faded |
+| 02 | [Skill choice](raise-dead-02-skill-choice.md) | A clan holds a list of skills, and the Stats tab picks the equipped one |
 | 03 | [Raise Dead and minions](raise-dead-03-raise-dead-and-minions.md) | The skill, the minions and their behaviour |
 
 ### Requirements
@@ -61,6 +61,10 @@ Each slice's PRD holds its own: REQ-162 to REQ-168 in slice 01, REQ-169 to REQ-1
 
 ### Acceptance Criteria Per Requirement
 Each slice's PRD states its own. The series is done when slice 03 is merged and a Cursed whelp, in a Trial, kills a few monsters, chooses Raise Dead on the Stats tab, raises their bodies, and the minions fight and then crumble.
+
+### Build notes
+- All three slices are built: lingering bodies (01), skill choice (02), and Raise Dead with its minions (03).
+- The series' playtest check is Steve's to run: in a Trial, a Cursed whelp kills a few monsters, picks Raise Dead on the Stats tab, raises their bodies, and the minions fight and crumble.
 
 ### Open Questions
 - **Can monsters hurt minions?** This series says no, so a minion lasts its full time. Letting them be hit makes minions a real trade and needs a target rule for monsters.

@@ -18,4 +18,4 @@
 - `src/entities/Creature.ts` (`creatureTextureKey`), `src/scenes/AcademyScene.ts`
 - `tests/body.test.ts` (new, added to `npm test`)
 
-**Links:** [PRD Raise Dead 01](../../docs/prds/completed/raise-dead-01-lingering-bodies.md), [Raise Dead series](../../docs/prds/raise-dead.md), [Clan skills 03](2026-12-01-clan-skills-03-shadow-lightning.md)
+**Links:** [PRD Raise Dead 01](../../docs/prds/completed/raise-dead-01-lingering-bodies.md), [Raise Dead series](../../docs/prds/completed/raise-dead.md), [Clan skills 03](2026-12-01-clan-skills-03-shadow-lightning.md)

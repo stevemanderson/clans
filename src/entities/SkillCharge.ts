@@ -26,8 +26,9 @@ export class SkillCharge {
     this.objects = [this.graphics];
   }
 
-  // Draws this frame's meter and marker. `fraction` is 0 to 1, `ready` is a full charge, and the marker is `markerPx` long.
-  show(position: Vec2, aim: Vec2, fraction: number, ready: boolean, markerPx: number): void {
+  // Draws this frame's meter and marker. `fraction` is 0 to 1, `ready` is a full charge, and the marker is `markerPx` long, with a ring
+  // of `ringPx` at its end when a skill has one.
+  show(position: Vec2, aim: Vec2, fraction: number, ready: boolean, markerPx: number, ringPx = 0): void {
     const g = this.graphics;
     g.clear().setVisible(true);
     g.lineStyle(MARKER_LINE_PX, MARKER_COLOR, MARKER_ALPHA);
@@ -35,6 +36,11 @@ export class SkillCharge {
     g.moveTo(position.x, position.y);
     g.lineTo(position.x + aim.x * markerPx, position.y + aim.y * markerPx);
     g.strokePath();
+    // Raise Dead's ring at the marker's end, showing which bodies will rise (Raise Dead 03, REQ-177).
+    if (ringPx > 0) {
+      g.lineStyle(MARKER_LINE_PX, MARKER_COLOR, MARKER_ALPHA);
+      g.strokeCircle(position.x + aim.x * markerPx, position.y + aim.y * markerPx, ringPx);
+    }
     const left = Math.round(position.x - METER_WIDTH_PX / 2);
     const top = Math.round(position.y - WHELP_SIZE / 2 - METER_GAP_PX);
     g.fillStyle(TRACK_COLOR, 1);

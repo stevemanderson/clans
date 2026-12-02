@@ -19,4 +19,4 @@
 - `src/entities/MenuPage.ts`, `src/entities/StatsPage.ts`, `src/scenes/AcademyScene.ts`
 - `tests/skill.test.ts`
 
-**Links:** [PRD Raise Dead 02](../../docs/prds/completed/raise-dead-02-skill-choice.md), [Raise Dead series](../../docs/prds/raise-dead.md), [Clan skills 01](2026-12-01-clan-skills-01-skill-slot-and-charge.md), [Raise Dead 01](2026-12-01-raise-dead-01-lingering-bodies.md)
+**Links:** [PRD Raise Dead 02](../../docs/prds/completed/raise-dead-02-skill-choice.md), [Raise Dead series](../../docs/prds/completed/raise-dead.md), [Clan skills 01](2026-12-01-clan-skills-01-skill-slot-and-charge.md), [Raise Dead 01](2026-12-01-raise-dead-01-lingering-bodies.md)

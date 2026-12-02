@@ -43,6 +43,23 @@ export interface BoltSkill {
   effect: LightningDef;
 }
 
+// Raises the lingering bodies in a ring ahead of the whelp as minions that fight creatures for it (Raise Dead 03, REQ-175).
+export interface RaiseSkill {
+  kind: "raise";
+  // How far ahead of the whelp along the aim the ring's centre is, in tiles.
+  distanceTiles: number;
+  // The ring's radius, in tiles. A body whose centre is within it can be raised.
+  radiusTiles: number;
+  // The most bodies one use raises.
+  maxRaised: number;
+  // The most minions one whelp can have at once.
+  minionLimit: number;
+  // Seconds a minion lasts before it crumbles.
+  minionLifeSec: number;
+  // The share of its type's HP a minion rises with, above 0 and up to 1. The result is rounded up.
+  hpFraction: number;
+}
+
 // Each kind carries its own fields, and the id, name and timings every skill has.
 export type SkillDef = {
   // The key a clan names it by (config/clans.ts). Unique.
@@ -53,9 +70,9 @@ export type SkillDef = {
   chargeSec: number;
   // Seconds after a use before another charge can start (REQ-140).
   cooldownSec: number;
-} & (SweepSkill | BurstSkill | BoltSkill);
+} & (SweepSkill | BurstSkill | BoltSkill | RaiseSkill);
 
-export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt"];
+export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt", "raise"];
 
 export const SKILLS: readonly SkillDef[] = [
   // Drone's skill: a wide, hard swipe (REQ-144).
@@ -64,4 +81,6 @@ export const SKILLS: readonly SkillDef[] = [
   { id: "fireball", name: "Fireball", chargeSec: 3, cooldownSec: 6, kind: "projectile-burst", multiplier: 2.5, speedPx: 200, reachTiles: 8, burstRadiusTiles: 1.5 },
   // Shadow's skill: an instant bolt down a line that stalls everything it strikes (Clan skills 03, REQ-157).
   { id: "lightning", name: "Lightning", chargeSec: 2, cooldownSec: 5, kind: "bolt", multiplier: 1.5, reachTiles: 8, widthTiles: 1, effect: lightning(1) },
+  // Cursed's second skill: raise the bodies in a ring ahead as minions (Raise Dead 03, REQ-176).
+  { id: "raise-dead", name: "Raise Dead", chargeSec: 2.5, cooldownSec: 8, kind: "raise", distanceTiles: 4, radiusTiles: 3, maxRaised: 3, minionLimit: 3, minionLifeSec: 20, hpFraction: 0.5 },
 ];

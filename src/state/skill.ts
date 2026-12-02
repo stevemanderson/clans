@@ -200,6 +200,28 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       if (!(s.halfAngleDeg > 0 && s.halfAngleDeg <= 180)) {
         throw new Error(`${owner} needs a half-angle above 0 and up to 180 degrees.`);
       }
+    } else if (s.kind === "raise") {
+      // Raise Dead 03, REQ-175.
+      for (const [field, value] of [
+        ["distance", s.distanceTiles],
+        ["ring radius", s.radiusTiles],
+        ["minion life", s.minionLifeSec],
+      ] as const) {
+        if (!(value > 0) || !Number.isFinite(value)) {
+          throw new Error(`${owner} needs a ${field} above zero.`);
+        }
+      }
+      for (const [field, value] of [
+        ["most raised", s.maxRaised],
+        ["minion limit", s.minionLimit],
+      ] as const) {
+        if (!Number.isInteger(value) || value < 1) {
+          throw new Error(`${owner} needs a ${field} that is a whole number of at least 1.`);
+        }
+      }
+      if (!(s.hpFraction > 0 && s.hpFraction <= 1)) {
+        throw new Error(`${owner} needs an HP share above 0 and up to 1.`);
+      }
     } else if (s.kind === "bolt") {
       // Clan skills 03, REQ-156.
       if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
@@ -259,4 +281,19 @@ export function cycleSkill(ids: readonly string[], currentId: string | null, ste
 // the lobby's clan row read (Raise Dead 02, REQ-171).
 export function skillRowText(name: string): string {
   return `< ${name} >`;
+}
+
+// How far ahead of the whelp the charge marker reaches, in tiles: the skill's reach, or for Raise Dead the distance to its ring's centre.
+export function skillMarkerTiles(def: SkillDef): number {
+  return def.kind === "raise" ? def.distanceTiles : def.reachTiles;
+}
+
+// The radius of the ring drawn at the marker's end while charging, in tiles, or 0 for a skill with none (Raise Dead 03, REQ-177).
+export function skillRingTiles(def: SkillDef): number {
+  return def.kind === "raise" ? def.radiusTiles : 0;
+}
+
+// A use that did nothing starts no cooldown (Raise Dead 03, REQ-179): the charge is spent, and the cooldown the use would have started is not.
+export function refundCooldown(s: SkillState): SkillState {
+  return { ...s, cooldownSec: 0 };
 }

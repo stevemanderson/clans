@@ -64,3 +64,5 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Clan skills 03: Shadow Lightning](clan-skills-03-shadow-lightning.md) — Shadow's Lightning: an instant bolt down a line that damages and stalls every creature on it · completed
 - [Raise Dead 01: Lingering bodies](raise-dead-01-lingering-bodies.md) — a defeated creature leaves a timed body that fades · completed
 - [Raise Dead 02: Skill choice](raise-dead-02-skill-choice.md) — a clan holds a list of skills, and the Stats tab picks the equipped one · completed
+- [Raise Dead](raise-dead.md) — series overview: monsters leave lingering bodies, a clan can hold several skills, and the Cursed raise bodies as minions · completed
+- [Raise Dead 03: Raise Dead and minions](raise-dead-03-raise-dead-and-minions.md) — Cursed's Raise Dead: a ring ahead of the whelp, the bodies in it rise as minions that fight creatures for it and crumble · completed
