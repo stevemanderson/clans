@@ -25,6 +25,9 @@ export interface MenuContext {
   clan: Clan;
   // The opener's equipped skill, or null when its slot is empty (Clan skills 01, REQ-133). The Stats tab shows its name.
   skill: SkillDef | null;
+  // Every skill the opener's clan has, in order (Raise Dead 02, REQ-171). With more than one, the Stats tab's Skill row changes `skill` among them,
+  // and the scene reads it back when the menu closes.
+  skills: readonly SkillDef[];
   // The opener's gold (Shop 01, REQ-103). The Inventory tab shows it.
   gold: number;
 }

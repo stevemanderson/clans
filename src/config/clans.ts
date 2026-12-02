@@ -25,9 +25,10 @@ export interface Clan {
   marking: number;
   // What the clan changes about fighting (Clans 02). The Stats tab lists them.
   attributes: readonly ClanAttribute[];
-  // The id of the skill the clan's whelps hold in their skill slot (Clan skills 01, REQ-132), from config/skills.ts. A clan without
-  // one leaves the slot empty and the SKILL control does nothing for it.
-  skill?: string;
+  // The ids of the skills a clan's whelps can hold in their skill slot, from config/skills.ts (Raise Dead 02, REQ-169). The first is
+  // the starting skill, and the Stats tab picks among them when there is more than one. Left out or empty, the slot is empty and
+  // the SKILL control does nothing for the clan.
+  skills?: readonly string[];
 }
 
 // The first entry is the clan a new lobby slot starts on.
@@ -40,7 +41,7 @@ export const CLANS: readonly Clan[] = [
     color: 0x3a3a44,
     marking: 0x8a8a94,
     attributes: [{ kind: "on-hit-effect", effect: poison(0.25) }],
-    skill: "lightning",
+    skills: ["lightning"],
   },
   // Purple, kept apart from the brute (0xb04ad8) and the fourth join colour (0xb07bff).
   // Swords and pikes get +50% Attack bonus, rounded down (REQ-130): the sword's 5 becomes 7, the pike's 4 becomes 6.
@@ -50,16 +51,16 @@ export const CLANS: readonly Clan[] = [
     color: 0x7a3cc8,
     marking: 0x4a1f80,
     attributes: [{ kind: "weapon-bonus", weapons: ["sword", "pike"], multiplier: 1.5 }],
-    skill: "power-swipe",
+    skills: ["power-swipe"],
   },
   // Sea green with pale mint markings (Clan skills 02, REQ-147), kept apart from the poison green, the join greens, the freeze blue and the
-  // purples; tests/skill.test.ts checks the distance. No attribute yet: its necromancy waits for Raise Dead. Its skill is Fireball.
+  // purples; tests/skill.test.ts checks the distance. No attribute yet: its necromancy waits for Raise Dead. Its skills are Fireball, and Raise Dead once slice 03 adds it.
   {
     id: "cursed",
     name: "Cursed",
     color: 0x1f8a70,
     marking: 0xb6f2dc,
     attributes: [],
-    skill: "fireball",
+    skills: ["fireball"],
   },
 ];

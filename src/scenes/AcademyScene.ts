@@ -64,9 +64,9 @@ import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
-import { createParty, findMember, Party, PartyMember } from "../state/party";
+import { createParty, findMember, Party, PartyMember, swapSkill } from "../state/party";
 import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
-import { clanHitEffects, findClan } from "../state/clans";
+import { clanHitEffects, clanSkillIds, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
@@ -379,7 +379,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -535,13 +535,32 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.seen = this.seen;
     this.menuContext.clan = owner.clan;
     this.menuContext.skill = owner.skillDef;
+    this.menuContext.skills = clanSkillIds(owner.clan).map((id) => findSkill(id));
     this.menuContext.gold = findMember(this.party, owner.device)?.gold ?? START_GOLD;
     this.menu.openMenu();
   }
 
   private closeMenu(): void {
+    if (this.menuOwner) {
+      this.applySkillChoice(this.menuOwner);
+    }
     this.menuOwner = null;
     this.menu.closeMenu();
+  }
+
+  // The skill picked on the Stats tab reaches the whelp when the menu closes (Raise Dead 02, REQ-172). The party member's slot takes it
+  // only if it is one of its clan's skills, and the whelp's skill changes with it. The slot keeps its running cooldown and any charge
+  // ends with none started, so a swap is never a free reset (REQ-173). The same choice changes nothing.
+  private applySkillChoice(owner: Player): void {
+    const chosen = this.menuContext.skill;
+    const member = findMember(this.party, owner.device);
+    const next = member ? swapSkill(member, owner.skillDef?.id ?? null, chosen?.id ?? null, owner.skill) : null;
+    if (!chosen || !next) {
+      return;
+    }
+    owner.skillDef = chosen;
+    owner.skill = next;
+    owner.charge.hide();
   }
 
   // One chest at a time, like the pause menu (Academy and Trials 05, REQ-79). Only the owner's device drives it,

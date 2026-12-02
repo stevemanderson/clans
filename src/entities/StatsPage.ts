@@ -6,6 +6,7 @@ import { effectText } from "../state/effects";
 import { resistLine } from "../state/armour";
 import { EFFECT_KINDS } from "../config/effects";
 import { clanAttributeLines } from "../state/clans";
+import { cycleSkill, skillRowText } from "../state/skill";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 
 const TEXT_COLOR = "#e8edf5";
@@ -21,6 +22,9 @@ const EFFECT_LABEL = "Effect";
 // One row per spendable stat, then the Range row. The Weapon row went to the inventory page (PRD 16, REQ-62).
 const SPENDABLE_COUNT = WHELP_STAT_ORDER.length;
 const ROW_COUNT = SPENDABLE_COUNT + 1;
+// The Skill row (Raise Dead 02, REQ-171) follows Range, and exists only when the clan has more than one skill to choose from.
+const SKILL_ROW = ROW_COUNT;
+const SKILL_LABEL = "Skill";
 
 // The stats tab (PRD 11, REQ-34, PRD 17). Lists each stat with its value, then the unspent points.
 // Attack and Range show their totals, with the gear bonus in brackets (REQ-70), e.g. `Attack 5 (+3)`.
@@ -40,6 +44,8 @@ export class StatsPage implements MenuPage {
 
   measure(maxWidth: number, fontPx: number): MenuSize {
     const stats = this.context.stats;
+    // The page is shared by every opener, so a cursor left on the Skill row by a clan with a choice is pulled back for one without.
+    this.row = Math.min(this.row, this.rowCount() - 1);
     // The weapon's part is the one fixed when the menu opened (REQ-72). The base Attack is live, so a spent point shows at once.
     const gear = this.context.gearAtOpen;
     const valueOf = (key: WhelpStatKey): string => {
@@ -59,16 +65,21 @@ export class StatsPage implements MenuPage {
     const rangeMark = SPENDABLE_COUNT === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
     const rangeLine = `${rangeMark}${RANGE_LABEL.padEnd(LABEL_WIDTH)}${gear.range} (+${gear.rangeBonus})`;
     // The weapon's status effect, if any, under Range and outside the cursor rows (Status effects 01).
+    // The Skill row, when there is a choice (REQ-171), right after Range and in the cursor's reach.
+    const skillRow = this.hasSkillRow()
+      ? [`${this.row === SKILL_ROW ? CURSOR_MARK : NO_CURSOR_MARK}${SKILL_LABEL.padEnd(LABEL_WIDTH)}${skillRowText(this.context.skill?.name ?? "None")}`]
+      : [];
     const effectLines = gear.effect ? [`${NO_CURSOR_MARK}${EFFECT_LABEL.padEnd(LABEL_WIDTH)}${effectText(gear.effect)}`] : [];
     // The whelp's resistance to each effect, e.g. "Freeze resist 50%" (Status effects 03, REQ-123). Outside the cursor rows.
     const resistLines = EFFECT_KINDS.map((kind) => `${NO_CURSOR_MARK}${resistLine(kind, gear.resist[kind])}`);
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
     const clanLines = [`Clan: ${this.context.clan.name}`, ...clanAttributeLines(this.context.clan).map((l) => `  ${l}`)];
-    // The equipped skill under the clan's attributes, or nothing when the slot is empty (Clan skills 01, REQ-133).
-    if (this.context.skill) {
+    // The equipped skill under the clan's attributes, or nothing when the slot is empty (Clan skills 01, REQ-133). A clan with a choice
+    // shows it on the Skill row below instead (Raise Dead 02, REQ-171).
+    if (this.context.skill && !this.hasSkillRow()) {
       clanLines.push(`Skill: ${this.context.skill.name}`);
     }
-    const lines = [...clanLines, "", ...statLines, rangeLine, ...effectLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [...clanLines, "", ...statLines, rangeLine, ...skillRow, ...effectLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }
@@ -81,17 +92,44 @@ export class StatsPage implements MenuPage {
     this.text.setVisible(visible);
   }
 
+  // True when the opener's clan has a choice of skills, so the Skill row is there.
+  private hasSkillRow(): boolean {
+    return this.context.skills.length > 1;
+  }
+
+  private rowCount(): number {
+    return this.hasSkillRow() ? ROW_COUNT + 1 : ROW_COUNT;
+  }
+
   up(): void {
-    this.row = stepRow(this.row, ROW_COUNT, -1);
+    this.row = stepRow(Math.min(this.row, this.rowCount() - 1), this.rowCount(), -1);
   }
 
   down(): void {
-    this.row = stepRow(this.row, ROW_COUNT, 1);
+    this.row = stepRow(Math.min(this.row, this.rowCount() - 1), this.rowCount(), 1);
   }
 
-  left(): void {}
+  // Left and right change the equipped skill on the Skill row, and do nothing on the others (REQ-171). The scene applies the choice
+  // when the menu closes (REQ-172), so nothing about the whelp changes while the menu is open.
+  left(): void {
+    this.changeSkill(-1);
+  }
 
-  right(): void {}
+  right(): void {
+    this.changeSkill(1);
+  }
+
+  private changeSkill(step: 1 | -1): void {
+    if (!this.hasSkillRow() || this.row !== SKILL_ROW) {
+      return;
+    }
+    const next = cycleSkill(
+      this.context.skills.map((s) => s.id),
+      this.context.skill?.id ?? null,
+      step,
+    );
+    this.context.skill = this.context.skills.find((s) => s.id === next) ?? this.context.skill;
+  }
 
   confirm(): void {
     if (this.row < SPENDABLE_COUNT) {

@@ -63,3 +63,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Clan skills](clan-skills.md) — series overview: a second SKILL button on every device, hold to charge rooted and steer, release to use a clan's skill · completed
 - [Clan skills 03: Shadow Lightning](clan-skills-03-shadow-lightning.md) — Shadow's Lightning: an instant bolt down a line that damages and stalls every creature on it · completed
 - [Raise Dead 01: Lingering bodies](raise-dead-01-lingering-bodies.md) — a defeated creature leaves a timed body that fades · completed
+- [Raise Dead 02: Skill choice](raise-dead-02-skill-choice.md) — a clan holds a list of skills, and the Stats tab picks the equipped one · completed

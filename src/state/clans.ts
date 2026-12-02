@@ -7,7 +7,7 @@ import { validateEffect } from "./effects";
 
 // Checks the clan table at startup (REQ-124): at least one clan, and no two share an id. Each clan's attributes are
 // checked too (Clans 02, REQ-128): a known kind, a valid effect, known weapon ids and a multiplier above 0. Every error
-// names the clan. Its skill, if any, must be in the skill table (Clan skills 01, REQ-132).
+// names the clan. Its skills, if any, must be in the skill table, each listed once (Raise Dead 02, REQ-169).
 export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly WeaponDef[] = WEAPONS, skills: readonly SkillDef[] = SKILLS): void {
   if (clans.length === 0) {
     throw new Error("The clan table is empty. Add at least one clan in config/clans.ts.");
@@ -21,9 +21,19 @@ export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly 
     for (const attr of c.attributes ?? []) {
       validateAttribute(attr, c.name, weapons);
     }
-    // Clan skills 01, REQ-132: the clan's skill, when it names one, is in the skill table.
-    if (c.skill !== undefined && !skills.some((s) => s.id === c.skill)) {
-      throw new Error(`Clan ${c.name} in config/clans.ts names the unknown skill "${String(c.skill)}". Add it to config/skills.ts.`);
+    // Raise Dead 02, REQ-169: the clan's skills, when it names any, are a list of known ids with no repeat.
+    if (c.skills !== undefined && !Array.isArray(c.skills)) {
+      throw new Error(`Clan ${c.name} in config/clans.ts needs its skills as a list of skill ids.`);
+    }
+    const named = new Set<string>();
+    for (const id of c.skills ?? []) {
+      if (!skills.some((s) => s.id === id)) {
+        throw new Error(`Clan ${c.name} in config/clans.ts names the unknown skill "${String(id)}". Add it to config/skills.ts.`);
+      }
+      if (named.has(id)) {
+        throw new Error(`Clan ${c.name} in config/clans.ts lists the skill "${id}" twice. Remove the duplicate.`);
+      }
+      named.add(id);
     }
   }
 }
@@ -103,6 +113,11 @@ export function findClan(id: string, clans: readonly Clan[] = CLANS): Clan {
     throw new Error(`Unknown clan "${id}". Name a clan in config/clans.ts.`);
   }
   return found;
+}
+
+// The skill ids a clan's whelps can hold, in order (Raise Dead 02, REQ-169). Empty for a clan with no skill.
+export function clanSkillIds(clan: Pick<Clan, "skills">): readonly string[] {
+  return clan.skills ?? [];
 }
 
 // One joined lobby slot's clan choice (REQ-125). An open slot has none (undefined).

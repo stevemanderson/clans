@@ -2,9 +2,10 @@
 // whelp's progress — stats (level, XP, HP, stat points), inventory (bag and equipment) and gold — and its device, colour and clan.
 // Plain functions with no Phaser import, so a scene can start again with the same party and keep everything in it.
 import { DeviceId, whelpColor } from "./players";
-import { CLANS } from "../config/clans";
+import { Clan, CLANS } from "../config/clans";
 import { START_GOLD } from "../config/items";
-import { findClan } from "./clans";
+import { clanSkillIds, findClan } from "./clans";
+import { interruptSkill, SkillState } from "./skill";
 import { BagStack, createChest, createStartingInventory, Inventory } from "./inventory";
 import { createWhelpStats, WhelpStats } from "./whelpStats";
 
@@ -16,8 +17,8 @@ export interface PartyMember {
   color: number;
   // The clan id picked in the lobby (Clans 01, REQ-127), from config/clans.ts. Set once; it does not change after the lobby.
   clan: string;
-  // The id of the skill in this member's skill slot (Clan skills 01, REQ-133), or null when the slot is empty. Set from the clan
-  // when the member is made; there is no way to change it yet.
+  // The id of the skill in this member's skill slot (Clan skills 01, REQ-133), or null when the slot is empty. The clan's first skill
+  // when the member is made, and later one of the clan's own skills only, chosen on the Stats tab (Raise Dead 02, REQ-170).
   skill: string | null;
   stats: WhelpStats;
   inventory: Inventory;
@@ -38,7 +39,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number, clan: str
     device,
     color: whelpColor(joinIndex),
     clan,
-    skill: found.skill ?? null,
+    skill: clanSkillIds(found)[0] ?? null,
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
     chest: createChest(),
@@ -55,4 +56,25 @@ export function createParty(devices: readonly DeviceId[], clans: readonly string
 // The member for a device, or undefined when that device has not joined the party.
 export function findMember(party: Party, device: DeviceId): PartyMember | undefined {
   return party.find((m) => m.device === device);
+}
+
+// Puts one of the member's clan's skills in its slot (Raise Dead 02, REQ-170). Returns false and changes nothing for a skill that is not
+// in the clan's list, so the slot never holds a skill the clan does not have.
+export function equipSkill(member: PartyMember, skillId: string, clans: readonly Clan[] = CLANS): boolean {
+  if (!clanSkillIds(findClan(member.clan, clans)).includes(skillId)) {
+    return false;
+  }
+  member.skill = skillId;
+  return true;
+}
+
+// Applies the skill picked on the Stats tab when the menu closes (Raise Dead 02, REQ-172, REQ-173). `currentId` is what the whelp holds now.
+// Returns null and changes nothing when nothing was picked, the pick is what it holds already, or the clan does not have it. Otherwise the
+// member's slot takes it and the whelp's skill state is returned, with any charge ended and no cooldown started and a running cooldown kept,
+// so a swap is never a free reset.
+export function swapSkill(member: PartyMember, currentId: string | null, chosenId: string | null, state: SkillState, clans: readonly Clan[] = CLANS): SkillState | null {
+  if (chosenId === null || chosenId === currentId || !equipSkill(member, chosenId, clans)) {
+    return null;
+  }
+  return interruptSkill(state);
 }

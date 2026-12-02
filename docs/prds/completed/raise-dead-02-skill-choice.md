@@ -1,6 +1,6 @@
 # PRD: Raise Dead 02: Skill choice
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A clan names one skill and a whelp holds it for good. The Cursed clan is to have two, Fireball and Raise Dead, and a player must be able to pick between them.
@@ -58,6 +58,11 @@ flowchart LR
 | REQ-172, REQ-173 | In play with the test clan: swap, close, charge the new skill. Swap during a cooldown: the cooldown continues. |
 | REQ-174 | `npm test` passes. |
 | All | `npm run build` passes. Play with the three shipped clans is unchanged. |
+
+### Build notes
+- No shipped clan has two skills yet (Cursed's list holds Fireball only until slice 03 adds Raise Dead), so the Skill row cannot be reached in play in this slice. Its rules are pure and tested: `cycleSkill`, `skillRowText`, `equipSkill` and the clan list check. The Stats tab's drawing is by eye once slice 03 is merged.
+- `equipSkill(member, id, clans?)` takes the clan table as an argument only so tests can use a clan with two skills.
+- The slot's cooldown is the whole whelp's: a swap goes through `interruptSkill`, which keeps a running cooldown and ends a charge with none started.
 
 ### Open Questions
 - **Should the choice survive going to the Academy and back?** It does: the party outlives the scene.

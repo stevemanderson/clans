@@ -11,10 +11,10 @@ import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
 import { SKILLS, SkillDef } from "../src/config/skills";
 import { TOUCH_LAYOUT } from "../src/config/touch";
 import { createAimState, steerAim } from "../src/state/aim";
-import { clanChoiceText, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { clanChoiceText, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
-import { createParty, createPartyMember } from "../src/state/party";
-import { boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
+import { cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
 import { createWhelpStats } from "../src/state/whelpStats";
 import { TILE_SIZE } from "../src/config/map";
 import { rangePx } from "../src/state/weapons";
@@ -70,18 +70,18 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
 
 // REQ-132, REQ-133: a clan names its skill and an unknown id fails with the clan's name. The party slot is filled from the clan.
 {
-  check("Drone's skill is Power Swipe", findClan("drone").skill === "power-swipe");
-  check("Shadow's skill is Lightning", findClan("shadow").skill === "lightning");
-  const unknown = [{ ...CLANS[1], skill: "nope" }];
+  check("Drone's skill is Power Swipe", findClan("drone").skills?.join() === "power-swipe");
+  check("Shadow's skill is Lightning", findClan("shadow").skills?.join() === "lightning");
+  const unknown = [{ ...CLANS[1], skills: ["nope"] }];
   check("a clan naming an unknown skill fails and names the clan", throwsWith(() => validateClans(unknown), "Clan Drone in config/clans.ts names the unknown skill \"nope\""));
-  check("a clan with no skill passes", !throwsWith(() => validateClans([{ ...CLANS[0], skill: undefined }]), ""));
+  check("a clan with no skill passes", !throwsWith(() => validateClans([{ ...CLANS[0], skills: undefined }]), ""));
   const drone = createPartyMember("keyboard", 0, "drone");
   const shadow = createPartyMember("keyboard", 0, "shadow");
   const wanderer = createPartyMember("keyboard", 0, "shadow");
   wanderer.skill = null;
   check("a Drone member's slot holds Power Swipe", drone.skill === "power-swipe");
   check("a Shadow member's slot holds Lightning", shadow.skill === "lightning");
-  check("a clan with no skill leaves the slot empty", findClan("shadow", [{ ...CLANS[0], skill: undefined }]).skill === undefined && wanderer.skill === null);
+  check("a clan with no skill leaves the slot empty", findClan("shadow", [{ ...CLANS[0], skills: undefined }]).skills === undefined && wanderer.skill === null);
   check("createParty fills each slot from its clan", createParty(["keyboard", "pad:0"], ["drone", "shadow"]).map((m) => m.skill).join() === "power-swipe,lightning");
 }
 
@@ -206,7 +206,7 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
 {
   const cursed = findClan("cursed");
   check("Cursed is the third clan", CLANS[2].id === "cursed" && cursed.name === "Cursed");
-  check("Cursed's skill is Fireball", cursed.skill === "fireball");
+  check("Cursed's skill is Fireball", cursed.skills?.[0] === "fireball");
   check("Cursed has no clan attribute yet", cursed.attributes.length === 0);
   check("the shipped clan table passes its check", !throwsWith(() => validateClans(), ""));
   check("a Cursed member's slot holds Fireball", createPartyMember("keyboard", 0, "cursed").skill === "fireball");
@@ -348,6 +348,81 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   const shortHit = boltTargets(origin, shortEnd, creatures, TILE_SIZE);
   check("a creature beyond a wall the bolt stopped at is not hit", shortHit.join() === "0", shortHit.join());
   check("the bolt's damage is the Attack total times 1.5, rounded down", skillDamage(7, 1.5) === 10 && skillDamage(5, 1.5) === 7);
+}
+
+// Raise Dead 02. REQ-169: a clan holds a list of skills, checked at startup.
+{
+  const two = { ...CLANS[2], id: "two", name: "Two", skills: ["fireball", "power-swipe"] };
+  check("the shipped clans each hold one skill", CLANS.every((c) => clanSkillIds(c).length === 1));
+  check("a clan with two known skills passes", !throwsWith(() => validateClans([two]), ""));
+  check("a repeated skill fails and names the clan", throwsWith(() => validateClans([{ ...two, skills: ["fireball", "fireball"] }]), "Clan Two in config/clans.ts lists the skill \"fireball\" twice"));
+  check("an unknown skill in the list fails and names the clan", throwsWith(() => validateClans([{ ...two, skills: ["fireball", "nope"] }]), "Clan Two in config/clans.ts names the unknown skill \"nope\""));
+  check("a skills value that is not a list fails and names the clan", throwsWith(() => validateClans([{ ...two, skills: "fireball" as never }]), "Clan Two"));
+  check("an empty list is a clan with no skill", !throwsWith(() => validateClans([{ ...two, skills: [] }]), "") && clanSkillIds({ skills: [] }).length === 0);
+  check("a missing list is a clan with no skill", clanSkillIds({}).length === 0);
+}
+
+// REQ-170: the equipped skill starts as the clan's first and changes only to the clan's own.
+{
+  const two = { ...CLANS[2], id: "two", name: "Two", skills: ["fireball", "power-swipe"] };
+  const none = { ...CLANS[0], id: "none", name: "None", skills: [] };
+  const clans = [...CLANS, two, none];
+  const member = { ...createPartyMember("keyboard", 0, "cursed"), clan: "two" };
+  check("the first of the clan's skills is the starting one", clanSkillIds(two)[0] === "fireball");
+  check("a skill in the clan's list can be equipped", equipSkill(member, "power-swipe", clans) && member.skill === "power-swipe");
+  check("a skill outside the clan's list is refused and changes nothing", !equipSkill(member, "lightning", clans) && member.skill === "power-swipe");
+  check("an unknown skill id is refused", !equipSkill(member, "nope", clans) && member.skill === "power-swipe");
+  const wanderer = { ...member, clan: "none", skill: null };
+  check("a clan with no skill refuses every skill", !equipSkill(wanderer, "fireball", clans) && wanderer.skill === null);
+  const real = createPartyMember("keyboard", 0, "drone");
+  check("a shipped clan's member can equip its own skill and not another's", equipSkill(real, "power-swipe") && !equipSkill(real, "fireball") && real.skill === "power-swipe");
+  const second = createPartyMember("pad:0", 1, "drone");
+  equipSkill(second, "power-swipe");
+  check("two members keep their own choice", real.skill === second.skill && real !== second);
+}
+
+// REQ-171: cycling wraps at both ends, and the row reads between < and >.
+{
+  const ids = ["a", "b", "c"];
+  check("right goes to the next skill", cycleSkill(ids, "a", 1) === "b");
+  check("left goes to the previous skill", cycleSkill(ids, "c", -1) === "b");
+  check("right past the last wraps to the first", cycleSkill(ids, "c", 1) === "a");
+  check("left past the first wraps to the last", cycleSkill(ids, "a", -1) === "c");
+  check("a current skill that is not listed gives the first", cycleSkill(ids, "z", 1) === "a" && cycleSkill(ids, null, -1) === "a");
+  check("one skill cycles to itself", cycleSkill(["a"], "a", 1) === "a");
+  check("no skills gives none", cycleSkill([], "a", 1) === null);
+  check("the row reads between < and >", skillRowText("Fireball") === "< Fireball >");
+}
+
+// REQ-172: the pick is applied when the menu closes, once, and only if it is a change to one of the clan's own skills.
+{
+  const two = { ...CLANS[2], id: "two", name: "Two", skills: ["fireball", "power-swipe"] };
+  const clans = [...CLANS, two];
+  const member = () => ({ ...createPartyMember("keyboard", 0, "cursed"), clan: "two", skill: "fireball" as string | null });
+  const state = { phase: "charging" as const, chargeSec: 0.5, cooldownSec: 2, blocked: false };
+  const m = member();
+  const out = swapSkill(m, "fireball", "power-swipe", state, clans);
+  check("a changed pick is applied to the slot", out !== null && m.skill === "power-swipe");
+  check("it returns the state with the charge ended and the cooldown kept", out?.phase === "idle" && out.chargeSec === 0 && out.cooldownSec === 2 && out.blocked);
+  const same = member();
+  check("the same pick changes nothing", swapSkill(same, "fireball", "fireball", state, clans) === null && same.skill === "fireball");
+  const refused = member();
+  check("a skill the clan lacks changes nothing", swapSkill(refused, "fireball", "lightning", state, clans) === null && refused.skill === "fireball");
+  check("no pick changes nothing", swapSkill(member(), "fireball", null, state, clans) === null);
+  const empty = { ...member(), skill: null };
+  check("a whelp with an empty slot can be given a skill of its clan", swapSkill(empty, null, "fireball", state, clans) !== null && empty.skill === "fireball");
+}
+
+// REQ-173: a swap keeps the slot's running cooldown and ends a charge with none started.
+{
+  const charging = run({ ...idle(), cooldownSec: 0 }, 2, true).s;
+  const swapped = interruptSkill(charging);
+  check("a swap ends a charge with no cooldown started", swapped.phase === "idle" && swapped.cooldownSec === 0 && swapped.chargeSec === 0);
+  const cooling = { ...idle(), cooldownSec: 3.5 };
+  check("a swap keeps a running cooldown", interruptSkill(cooling).cooldownSec === 3.5);
+  const after = stepSkill(interruptSkill(cooling), DT, false, DEF, true);
+  check("the kept cooldown still counts down after the swap", after.skill.cooldownSec === 3.25);
+  check("a swap needs a fresh press before the next charge", run(interruptSkill(cooling), 40, true).s.phase === "idle");
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);
