@@ -188,6 +188,7 @@ export class LobbyScene extends Phaser.Scene {
     if (next !== this.lastText) {
       this.lastText = next;
       this.text.setText(next);
+      this.fit();
     }
   }
 
@@ -214,6 +215,7 @@ export class LobbyScene extends Phaser.Scene {
     if (next !== this.lastText) {
       this.lastText = next;
       this.text.setText(next);
+      this.fit();
     }
   }
 
@@ -334,10 +336,29 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
+  private width = 0;
+  private height = 0;
+
+  // Wrapped to the screen's width, so a long line never runs outside the viewport, and the type shrinks (to 9 px) until the wrapped text
+  // fits the screen's height, as four seats with a long hint need more room than a small or phone screen has.
   private layout(width: number, height: number): void {
-    const fontPx = Math.max(14, Math.round(Math.min(width, height) * 0.045));
-    // Wrapped to the screen's width, so a long line never runs outside the viewport.
-    this.text.setFontSize(fontPx).setWordWrapWidth(Math.max(60, width - 32)).setPosition(Math.round(width / 2), Math.round(height / 2));
+    this.width = width;
+    this.height = height;
+    this.text.setWordWrapWidth(Math.max(60, width - 32)).setPosition(Math.round(width / 2), Math.round(height / 2));
+    this.fit();
+  }
+
+  private fit(): void {
+    const wrap = Math.max(60, this.width - 32);
+    let px = Math.max(14, Math.round(Math.min(this.width, this.height) * 0.045));
+    for (; px > 9; px--) {
+      const chars = Math.max(10, Math.floor(wrap / (px * 0.6)));
+      const lines = this.lastText.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / chars)), 0);
+      if (lines * px * 1.3 <= this.height - 32) {
+        break;
+      }
+    }
+    this.text.setFontSize(px);
   }
 }
 
