@@ -7,7 +7,6 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 Each series is built one slice at a time, in the order listed.
 
 - [Mystic and Summoner clans](mystic-and-summoner-clans.md) — two more clans: Mystic, a caster with an arcane nova (support magic comes next), and Summoner, who summons slimes to fight beside it · draft
-- [Mystic and Summoner clans 01: Mystic](mystic-and-summoner-clans-01-mystic.md) — the Mystic clan: rose colours, a 25% shorter skill cooldown and Arcane Nova, a full-circle burst · draft
 - [Mystic and Summoner clans 02: Summoner](mystic-and-summoner-clans-02-summoner.md) — the Summoner clan: terracotta colours, 50% longer-lived minions and Summon, which calls slimes to fight beside it · draft
 - [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · draft
 - [Support magic 01: Heal](support-magic-01-heal.md) — Heal: the support skill kind, a ring ahead of the caster, and healing for the whelps in it · draft
@@ -32,4 +31,4 @@ Each series is built one slice at a time, in the order listed.
 
 ## Completed
 
-- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, the Status effects overview and 01 to 03, and the Shop overview and 01 to 03, and Mobile touch controls, Touch hide toggle, Touch one-button combat and Shared one-button combat, No level cap and Menu hold to repeat, and the Clan skills overview and 01 to 03, and the Raise Dead overview and 01 to 03 · completed
+- [Completed PRDs](completed/INDEX.md) — every finished PRD: the Academy POC overview, 01 to 17 and 12b, same-screen multiplayer overview and 01 to 04, standard controls, and the Academy and Trials overview and 01 to 13, the Clans overview and 01 and 02, the Status effects overview and 01 to 03, and the Shop overview and 01 to 03, and Mobile touch controls, Touch hide toggle, Touch one-button combat and Shared one-button combat, No level cap and Menu hold to repeat, and the Clan skills overview and 01 to 03, and the Raise Dead overview and 01 to 03, and Mystic and Summoner clans 01 (Mystic) · completed

@@ -63,7 +63,7 @@ The across-the-series requirements in the overview (REQ-MS-12, REQ-MS-13) apply 
 - Colours and numbers are to confirm on screen and tune in playtesting.
 
 ### Where to start
-Build after [Mystic](mystic-and-summoner-clans-01-mystic.md) has merged.
+Build after [Mystic](completed/mystic-and-summoner-clans-01-mystic.md) has merged.
 - `src/config/skills.ts`: add `SummonSkill` to the `SkillDef` union (line 63), to `SKILL_KINDS` (line 75) and an entry to `SKILLS`. `RaiseSkill` (line 45 on) is the model, including `minionLimit` and `minionLifeSec`.
 - `src/state/skill.ts`: `validateSkills` (line 173) needs a branch for the new kind. TypeScript fails to compile until it has one.
 - `src/scenes/AcademyScene.ts`: `useSkill` (line 893) takes a branch per kind. Copy `raiseDead` (line 942), which makes minions and starts no cooldown when it raises nothing (`refundCooldown`, `src/state/skill.ts:297`). `freeTileNear` (line 1470) finds tiles. `stepMinions` (line 970) and `clearMinionsOf` already handle them.

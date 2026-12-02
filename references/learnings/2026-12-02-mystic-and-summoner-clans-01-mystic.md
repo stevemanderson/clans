@@ -18,4 +18,4 @@
 
 **Not verified by test:** that the scene passes `clanSkillDef(p.clan, p.skillDef)` to `stepSkill` (it needs Phaser), the ring marker on screen, and five clans in the lobby on the narrowest screen.
 
-**Links:** [PRD](../../docs/prds/mystic-and-summoner-clans-01-mystic.md), [Raise Dead 02: Skill choice](2026-12-01-raise-dead-02-skill-choice.md) (a clan's skill list), [Clan skills 03: Shadow Lightning](2026-12-01-clan-skills-03-shadow-lightning.md).
+**Links:** [PRD](../../docs/prds/completed/mystic-and-summoner-clans-01-mystic.md), [Raise Dead 02: Skill choice](2026-12-01-raise-dead-02-skill-choice.md) (a clan's skill list), [Clan skills 03: Shadow Lightning](2026-12-01-clan-skills-03-shadow-lightning.md).

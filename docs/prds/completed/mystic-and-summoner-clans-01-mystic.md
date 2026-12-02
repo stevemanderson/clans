@@ -1,7 +1,6 @@
 # PRD: Mystic and Summoner clans 01: Mystic
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 The game has three clans and all three fight with a single bolt, ball or swipe. There is no caster whose strength is using its skill often, and no clan for the support magic that follows.
 
@@ -9,10 +8,10 @@ The game has three clans and all three fight with a single bolt, ball or swipe. 
 A fourth clan, Mystic, in the lobby. A Mystic whelp has its own colours, cools its skills down faster, and uses Arcane Nova, a burst of arcane magic that hurts every creature around it.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](mystic-and-summoner-clans.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../mystic-and-summoner-clans.md).
 
 ### Product Fit
-The first slice of [Mystic and Summoner clans](mystic-and-summoner-clans.md). It is also the clan [Support magic](support-magic.md) builds on, so it goes first.
+The first slice of [Mystic and Summoner clans](../mystic-and-summoner-clans.md). It is also the clan [Support magic](../support-magic.md) builds on, so it goes first.
 
 ### User Journeys Affected
 The lobby's clan choice gains a fourth entry, and play gains Arcane Nova on the SKILL control. Nothing else changes. See the overview's diagram.
@@ -26,11 +25,11 @@ The lobby's clan choice gains a fourth entry, and play gains Arcane Nova on the 
 
 **Out of scope**
 - Summoner (slice 02).
-- Heal and Haste, which [Support magic](support-magic.md) adds to Mystic's list.
+- Heal and Haste, which [Support magic](../support-magic.md) adds to Mystic's list.
 - Changing the charge time. Only the cooldown is shortened.
 
 ### Requirements
-Copied from the [overview](mystic-and-summoner-clans.md), where the IDs are provisional until built.
+Copied from the [overview](../mystic-and-summoner-clans.md), where the IDs are provisional until built.
 
 - **REQ-MS-1** Mystic is the fourth entry in the clan table, with a body colour and marking colour, checked at startup like every clan.
 - **REQ-MS-2** Mystic's colours are told apart from every other clan's colours, the join colours, the effect colours and the creature colours, by a test.
