@@ -77,6 +77,12 @@ export function stepAutoAim(a: AimState, manualDir: Vec2 | null, targetDir: Vec2
   return moving ? { dir: moving } : a;
 }
 
+// The aim while a skill charges (Clan skills 01, REQ-139): a manual aim wins, then the movement input, and with neither the aim
+// holds. The auto-turn to a close creature and the follow-movement rule are off for the whole charge, since the player is steering.
+export function steerAim(a: AimState, manualDir: Vec2 | null, moveDir: Vec2): AimState {
+  return stepAutoAim(a, manualDir, null, moveDir);
+}
+
 // True when the creature's centre lies inside the cone centred on `aim` (REQ-42). The cone's half-angle is one config value.
 // A creature exactly on the whelp's centre has no direction, so it counts as inside.
 export function inAimCone(aim: Vec2, whelp: Vec2, creature: Vec2): boolean {

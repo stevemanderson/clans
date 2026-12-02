@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Clan skills 01: Skill slot and charge](2026-12-01-clan-skills-01-skill-slot-and-charge.md) — a SKILL control on every device charges the whelp's clan skill (rooted, move input steers, release at full charge uses it); a skill is a tagged union in a table the clan names by id, the slot is a party field, a `blocked` flag makes every charge need a fresh press, and interrupts keep the cooldown · input, touch, config, state, scene, clans, test
 - [Touch hide toggle](2026-12-01-touch-hide-toggle.md) — a HIDE and SHOW button outside TOUCH_LAYOUT; hiding releases every held control (including stored pointer ids) and the state is a pure loadFlag/saveFlag over an injected store · touch, overlay, storage, state
 - [Menu hold to repeat](2026-12-01-menu-hold-to-repeat.md) — a held direction in a menu repeats after 0.35 s every 0.09 s, from InputActions' own per-device clocks (RepeatClocks) so no page changes; a clock starts only on a press made while a menu is up, and the lobby's wrapping clan choice is left out · input, menu, config, test
 - [Five more Trials](2026-12-01-five-more-trials.md) — the Trial table grows to seven with five placeholder maps built from seeded scatter and wall helpers, using only the blob and brute types; checked at startup like the rest · config, trials, maps, test

@@ -71,7 +71,7 @@ flowchart LR
 - **Burn.** A fire effect beside poison, freeze and lightning would suit Fireball, and is a separate piece of work.
 
 ### Where to start
-Build after [Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) has merged.
+Build after [Skill slot and charge](completed/clan-skills-01-skill-slot-and-charge.md) has merged.
 - `src/config/clans.ts:35` (`CLANS`): add the entry after Drone, and set the skill id.
 - `src/config/skills.ts` (new in slice 01): add the kind to the union and the Fireball entry. `validateSkills` takes the new kind.
 - `src/scenes/AcademyScene.ts`: `useSkill` (slice 01) gets a branch per kind. `fireProjectile` (`:828`) and `stepProjectiles` (`:841`) are the model: add a list of live fireballs beside `this.projectiles`, and call the burst where a projectile's step ends. `clearProjectilesOf` (`:926`) clears them on respawn.

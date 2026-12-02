@@ -25,6 +25,9 @@ export interface Clan {
   marking: number;
   // What the clan changes about fighting (Clans 02). The Stats tab lists them.
   attributes: readonly ClanAttribute[];
+  // The id of the skill the clan's whelps hold in their skill slot (Clan skills 01, REQ-132), from config/skills.ts. A clan without
+  // one leaves the slot empty and the SKILL control does nothing for it.
+  skill?: string;
 }
 
 // The first entry is the clan a new lobby slot starts on.
@@ -46,5 +49,6 @@ export const CLANS: readonly Clan[] = [
     color: 0x7a3cc8,
     marking: 0x4a1f80,
     attributes: [{ kind: "weapon-bonus", weapons: ["sword", "pike"], multiplier: 1.5 }],
+    skill: "power-swipe",
   },
 ];

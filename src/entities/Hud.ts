@@ -20,6 +20,8 @@ const CHAR_WIDTH_EM = 0.62;
 const READY_LABEL = "READY";
 const READY_BG_COLOR = 0x4caf50;
 const READY_TEXT_COLOR = "#0b140b";
+// The skill cooldown text (Clan skills 01, REQ-140).
+const SKILL_TEXT_COLOR = "#ffb347";
 // Space between the effect icons, and between them and the READY badge (Status effects 02).
 const EFFECT_ICON_GAP_PX = 2;
 
@@ -36,12 +38,15 @@ export class HudStrip {
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly levelXpText: Phaser.GameObjects.Text;
   private readonly readyText: Phaser.GameObjects.Text;
+  // The skill's cooldown, in the strip's bottom-right corner (Clan skills 01, REQ-140). Empty when the skill is ready.
+  private readonly skillText: Phaser.GameObjects.Text;
   private slot: HudSlot = { x: 0, width: 0 };
   private top = 0;
   private height = 0;
   private compact = false;
   private ready = false;
   private effects: ActiveEffects = {};
+  private skillCooldownSec = 0;
   private model: HudModel | null = null;
   private stats: WhelpStats | null = null;
 
@@ -57,7 +62,8 @@ export class HudStrip {
       .setOrigin(1, 0)
       .setDepth(2)
       .setVisible(false);
-    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText, this.readyText];
+    this.skillText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: SKILL_TEXT_COLOR }).setOrigin(1, 1).setDepth(2).setVisible(false);
+    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText, this.readyText, this.skillText];
   }
 
   // Places the strip in its slot of the band, for the current screen size. Called on create, on resize and when a whelp joins.
@@ -70,7 +76,7 @@ export class HudStrip {
       // The text format depends on the slot width, so rebuild the values now rather than leave the old format up for a frame.
       this.compact = compact;
       if (this.stats) {
-        this.model = hudModel(this.stats, compact, this.ready, this.effects);
+        this.model = hudModel(this.stats, compact, this.ready, this.effects, this.skillCooldownSec);
       }
     }
     this.redraw();
@@ -78,11 +84,12 @@ export class HudStrip {
 
   // Shows the whelp's values for this frame, including whether it stands in the ready area (REQ-80) and the effects on it
   // (Status effects 02, REQ-118). Redraws only when a value changed.
-  update(stats: WhelpStats, ready: boolean, effects: ActiveEffects = {}): void {
+  update(stats: WhelpStats, ready: boolean, effects: ActiveEffects = {}, skillCooldownSec = 0): void {
     this.stats = stats;
     this.ready = ready;
     this.effects = effects;
-    const next = hudModel(stats, this.compact, ready, effects);
+    this.skillCooldownSec = skillCooldownSec;
+    const next = hudModel(stats, this.compact, ready, effects, skillCooldownSec);
     if (this.model && sameModel(this.model, next)) {
       return;
     }
@@ -182,6 +189,13 @@ export class HudStrip {
 
     drawBar(g, left, row1Y + textH + gap, textW, barH, m.hpFraction, HP_COLOR);
     drawBar(g, left, row2Y + textH + gap, textW, barH, m.xpFraction, XP_COLOR);
+
+    // The skill's cooldown in the bottom-right corner, small, while it counts down (REQ-140).
+    if (m.skillText) {
+      this.skillText.setFontSize(Math.max(7, fontPx - 2)).setText(m.skillText).setPosition(x + width - pad, top + h - pad).setVisible(true);
+    } else {
+      this.skillText.setVisible(false);
+    }
   }
 }
 
@@ -214,6 +228,7 @@ function sameModel(a: HudModel, b: HudModel): boolean {
     a.levelXpText === b.levelXpText &&
     a.xpFraction === b.xpFraction &&
     a.ready === b.ready &&
-    a.effects.join() === b.effects.join()
+    a.effects.join() === b.effects.join() &&
+    a.skillText === b.skillText
   );
 }

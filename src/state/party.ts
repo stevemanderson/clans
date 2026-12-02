@@ -16,6 +16,9 @@ export interface PartyMember {
   color: number;
   // The clan id picked in the lobby (Clans 01, REQ-127), from config/clans.ts. Set once; it does not change after the lobby.
   clan: string;
+  // The id of the skill in this member's skill slot (Clan skills 01, REQ-133), or null when the slot is empty. Set from the clan
+  // when the member is made; there is no way to change it yet.
+  skill: string | null;
   stats: WhelpStats;
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
@@ -30,11 +33,12 @@ export type Party = PartyMember[];
 // A new member for a device, with a fresh whelp (starting stats and starting inventory), its join colour and its clan.
 export function createPartyMember(device: DeviceId, joinIndex: number, clan: string = CLANS[0].id): PartyMember {
   // An unknown clan id fails here, when the party is built, not later when the Academy draws the whelp.
-  findClan(clan);
+  const found = findClan(clan);
   return {
     device,
     color: whelpColor(joinIndex),
     clan,
+    skill: found.skill ?? null,
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
     chest: createChest(),

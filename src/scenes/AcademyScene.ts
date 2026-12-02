@@ -23,6 +23,7 @@ import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
 import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
+import { SkillCharge } from "../entities/SkillCharge";
 import { Whelp } from "../entities/Whelp";
 import { DeviceFrame, InputActions } from "../input/InputActions";
 import {
@@ -34,7 +35,11 @@ import {
   isInContact,
   stepCreature,
 } from "../state/creature";
-import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim } from "../state/aim";
+import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
+import { chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
+import { SkillDef } from "../config/skills";
+import { TOUCH_DEVICE } from "../config/players";
+import { touchControls } from "../input/TouchControls";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
 import { createProjectile, ProjectileState, stepProjectile } from "../state/projectile";
 import { rangePx, validateWeapons } from "../state/weapons";
@@ -93,6 +98,11 @@ interface Player {
   attack: AttackState;
   aim: AimState;
   respawn: RespawnTimer;
+  // The equipped skill from the party member's slot (Clan skills 01, REQ-133), or null when it is empty, with its charge state and
+  // the meter and aim marker drawn while it charges (REQ-142).
+  skillDef: SkillDef | null;
+  skill: SkillState;
+  charge: SkillCharge;
 }
 
 // One spit projectile in flight, with the whelp that fired it, so a hit gives that whelp the kill credit (PRD 14).
@@ -300,6 +310,7 @@ export class AcademyScene extends Phaser.Scene {
     validateMoveSpeed();
     validateEnemyTypes();
     validateWeapons();
+    validateSkills();
     validateItems();
     validateTrials();
     validateShopConfig();
@@ -341,7 +352,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -368,7 +379,8 @@ export class AcademyScene extends Phaser.Scene {
     // order (Academy and Trials 03, REQ-76); otherwise, on the open tile nearest the map's start tile.
     this.party.forEach((member, i) => {
       const tile = this.map.dorms ? this.map.dorms.find((d) => d.owner === i)!.spawn : this.freeTileNear(spawn);
-      this.players.push(newPlayer(i, member, this.addWhelp(tile, member)));
+      this.players.push(newPlayer(i, member, this.addWhelp(tile, member), new SkillCharge(this)));
+      this.hudCamera.ignore(this.players[i].charge.objects);
     });
     this.readyStates = this.players.map(() => createReadyState());
     this.readyFlags = this.players.map(() => false);
@@ -393,6 +405,7 @@ export class AcademyScene extends Phaser.Scene {
     // While the Trial select menu is open, nothing else runs, and neither the pause menu nor a chest can open
     // (Academy and Trials 07, REQ-81, edge cases).
     if (this.phase === "trialSelect") {
+      this.interruptSkills();
       this.actions.setMenuOpen(true);
       this.updateTrialSelect();
       return;
@@ -400,6 +413,7 @@ export class AcademyScene extends Phaser.Scene {
     // The Countdown phase (Academy and Trials 08, REQ-83) also freezes play; a cancel returns to Trial select
     // rather than the Academy, so it is kept separate from the trialSelect branch above.
     if (this.phase === "countdown") {
+      this.interruptSkills();
       this.actions.setMenuOpen(true);
       this.updateCountdown(dtSec);
       return;
@@ -407,6 +421,7 @@ export class AcademyScene extends Phaser.Scene {
     // The results and failure screens hold play still, and the pause menu can't open over them, since this returns
     // before the menu gate (Academy and Trials 12, edge cases). The Trial timer stops with them.
     if (this.phase === "results" || this.phase === "failed") {
+      this.interruptSkills();
       this.actions.setMenuOpen(true);
       this.updateResults();
       return;
@@ -416,6 +431,7 @@ export class AcademyScene extends Phaser.Scene {
     // (PRD 09, REQ-27; Academy and Trials 05, REQ-79; Shop 02, REQ-108). Each gets the opener's presses, so it
     // responds only to that device (REQ-36), and only one of them is ever open at once.
     if (this.updateMenu() || this.updateChest() || this.updateShop()) {
+      this.interruptSkills();
       this.actions.setMenuOpen(true);
       return;
     }
@@ -489,6 +505,7 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory, owner.clan);
     this.menuContext.seen = this.seen;
     this.menuContext.clan = owner.clan;
+    this.menuContext.skill = owner.skillDef;
     this.menuContext.gold = findMember(this.party, owner.device)?.gold ?? START_GOLD;
     this.menu.openMenu();
   }
@@ -741,19 +758,82 @@ export class AcademyScene extends Phaser.Scene {
       }
       const frame = this.actions.frame(p.device);
       if (!frame) {
+        // An unplugged joystick leaves its whelp in place (REQ-37), and ends any charge it had (Clan skills 01, REQ-141).
+        p.skill = interruptSkill(p.skill);
+        p.charge.hide();
         continue;
       }
-      if (!fx.stalled) {
+      // The skill's charge steps first: a whelp that charges or has a ready skill is rooted this frame (Clan skills 01, REQ-136, REQ-138).
+      // A stalled whelp, and any whelp on a safe map, cannot charge, and a charge in progress ends with no cooldown (REQ-141, REQ-143).
+      const skillUsed = this.stepPlayerSkill(p, frame, dtSec, !fx.stalled);
+      const rooted = isCharging(p.skill);
+      if (!fx.stalled && !rooted) {
         p.whelp.move(frame.move, dtSec, this.whelpBlocked, fx.speedFactor);
       }
       // One aim for every device: a manual aim (a stick, a drag on ATTACK, or the mouse while it is in use), else the nearest creature
-      // in reach, else the way the whelp moves (shared-one-button-combat REQ-1).
+      // in reach, else the way the whelp moves (shared-one-button-combat REQ-1). While a skill charges the move input steers instead,
+      // and the auto-turn is off (REQ-139).
       const reach = rangePx(whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan).range);
       const manual = frame.stickAim ?? (frame.pointer ? mouseAimDir(p.whelp.position, frame.pointer) : null);
-      p.aim = stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
-      // A stalled whelp cannot swing, but its weapon cooldown still runs down.
-      this.swing(p, frame, dtSec, fx.stalled);
+      // The frame the skill is used still steers, so it goes where the marker pointed and not to a close creature.
+      p.aim = rooted || skillUsed
+        ? steerAim(p.aim, manual, frame.move)
+        : stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
+      if (skillUsed && p.skillDef) {
+        this.useSkill(p, p.skillDef);
+      }
+      this.showSkillCharge(p);
+      // A stalled or charging whelp cannot swing, but its weapon cooldown still runs down (REQ-138).
+      this.swing(p, frame, dtSec, fx.stalled || rooted);
       this.useFixture(p, frame);
+    }
+  }
+
+  // Steps one whelp's skill charge for this frame and returns true on the frame it is used (Clan skills 01, REQ-136 to REQ-141, REQ-143).
+  // A whelp with an empty skill slot does nothing.
+  private stepPlayerSkill(p: Player, frame: DeviceFrame, dtSec: number, notStalled: boolean): boolean {
+    if (!p.skillDef) {
+      return false;
+    }
+    const step = stepSkill(p.skill, dtSec, frame.down.has("skill"), p.skillDef, notStalled && !this.map.safe);
+    p.skill = step.skill;
+    return step.used;
+  }
+
+  // Draws the charge meter and aim marker while the skill charges, and hides them otherwise (REQ-142).
+  private showSkillCharge(p: Player): void {
+    if (!p.skillDef || !isCharging(p.skill)) {
+      p.charge.hide();
+      return;
+    }
+    p.charge.show(p.whelp.position, p.aim.dir, chargeFraction(p.skill, p.skillDef), p.skill.phase === "ready", rangePx(p.skillDef.reachTiles));
+  }
+
+  // Ends every whelp's charge when play freezes under a menu, a page or a phase (REQ-141). The cooldown that was running is kept, and
+  // the button must be let go before the next charge.
+  private interruptSkills(): void {
+    for (const p of this.players) {
+      p.skill = interruptSkill(p.skill);
+      p.charge.hide();
+    }
+  }
+
+  // Uses the whelp's skill along its aim (REQ-144). A sweep hits every living creature in its arc for the Attack total times the
+  // multiplier, rolling the weapon's effect and the clan's effects as a normal hit, and credits the whelp for kills. The arc is drawn
+  // at the skill's reach, so it shows how far it goes, hit or miss. Whatever the weapon, melee or ranged.
+  private useSkill(p: Player, skill: SkillDef): void {
+    const totals = whelpTotals(p.whelp.stats, p.whelp.inventory, p.clan);
+    const weapon = equippedWeapon(p.whelp.inventory);
+    const reach = rangePx(skill.reachTiles);
+    const dir = p.aim.dir;
+    const reachEnd = { x: p.whelp.position.x + dir.x * reach, y: p.whelp.position.y + dir.y * reach };
+    playSwingArc(this, p.whelp.position, reachEnd, reach, this.hudCamera, (skill.halfAngleDeg * Math.PI) / 180);
+    const damage = skillDamage(totals.attack, skill.multiplier);
+    for (const target of sweepTargets(p.whelp.position, dir, this.creatureStates, reach, skill.halfAngleDeg)) {
+      this.hitCreature(target, damage);
+      this.creatures[target].flash();
+      this.frameHits.push({ creature: target, by: p.whelp });
+      this.applyHitEffects(target, [weapon.effect, ...clanHitEffects(p.clan)], p.whelp);
     }
   }
 
@@ -1046,6 +1126,9 @@ export class AcademyScene extends Phaser.Scene {
       if (p.respawn === null && p.whelp.stats.hp <= 0) {
         p.respawn = WHELP_RESPAWN_SEC;
         p.attack = createAttackState();
+        // A downed whelp's charge ends with no cooldown started, and a running cooldown is kept, so dying is no free reset (REQ-141).
+        p.skill = interruptSkill(p.skill);
+        p.charge.hide();
         p.whelp.setDown(true);
         // A down whelp carries no effects, so it respawns clean (Status effects 02, edge cases).
         p.effects = NO_EFFECTS;
@@ -1124,6 +1207,7 @@ export class AcademyScene extends Phaser.Scene {
     restoreFullHp(p.whelp.stats);
     this.clearProjectilesOf(p.whelp);
     p.respawn = null;
+    p.skill = interruptSkill(p.skill);
     p.whelp.setDown(false);
     p.effects = NO_EFFECTS;
   }
@@ -1178,8 +1262,13 @@ export class AcademyScene extends Phaser.Scene {
   // area (Academy and Trials 06, REQ-80), with the re-enter rule applied (Academy and Trials 07, REQ-82),
   // computed once a frame by computeReady().
   private updateHud(): void {
+    // The touch SKILL button dims while its skill cools down, and is restored the frame it is ready (Clan skills 01, REQ-135).
+    const touchPlayer = this.players.find((p) => p.device === TOUCH_DEVICE && p.skillDef);
+    if (touchPlayer) {
+      touchControls()?.setCooling("skill", touchPlayer.skill.cooldownSec > 0);
+    }
     this.hudStrips.forEach((strip, i) => {
-      strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false, this.players[i]?.effects);
+      strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false, this.players[i]?.effects, this.players[i]?.skill.cooldownSec ?? 0);
     });
   }
 
@@ -1258,8 +1347,21 @@ export class AcademyScene extends Phaser.Scene {
   }
 }
 
-function newPlayer(owner: number, member: PartyMember, whelp: Whelp): Player {
-  return { device: member.device, owner, clan: findClan(member.clan), effects: NO_EFFECTS, whelp, attack: createAttackState(), aim: createAimState(), respawn: null };
+function newPlayer(owner: number, member: PartyMember, whelp: Whelp, charge: SkillCharge): Player {
+  const skillDef = member.skill === null ? null : findSkill(member.skill);
+  return {
+    device: member.device,
+    owner,
+    clan: findClan(member.clan),
+    effects: NO_EFFECTS,
+    whelp,
+    attack: createAttackState(),
+    aim: createAimState(),
+    respawn: null,
+    skillDef,
+    skill: createSkillState(),
+    charge,
+  };
 }
 
 // The world point at the centre of a tile.

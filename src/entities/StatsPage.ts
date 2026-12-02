@@ -64,6 +64,10 @@ export class StatsPage implements MenuPage {
     const resistLines = EFFECT_KINDS.map((kind) => `${NO_CURSOR_MARK}${resistLine(kind, gear.resist[kind])}`);
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
     const clanLines = [`Clan: ${this.context.clan.name}`, ...clanAttributeLines(this.context.clan).map((l) => `  ${l}`)];
+    // The equipped skill under the clan's attributes, or nothing when the slot is empty (Clan skills 01, REQ-133).
+    if (this.context.skill) {
+      clanLines.push(`Skill: ${this.context.skill.name}`);
+    }
     const lines = [...clanLines, "", ...statLines, rangeLine, ...effectLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };

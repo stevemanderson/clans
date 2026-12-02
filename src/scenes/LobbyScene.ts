@@ -7,6 +7,7 @@ import { canJoin, canStart, DeviceId } from "../state/players";
 import { createParty } from "../state/party";
 import { CLANS } from "../config/clans";
 import { ClanChoice, clanChoiceText, stepClanChoice, validateClans } from "../state/clans";
+import { validateSkills } from "../state/skill";
 
 // One joined device in the lobby. Its label is what the slot shows, and its choice is the clan it is on and whether
 // it is locked (Clans 01, REQ-125).
@@ -34,6 +35,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     // The clan table is checked before the lobby offers it (Clans 01, REQ-124).
+    validateSkills();
     validateClans();
     this.joined = [];
     this.messageSec = 0;

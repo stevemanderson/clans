@@ -2,12 +2,13 @@
 import { Clan, CLAN_ATTRIBUTE_KINDS, ClanAttribute, CLANS } from "../config/clans";
 import { EffectDef, EFFECT_VERBS } from "../config/effects";
 import { WEAPONS, WeaponDef } from "../config/weapons";
+import { SKILLS, SkillDef } from "../config/skills";
 import { validateEffect } from "./effects";
 
 // Checks the clan table at startup (REQ-124): at least one clan, and no two share an id. Each clan's attributes are
 // checked too (Clans 02, REQ-128): a known kind, a valid effect, known weapon ids and a multiplier above 0. Every error
-// names the clan.
-export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly WeaponDef[] = WEAPONS): void {
+// names the clan. Its skill, if any, must be in the skill table (Clan skills 01, REQ-132).
+export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly WeaponDef[] = WEAPONS, skills: readonly SkillDef[] = SKILLS): void {
   if (clans.length === 0) {
     throw new Error("The clan table is empty. Add at least one clan in config/clans.ts.");
   }
@@ -19,6 +20,10 @@ export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly 
     seen.add(c.id);
     for (const attr of c.attributes ?? []) {
       validateAttribute(attr, c.name, weapons);
+    }
+    // Clan skills 01, REQ-132: the clan's skill, when it names one, is in the skill table.
+    if (c.skill !== undefined && !skills.some((s) => s.id === c.skill)) {
+      throw new Error(`Clan ${c.name} in config/clans.ts names the unknown skill "${String(c.skill)}". Add it to config/skills.ts.`);
     }
   }
 }

@@ -43,6 +43,7 @@ export class TouchControls {
   private readonly vectors: Record<StickRole, Vec2> = { move: ZERO };
   // The drag on the button that aims: the thumb's offset from where it touched, as a length 0 to 1 (touch-one-button-combat REQ-4).
   private aimDrag: Vec2 = ZERO;
+  private readonly buttons = new Map<ActionName, HTMLElement>();
   private readonly held = new Set<ActionName>();
   private readonly latched = new Set<ActionName>();
   // One reset per stick and button: lets go of its touch so it takes the next one, whatever happened to the last.
@@ -81,6 +82,11 @@ export class TouchControls {
     const down = new Set<ActionName>([...this.held, ...this.latched]);
     this.latched.clear();
     return { move: this.vectors.move, aim: this.aimDrag, down };
+  }
+
+  // Dims a button while its skill is cooling down, and restores it after (Clan skills 01, REQ-135). It stays pressable.
+  setCooling(action: ActionName, cooling: boolean): void {
+    this.buttons.get(action)?.classList.toggle("cooling", cooling);
   }
 
   // Lets go of every stick and button without firing anything: nothing stays held and no tap is latched.
@@ -185,6 +191,7 @@ export class TouchControls {
     el.className = "touch-button";
     el.textContent = c.text;
     this.place(el, c);
+    this.buttons.set(c.action, el);
 
     let pointerId: number | null = null;
     // Where the thumb touched down and how far is full deflection, for a button that aims (REQ-4). The pointer is captured, so a

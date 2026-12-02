@@ -46,12 +46,14 @@ export interface HudModel {
   ready: boolean;
   // The effects on the whelp, in EFFECT_KINDS order (Status effects 02, REQ-118). The strip shows one icon for each.
   effects: EffectKind[];
+  // The skill's cooldown as the strip shows it, e.g. "SKILL 3s", or empty when it is ready or the whelp has none (Clan skills 01, REQ-140).
+  skillText: string;
 }
 
 // Derives a whelp's HUD values from its state. Read every frame, so a change shows the same frame.
 // At the cap the XP bar is full and the text reads MAX in place of the next threshold (PRD 08).
 // `compact` gives the short text for a narrow slot (PRD 02): "HP 12/20" and "Lv2 30/60".
-export function hudModel(stats: WhelpStats, compact = false, ready = false, active: ActiveEffects = {}): HudModel {
+export function hudModel(stats: WhelpStats, compact = false, ready = false, active: ActiveEffects = {}, skillCooldownSec = 0): HudModel {
   const effects = EFFECT_KINDS.filter((k) => active[k] !== undefined);
   const next = xpToNextLevel(stats.level);
   const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
@@ -63,6 +65,7 @@ export function hudModel(stats: WhelpStats, compact = false, ready = false, acti
     xpFraction: fraction(stats.xp, next),
     ready,
     effects,
+    skillText: skillCooldownSec > 0 ? `SKILL ${Math.ceil(skillCooldownSec)}s` : "",
   };
 }
 

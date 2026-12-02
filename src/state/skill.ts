@@ -1,0 +1,151 @@
+// Skill rules (Clan skills 01). Pure functions with no Phaser import, so they can be checked without a renderer.
+// The charge is a small state machine stepped once a frame per whelp: hold SKILL to charge, release when ready to use it.
+// Nothing here names a device or a key: the input layer says whether the skill control is held (REQ-145).
+import { SKILL_KINDS, SKILLS, SkillDef } from "../config/skills";
+import { isInAttackRange } from "./combat";
+import { unitOrNull } from "./aim";
+import { Vec2 } from "./movement";
+
+export type SkillPhase = "idle" | "charging" | "ready";
+
+export interface SkillState {
+  phase: SkillPhase;
+  // Seconds held so far while charging; the full charge time once ready; zero when idle.
+  chargeSec: number;
+  // Seconds until a charge can start again. Zero means it can start now (REQ-140).
+  cooldownSec: number;
+  // True after a charge was cancelled by an interrupt, or a press was made on cooldown, or the button was already held when
+  // the state was made. A charge starts only from a fresh press, so it stays set until the button is let go (edge cases).
+  blocked: boolean;
+}
+
+export interface SkillStep {
+  skill: SkillState;
+  // True on the frame a ready skill is released: the scene uses it now (REQ-137).
+  used: boolean;
+}
+
+// A new whelp, or one that has just respawned, is idle with no cooldown. It is blocked, so a button held from the last scene
+// or through the respawn does not start a charge.
+export function createSkillState(): SkillState {
+  return { phase: "idle", chargeSec: 0, cooldownSec: 0, blocked: true };
+}
+
+// A charge ended by something other than the player (REQ-141): back to idle with no cooldown started, and the cooldown that was
+// running kept. The button must be let go before the next charge.
+export function interruptSkill(s: SkillState): SkillState {
+  return { phase: "idle", chargeSec: 0, cooldownSec: s.cooldownSec, blocked: true };
+}
+
+// Advances the skill one frame (REQ-136, REQ-137, REQ-140, REQ-141). `held` is whether SKILL is down. `canCharge` is false while the
+// whelp is stalled, down or on a map that has no skills, and ends any charge with no cooldown.
+export function stepSkill(s: SkillState, dtSec: number, held: boolean, def: Pick<SkillDef, "chargeSec" | "cooldownSec">, canCharge: boolean): SkillStep {
+  const cooldownSec = Math.max(0, s.cooldownSec - dtSec);
+  if (!canCharge) {
+    return { skill: { phase: "idle", chargeSec: 0, cooldownSec, blocked: held }, used: false };
+  }
+  if (!held) {
+    // Let go: a ready charge is used and starts the cooldown, a short one is cancelled for free, and the block is lifted.
+    if (s.phase === "ready") {
+      return { skill: { phase: "idle", chargeSec: 0, cooldownSec: def.cooldownSec, blocked: false }, used: true };
+    }
+    return { skill: { phase: "idle", chargeSec: 0, cooldownSec, blocked: false }, used: false };
+  }
+  if (s.phase === "idle") {
+    // A press while blocked or cooling down is ignored, and not queued for when the cooldown ends.
+    if (s.blocked || cooldownSec > 0) {
+      return { skill: { phase: "idle", chargeSec: 0, cooldownSec, blocked: true }, used: false };
+    }
+    return { skill: chargeTo(0 + dtSec, cooldownSec, def.chargeSec), used: false };
+  }
+  return { skill: chargeTo(s.chargeSec + dtSec, cooldownSec, def.chargeSec), used: false };
+}
+
+function chargeTo(chargeSec: number, cooldownSec: number, fullSec: number): SkillState {
+  if (chargeSec >= fullSec) {
+    return { phase: "ready", chargeSec: fullSec, cooldownSec, blocked: false };
+  }
+  return { phase: "charging", chargeSec, cooldownSec, blocked: false };
+}
+
+// True while the whelp is held in place by its skill (REQ-138).
+export function isCharging(s: SkillState): boolean {
+  return s.phase !== "idle";
+}
+
+// How full the charge is, 0 to 1, for the meter (REQ-142).
+export function chargeFraction(s: SkillState, def: Pick<SkillDef, "chargeSec">): number {
+  return def.chargeSec > 0 ? Math.min(1, s.chargeSec / def.chargeSec) : 1;
+}
+
+// Indices of every living creature within `reachPx` of the whelp and inside the arc of `halfAngleDeg` either side of `aim` (REQ-144).
+// A creature on the whelp's own centre has no direction and counts as inside, as in the attack's cone. The edge counts as in.
+export function sweepTargets(
+  whelp: Vec2,
+  aim: Vec2,
+  creatures: ReadonlyArray<{ position: Vec2; defeated: boolean }>,
+  reachPx: number,
+  halfAngleDeg: number,
+): number[] {
+  const minCos = Math.cos((halfAngleDeg * Math.PI) / 180) - 1e-9;
+  const out: number[] = [];
+  creatures.forEach((c, i) => {
+    if (c.defeated || !isInAttackRange(whelp, c.position, reachPx)) {
+      return;
+    }
+    const to = unitOrNull({ x: c.position.x - whelp.x, y: c.position.y - whelp.y });
+    if (!to || aim.x * to.x + aim.y * to.y >= minCos) {
+      out.push(i);
+    }
+  });
+  return out;
+}
+
+// The damage of a skill: the Attack total times the multiplier, rounded down (REQ-144).
+export function skillDamage(attackTotal: number, multiplier: number): number {
+  return Math.floor(attackTotal * multiplier);
+}
+
+// Checks the skill table at startup, so a bad entry fails at startup and not in play (REQ-131). Every error names the skill.
+export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
+  const ids = new Set<string>();
+  for (const s of table) {
+    const owner = `Skill ${s.name ?? s.id} in config/skills.ts`;
+    if (!SKILL_KINDS.includes(s.kind)) {
+      throw new Error(`${owner} has an unknown kind "${String(s.kind)}". Use ${SKILL_KINDS.map((k) => `"${k}"`).join(" or ")}.`);
+    }
+    if (ids.has(s.id)) {
+      throw new Error(`Two skills share the id "${s.id}". Fix config/skills.ts.`);
+    }
+    ids.add(s.id);
+    if (typeof s.name !== "string" || s.name === "") {
+      throw new Error(`Skill "${s.id}" in config/skills.ts has no name.`);
+    }
+    if (!(s.chargeSec > 0) || !Number.isFinite(s.chargeSec)) {
+      throw new Error(`${owner} needs a charge time above zero.`);
+    }
+    if (!(s.cooldownSec >= 0) || !Number.isFinite(s.cooldownSec)) {
+      throw new Error(`${owner} needs a cooldown of zero or more.`);
+    }
+    if (s.kind === "sweep") {
+      if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
+        throw new Error(`${owner} needs a damage multiplier above zero.`);
+      }
+      if (!(s.reachTiles > 0) || !Number.isFinite(s.reachTiles)) {
+        throw new Error(`${owner} needs a reach above zero.`);
+      }
+      if (!(s.halfAngleDeg > 0 && s.halfAngleDeg <= 180)) {
+        throw new Error(`${owner} needs a half-angle above 0 and up to 180 degrees.`);
+      }
+    }
+  }
+}
+
+// The skill with this id. Throws when there is none, which the clan check rules out at startup.
+export function findSkill(id: string, table: readonly SkillDef[] = SKILLS): SkillDef {
+  const skill = table.find((s) => s.id === id);
+  if (!skill) {
+    throw new Error(`No skill "${id}" in config/skills.ts.`);
+  }
+  return skill;
+}

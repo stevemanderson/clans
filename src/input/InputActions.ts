@@ -19,7 +19,7 @@ import { stepMouseHold } from "../state/aim";
 import { length, Vec2 } from "../state/movement";
 
 const DIRECTIONS: readonly DirectionAction[] = ["up", "down", "left", "right"];
-const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
+const BUTTON_ACTIONS: readonly ButtonAction[] = ["attack", "skill", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
 
 // One device's input for this frame (same-screen-multiplayer-01). Game logic reads these, never a key name or button index.
 export interface DeviceFrame {
@@ -74,6 +74,8 @@ export class InputActions {
       this.keys[name] = KEYBOARD_BINDINGS[name].map((key) => keyboard.addKey(key));
     }
     this.canvas = scene.game.canvas;
+    // The right button is a game control, so the browser's context menu must not open over the canvas (Clan skills 01, REQ-134).
+    scene.input.mouse?.disableContextMenu();
     // A pointer already over the canvas when the scene starts fires no pointerenter, so read its state now.
     this.pointerOnCanvas = this.canvas.matches(":hover");
     this.canvas.addEventListener("pointerenter", this.onPointerEnter);
@@ -89,6 +91,10 @@ export class InputActions {
   }
 
   private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
+    // A right press is the skill, held in keyboardSource, and is not a click on a menu or a tap (Clan skills 01, REQ-134).
+    if (pointer.button === 2) {
+      return;
+    }
     const point = { x: pointer.x, y: pointer.y };
     // With touch controls on, a touch is the touch device's tap and never a mouse click. Without them it stays as it was.
     if (pointer.wasTouch && touchControls()) {
@@ -187,6 +193,10 @@ export class InputActions {
     const down = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
     if (mouse && pointer.leftButtonDown()) {
       down.add("attack");
+    }
+    // The right button is the skill on the keyboard device (Clan skills 01, REQ-134).
+    if (mouse && pointer.rightButtonDown()) {
+      down.add("skill");
     }
     return {
       move: this.keyboardDirection(),

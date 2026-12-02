@@ -9,13 +9,20 @@ const ARC_LINE_PX = 2;
 const ARC_MS = 160;
 const ARC_DEPTH = 11;
 
-// Plays one swing arc from `from` toward `to`, at `reachPx` from `from`, then removes it. The HUD camera ignores it, as for every map-space object.
-export function playSwingArc(scene: Phaser.Scene, from: Vec2, to: Vec2, reachPx: number, hudCamera: Phaser.Cameras.Scene2D.Camera): void {
+// Plays one swing arc from `from` toward `to`, at `reachPx` from `from`, then removes it. A wide skill passes its own half-angle. The HUD camera ignores it, as for every map-space object.
+export function playSwingArc(
+  scene: Phaser.Scene,
+  from: Vec2,
+  to: Vec2,
+  reachPx: number,
+  hudCamera: Phaser.Cameras.Scene2D.Camera,
+  halfAngleRad = ARC_HALF_ANGLE,
+): void {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const g = scene.add.graphics().setDepth(ARC_DEPTH);
   g.lineStyle(ARC_LINE_PX, ARC_COLOR, 1);
   g.beginPath();
-  g.arc(from.x, from.y, reachPx, angle - ARC_HALF_ANGLE, angle + ARC_HALF_ANGLE, false);
+  g.arc(from.x, from.y, reachPx, angle - halfAngleRad, angle + halfAngleRad, false);
   g.strokePath();
   hudCamera.ignore(g);
   scene.tweens.add({ targets: g, alpha: 0, duration: ARC_MS, onComplete: () => g.destroy() });

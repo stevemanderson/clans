@@ -25,7 +25,7 @@ function check(name: string, ok: boolean, detail = ""): void {
 
 const SN30 = "8Bitdo SN30 Pro (Vendor: 2dc8 Product: 6101)";
 const STANDARD = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
-const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
+const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "skill", "menu", "confirm", "cancel", "tabPrev", "tabNext"];
 
 // REQ-5: keyboard bindings keep their current values.
 {
@@ -35,6 +35,7 @@ const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "menu", 
     left: ["LEFT", "A"],
     right: ["RIGHT", "D"],
     attack: ["SPACE", "J"],
+    skill: ["K"],
     menu: ["ESC", "I"],
     confirm: ["ENTER", "E"],
     cancel: ["X", "BACKSPACE"],

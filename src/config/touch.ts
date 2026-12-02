@@ -34,6 +34,8 @@ export type TouchControl = TouchStick | TouchButton;
 export const TOUCH_LAYOUT: readonly TouchControl[] = [
   { kind: "stick", role: "move", side: "left", edge: 3, lift: 3, size: 30 },
   { kind: "button", action: "attack", text: "ATTACK", side: "right", edge: 4, lift: 3, size: 28, aims: true },
+  // The skill button (Clan skills 01, REQ-135): above ATTACK and much smaller, with no drag to aim, since the move stick steers a charge.
+  { kind: "button", action: "skill", text: "SKILL", side: "right", edge: 8, lift: 33, size: 16 },
   { kind: "button", action: "confirm", text: "USE", side: "right", edge: 36, lift: 5, size: 15 },
   { kind: "button", action: "cancel", text: "BACK", side: "right", edge: 36, lift: 22, size: 12 },
   { kind: "button", action: "menu", text: "MENU", side: "left", edge: 3, lift: 36, size: 12 },

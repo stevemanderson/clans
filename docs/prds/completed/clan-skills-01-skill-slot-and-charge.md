@@ -1,6 +1,6 @@
 # PRD: Clan skills 01: Skill slot and charge
 
-Status: draft. 2026-12-01
+Status: completed. 2026-12-01
 
 ### Problem
 A whelp has one attack button and nothing else to press. There is nowhere for a clan's signature move to live.
@@ -12,7 +12,7 @@ A second button, SKILL, on keyboard, mouse, pad and touch. Holding it charges th
 - **All players**, on any device. Drone players get the first skill.
 
 ### Product Fit
-The first step of [Clan skills](clan-skills.md). Reuses the one-button aim rules ([Shared one-button combat](completed/shared-one-button-combat.md)) and the clan table ([Clans](completed/clans.md)).
+The first step of [Clan skills](../clan-skills.md). Reuses the one-button aim rules ([Shared one-button combat](shared-one-button-combat.md)) and the clan table ([Clans](clans.md)).
 
 ### User Journeys Affected
 Play only. Menus, the lobby and every other control are unchanged.
@@ -39,7 +39,7 @@ stateDiagram-v2
 **Out of scope**
 - Choosing or changing skills. The slot is filled from the clan when it is locked in the lobby.
 - Fireball, Lightning and Cursed (slices 02 and 03).
-- Remapping the new key (see [Control remapping](controls-remap.md)).
+- Remapping the new key (see [Control remapping](../controls-remap.md)).
 
 ### Requirements
 - **REQ-131 Skill table.** Skills are one config table (`src/config/skills.ts`), checked at startup, every error naming the skill. A skill has an id, a name, a charge time in seconds, a cooldown in seconds, and a kind with its own fields. Slice 01 has one kind, `sweep`: a damage multiplier on the whelp's Attack total, a reach in tiles and a half-angle in degrees.
@@ -78,6 +78,11 @@ stateDiagram-v2
 | REQ-142 | By eye: meter, ready look and marker appear, follow the whelp and disappear. |
 | REQ-144, REQ-145 | Tests: targets in and out of the arc and reach, rounding, rolled effects. In play: a swipe at three blobs hits all three for double damage. |
 | All | `npm test` and `npm run build` pass. Play with ATTACK alone is unchanged. |
+
+### Build notes
+- A downed whelp keeps its running cooldown (it is not a free reset), and its charge ends with none started.
+- The skill used on release goes where the marker pointed: the frame it is used still steers, and does not turn to a close creature.
+- The touch button's dim is set once a frame from the cooldown, so it clears after a respawn.
 
 ### Open Questions
 - **Release before full.** This draft cancels with no cost. The alternatives are a weaker use scaled by the charge, or a cancel that still starts the cooldown.

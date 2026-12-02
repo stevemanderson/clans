@@ -58,3 +58,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Shared one-button combat](shared-one-button-combat.md) — keyboard and pad aim by the touch rules: a manual aim while used, else the nearest creature in reach, else the movement · completed
 - [No level cap](no-level-cap.md) — a whelp keeps levelling past level 3, with a fixed XP step per level beyond the table · completed
 - [Menu hold to repeat](menu-hold-to-repeat.md) — holding a direction in a menu keeps stepping the cursor after a short delay · completed
+- [Clan skills 01: Skill slot and charge](clan-skills-01-skill-slot-and-charge.md) — the SKILL control on every device, a skill table and slot filled from the clan, hold to charge rooted and steer, and Drone's Power Swipe · completed

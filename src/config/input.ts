@@ -2,9 +2,9 @@
 // This file is the only place that names a key or a button index. Game logic reads named actions (see src/input/InputActions.ts).
 // references/documents/controls.md is generated from this file by `npm run controls:doc`.
 
-// Button actions. attack (PRD 07) and menu (PRD 09, the pause menu) are both in use.
+// Button actions. attack (PRD 07) and menu (PRD 09, the pause menu) are both in use. skill (Clan skills 01) charges the equipped skill while held.
 // tabPrev and tabNext (PRD 10) switch the pause menu's tabs; they do nothing during play.
-export type ButtonAction = "attack" | "menu" | "confirm" | "cancel" | "tabPrev" | "tabNext";
+export type ButtonAction = "attack" | "skill" | "menu" | "confirm" | "cancel" | "tabPrev" | "tabNext";
 export type DirectionAction = "up" | "down" | "left" | "right";
 export type ActionName = ButtonAction | DirectionAction;
 // Aim is not read by name in game logic: it is the right stick on a pad and the mouse pointer on the keyboard device.
@@ -48,6 +48,7 @@ export const CONTROLS: readonly ControlRow[] = [
   { id: "right", label: "Move right", keyboard: ["RIGHT", "D"], mouse: null, touch: "Left stick", pad: { index: 15, name: "D-pad right" } },
   { id: "aim", label: "Aim", keyboard: [], mouse: "Mouse pointer, else automatic", touch: "Automatic; hold ATTACK and drag", pad: { index: null, name: "Right stick, else automatic" } },
   { id: "attack", label: "Attack", keyboard: ["SPACE", "J"], mouse: "Left click", touch: "ATTACK button", pad: { index: 7, name: "RT" } }, // PRD 13: was X, index 2
+  { id: "skill", label: "Skill", keyboard: ["K"], mouse: "Right click", touch: "SKILL button", pad: { index: 2, name: "X" } }, // Clan skills 01, REQ-134: hold to charge, release to use
   { id: "menu", label: "Pause menu", keyboard: ["ESC", "I"], mouse: null, touch: "MENU button", pad: { index: 9, name: "Start" } }, // Start / +
   { id: "confirm", label: "Confirm", keyboard: ["ENTER", "E"], mouse: null, touch: "USE button", pad: { index: 0, name: "A" } },
   { id: "cancel", label: "Cancel", keyboard: ["X", "BACKSPACE"], mouse: null, touch: "BACK button", pad: { index: 1, name: "B" } },
@@ -58,7 +59,7 @@ export const CONTROLS: readonly ControlRow[] = [
 // Controller models, matched by a substring of the pad's id. The first match in the table wins.
 // A profile lists only the buttons it differs on. Every other control keeps its standard binding from CONTROLS.
 // The SN30 Pro in its current mode reports X as index 3 (PRD 07 follow-up), Start as 11 (PRD 09), LB and RB as 6 and 7 (PRD 10),
-// and its right trigger as 9, so the attack is the trigger on it (PRD 13).
+// and its right trigger as 9, so the attack is the trigger on it (PRD 13). Its X is index 3, so the skill is X there too (Clan skills 01).
 export interface PadProfile {
   name: string; // the column heading in the reference doc
   idContains: string;
@@ -71,6 +72,7 @@ export const PAD_PROFILES: readonly PadProfile[] = [
     idContains: "SN30 Pro",
     buttons: {
       attack: { index: 9, name: "RT" },
+      skill: { index: 3, name: "X" },
       menu: { index: 11, name: "Start" },
       tabPrev: { index: 6, name: "LB" },
       tabNext: { index: 7, name: "RB" },

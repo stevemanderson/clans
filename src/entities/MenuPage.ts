@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Clan } from "../config/clans";
+import type { SkillDef } from "../config/skills";
 import type { Inventory } from "../state/inventory";
 import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
@@ -22,6 +23,8 @@ export interface MenuContext {
   seen: ReadonlySet<string>;
   // The opener's clan (Clans 01, REQ-127). The Stats tab shows its name and attributes (Clans 02, REQ-128).
   clan: Clan;
+  // The opener's equipped skill, or null when its slot is empty (Clan skills 01, REQ-133). The Stats tab shows its name.
+  skill: SkillDef | null;
   // The opener's gold (Shop 01, REQ-103). The Inventory tab shows it.
   gold: number;
 }
