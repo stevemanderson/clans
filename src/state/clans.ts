@@ -57,6 +57,12 @@ function validateAttribute(attr: ClanAttribute, clanName: string, weapons: reado
     }
     return;
   }
+  if (attr.kind === "minion-life") {
+    if (!(typeof attr.increase === "number" && Number.isFinite(attr.increase) && attr.increase >= 0.01)) {
+      throw new Error(`${owner} has a minion life share that is not a number of at least 0.01.`);
+    }
+    return;
+  }
   if (!Array.isArray(attr.weapons) || attr.weapons.length === 0) {
     throw new Error(`${owner} has a weapon bonus that names no weapon.`);
   }
@@ -101,6 +107,18 @@ export function clanSkillDef<T extends { cooldownSec: number }>(clan: Clan, def:
   return shortened ? { ...def, cooldownSec: def.cooldownSec * factor } : def;
 }
 
+// How long a minion of a whelp of this clan lives (REQ-MS-14): the base life lengthened by each minion-life attribute, rounded up once at the
+// end. A clan with no such attribute gets the base back.
+export function clanMinionLife(clan: Clan, baseSec: number): number {
+  let factor = 1;
+  for (const attr of clan.attributes) {
+    if (attr.kind === "minion-life") {
+      factor += attr.increase;
+    }
+  }
+  return factor === 1 ? baseSec : Math.ceil(baseSec * factor - 1e-9);
+}
+
 // The clan's attributes as the Stats tab lists them (REQ-128), e.g. "25% chance to poison on hit" and
 // "Sword and pike +50% Attack bonus".
 export function clanAttributeLines(clan: Clan, weapons: readonly WeaponDef[] = WEAPONS): string[] {
@@ -110,6 +128,9 @@ export function clanAttributeLines(clan: Clan, weapons: readonly WeaponDef[] = W
     }
     if (attr.kind === "skill-cooldown") {
       return `Skill cooldown -${percent(attr.reduction)}%`;
+    }
+    if (attr.kind === "minion-life") {
+      return `Minion life +${percent(attr.increase)}%`;
     }
     const names = attr.weapons.map((id, i) => {
       const name = weapons.find((w) => w.id === id)?.name ?? id;

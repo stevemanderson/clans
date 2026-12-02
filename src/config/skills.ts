@@ -60,6 +60,21 @@ export interface RaiseSkill {
   hpFraction: number;
 }
 
+// Calls minions of the listed creature types beside the whelp at once, with no target and no body needed (Mystic and Summoner clans 02, REQ-MS-7).
+export interface SummonSkill {
+  kind: "summon";
+  // The creature types it can call, by id (config/enemy-types.ts). Each minion is a type picked at random from the list.
+  types: readonly string[];
+  // How many minions one use calls, at least 1.
+  count: number;
+  // The most minions one whelp can have at once, raised and summoned together.
+  minionLimit: number;
+  // Seconds a minion lasts before it crumbles, before any clan attribute lengthens it.
+  minionLifeSec: number;
+  // The share of its type's HP a minion starts with, above 0 and up to 1. The result is rounded up.
+  hpFraction: number;
+}
+
 // Each kind carries its own fields, and the id, name and timings every skill has.
 export type SkillDef = {
   // The key a clan names it by (config/clans.ts). Unique.
@@ -70,9 +85,9 @@ export type SkillDef = {
   chargeSec: number;
   // Seconds after a use before another charge can start (REQ-140).
   cooldownSec: number;
-} & (SweepSkill | BurstSkill | BoltSkill | RaiseSkill);
+} & (SweepSkill | BurstSkill | BoltSkill | RaiseSkill | SummonSkill);
 
-export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt", "raise"];
+export const SKILL_KINDS: readonly SkillDef["kind"][] = ["sweep", "projectile-burst", "bolt", "raise", "summon"];
 
 export const SKILLS: readonly SkillDef[] = [
   // Drone's skill: a wide, hard swipe (REQ-144).
@@ -83,6 +98,8 @@ export const SKILLS: readonly SkillDef[] = [
   { id: "lightning", name: "Lightning", chargeSec: 2, cooldownSec: 5, kind: "bolt", multiplier: 1.5, reachTiles: 8, widthTiles: 1, effect: lightning(1) },
   // Mystic's skill: a full-circle burst that hurts every creature around the whelp (Mystic and Summoner clans 01, REQ-MS-4).
   { id: "arcane-nova", name: "Arcane Nova", chargeSec: 1.5, cooldownSec: 6, kind: "sweep", multiplier: 1.5, reachTiles: 3, halfAngleDeg: 180 },
+  // Summoner's skill: calls two slimes beside the whelp, and its minions live longer than any other clan's (Mystic and Summoner clans 02, REQ-MS-7).
+  { id: "summon", name: "Summon", chargeSec: 2, cooldownSec: 8, kind: "summon", types: ["blob"], count: 2, minionLimit: 4, minionLifeSec: 20, hpFraction: 1 },
   // Cursed's second skill: raise the bodies in a ring ahead as minions (Raise Dead 03, REQ-176).
   { id: "raise-dead", name: "Raise Dead", chargeSec: 2.5, cooldownSec: 8, kind: "raise", distanceTiles: 4, radiusTiles: 3, maxRaised: 3, minionLimit: 3, minionLifeSec: 20, hpFraction: 0.5 },
 ];

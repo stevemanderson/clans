@@ -67,3 +67,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Raise Dead](raise-dead.md) — series overview: monsters leave lingering bodies, a clan can hold several skills, and the Cursed raise bodies as minions · completed
 - [Raise Dead 03: Raise Dead and minions](raise-dead-03-raise-dead-and-minions.md) — Cursed's Raise Dead: a ring ahead of the whelp, the bodies in it rise as minions that fight creatures for it and crumble · completed
 - [Mystic and Summoner clans 01: Mystic](mystic-and-summoner-clans-01-mystic.md) — the Mystic clan: rose colours, a 25% shorter skill cooldown and Arcane Nova, a full-circle burst · completed
+- [Mystic and Summoner clans 02: Summoner](mystic-and-summoner-clans-02-summoner.md) — the Summoner clan: terracotta colours, 50% longer-lived minions and Summon, which calls slimes to fight beside it · completed

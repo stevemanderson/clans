@@ -6,7 +6,7 @@ import { TILE_SIZE } from "../src/config/map";
 import { MINION_FADE_SEC, MINION_FOLLOW_TILES, MINION_SIGHT_TILES } from "../src/config/minion";
 import { createBody } from "../src/state/body";
 import { bodyOpacity } from "../src/state/body";
-import { createMinion, MinionEnv, MinionState, minionHitDamage, nearestTarget, raisedBodies, raiseCentre, stepMinion } from "../src/state/minion";
+import { createMinion, MinionEnv, MinionState, minionHitDamage, nearestTarget, raisedBodies, raiseCentre, stepMinion, summonedTypes } from "../src/state/minion";
 import { mapBounds } from "../src/state/movement";
 import { createBlockedTiles, segmentHitsBlockedTile } from "../src/state/obstacles";
 
@@ -156,6 +156,26 @@ const at = (x: number, y: number, defeated = false) => ({ position: { x, y }, de
   check("a minion whose time reaches zero crumbles", b.state === null && b.hit === -1);
   check("a crumbling minion lands no last hit", stepMinion({ ...m, leftSec: 0.001 }, { x: 160, y: 160 }, [at(160, 160)], 0.1, OPEN).hit === -1);
   check("a minion is solid until the fade starts and clear at its end", bodyOpacity({ leftSec: MINION_FADE_SEC }, MINION_FADE_SEC) === 1 && bodyOpacity({ leftSec: 0 }, MINION_FADE_SEC) === 0);
+}
+
+// Mystic and Summoner clans 02. REQ-MS-8, REQ-MS-10: what Summon calls.
+{
+  const one = [BLOB];
+  const two = [BLOB, BRUTE];
+  const fixed = (...values: number[]) => { let i = 0; return () => values[i++ % values.length]; };
+  check("a list of one calls that type for each minion", summonedTypes(one, 2, 4, () => 0.7).map((t) => t.id).join() === "blob,blob");
+  check("a list of two picks by the random source", summonedTypes(two, 3, 4, fixed(0, 0.5, 0.99)).map((t) => t.id).join() === "blob,brute,brute");
+  check("a source at the low end picks the first", summonedTypes(two, 1, 4, () => 0)[0] === BLOB);
+  check("a source of 1 does not run past the list", summonedTypes(two, 1, 4, () => 1)[0] === BRUTE);
+  check("it calls the count when there is room", summonedTypes(one, 2, 4, () => 0).length === 2);
+  check("it calls only the free places under the limit", summonedTypes(one, 3, 1, () => 0).length === 1);
+  check("a full limit calls none", summonedTypes(one, 2, 0, () => 0).length === 0);
+  check("a limit already passed calls none", summonedTypes(one, 2, -1, () => 0).length === 0);
+  check("an empty list calls none", summonedTypes([], 2, 4, () => 0).length === 0);
+  const m = createMinion({ type: BLOB, position: { x: 5, y: 5 } }, 1, 30);
+  check("a summoned slime has its type's full HP and the given life", m.hp === BLOB.maxHp && m.leftSec === 30);
+  const s = stepMinion(m, { x: 5, y: 5 }, [], 1, OPEN);
+  check("a summoned slime steps by the existing rules, counting its time down", s.state !== null && s.state.leftSec === 29);
 }
 
 console.log(failures === 0 ? "All minion checks passed" : `${failures} check(s) failed`);

@@ -12,9 +12,11 @@ export type ClanAttribute =
   // Multiplies the Attack bonus of the named weapons, rounded down (REQ-130). Not the whelp's base Attack.
   | { kind: "weapon-bonus"; weapons: readonly string[]; multiplier: number }
   // Shortens the cooldown of every skill the whelp holds by this share, 0 to 1 (Mystic and Summoner clans 01, REQ-MS-3). Not the charge time.
-  | { kind: "skill-cooldown"; reduction: number };
+  | { kind: "skill-cooldown"; reduction: number }
+  // Lengthens the life of every minion the whelp makes, raised or summoned, by this share, at least 0.01 so it shows as a whole percent (Mystic and Summoner clans 02, REQ-MS-14).
+  | { kind: "minion-life"; increase: number };
 
-export const CLAN_ATTRIBUTE_KINDS: readonly ClanAttribute["kind"][] = ["on-hit-effect", "weapon-bonus", "skill-cooldown"];
+export const CLAN_ATTRIBUTE_KINDS: readonly ClanAttribute["kind"][] = ["on-hit-effect", "weapon-bonus", "skill-cooldown", "minion-life"];
 
 export interface Clan {
   // The key the party record holds (PartyMember.clan). Unique.
@@ -74,5 +76,15 @@ export const CLANS: readonly Clan[] = [
     marking: 0xffe6c8,
     attributes: [{ kind: "skill-cooldown", reduction: 0.25 }],
     skills: ["arcane-nova"],
+  },
+  // Terracotta with sand markings (Mystic and Summoner clans 02, REQ-MS-6), kept apart from every other clan, join, effect and creature colour;
+  // tests/skill.test.ts checks the distance. Its minions live 50% longer (REQ-MS-14). Its skill is Summon.
+  {
+    id: "summoner",
+    name: "Summoner",
+    color: 0x9c5a2e,
+    marking: 0xe6c48a,
+    attributes: [{ kind: "minion-life", increase: 0.5 }],
+    skills: ["summon"],
   },
 ];

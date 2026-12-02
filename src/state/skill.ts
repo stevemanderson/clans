@@ -1,6 +1,7 @@
 // Skill rules (Clan skills 01). Pure functions with no Phaser import, so they can be checked without a renderer.
 // The charge is a small state machine stepped once a frame per whelp: hold SKILL to charge, release when ready to use it.
 // Nothing here names a device or a key: the input layer says whether the skill control is held (REQ-145).
+import { ENEMY_TYPES } from "../config/enemy-types";
 import { SKILL_KINDS, SKILLS, SkillDef } from "../config/skills";
 import { isInAttackRange } from "./combat";
 import { unitOrNull } from "./aim";
@@ -222,6 +223,30 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       if (!(s.hpFraction > 0 && s.hpFraction <= 1)) {
         throw new Error(`${owner} needs an HP share above 0 and up to 1.`);
       }
+    } else if (s.kind === "summon") {
+      // Mystic and Summoner clans 02, REQ-MS-7.
+      if (!Array.isArray(s.types) || s.types.length === 0) {
+        throw new Error(`${owner} needs at least one creature type to summon.`);
+      }
+      for (const id of s.types) {
+        if (!ENEMY_TYPES.some((t) => t.id === id)) {
+          throw new Error(`${owner} summons the unknown creature type "${String(id)}". Name a type in config/enemy-types.ts.`);
+        }
+      }
+      for (const [field, value] of [
+        ["count", s.count],
+        ["minion limit", s.minionLimit],
+      ] as const) {
+        if (!Number.isInteger(value) || value < 1) {
+          throw new Error(`${owner} needs a ${field} that is a whole number of at least 1.`);
+        }
+      }
+      if (!(s.minionLifeSec > 0) || !Number.isFinite(s.minionLifeSec)) {
+        throw new Error(`${owner} needs a minion life above zero.`);
+      }
+      if (!(s.hpFraction > 0 && s.hpFraction <= 1)) {
+        throw new Error(`${owner} needs an HP share above 0 and up to 1.`);
+      }
     } else if (s.kind === "bolt") {
       // Clan skills 03, REQ-156.
       if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {
@@ -293,6 +318,9 @@ export function skillMarkerTiles(def: SkillDef): number {
   if (isFullCircle(def)) {
     return 0;
   }
+  if (def.kind === "summon") {
+    return 0;
+  }
   return def.kind === "raise" ? def.distanceTiles : def.reachTiles;
 }
 
@@ -301,6 +329,7 @@ export function skillRingTiles(def: SkillDef): number {
   if (isFullCircle(def)) {
     return def.reachTiles;
   }
+  // Summon has no marker: the slimes appear beside the whelp.
   return def.kind === "raise" ? def.radiusTiles : 0;
 }
 

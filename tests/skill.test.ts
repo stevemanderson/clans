@@ -2,7 +2,7 @@
 // targets and damage, the SKILL control and its touch button, the clan's skill and the party slot. Run with `npm test`.
 // Pure state only, so no Phaser is loaded.
 import { CONTROLS, GAMEPAD_BUTTONS, KEYBOARD_BINDINGS, gamepadButtonIndex } from "../src/config/input";
-import { CLANS } from "../src/config/clans";
+import { Clan, ClanAttribute, CLANS } from "../src/config/clans";
 import { ENEMY_TYPES } from "../src/config/enemy-types";
 import { EFFECT_COLORS, lightning, poison } from "../src/config/effects";
 import { WHELP_COLORS } from "../src/config/players";
@@ -11,7 +11,7 @@ import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
 import { SKILLS, SkillDef } from "../src/config/skills";
 import { TOUCH_LAYOUT } from "../src/config/touch";
 import { createAimState, steerAim } from "../src/state/aim";
-import { clanChoiceText, clanSkillDef, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
+import { clanAttributeLines, clanChoiceText, clanMinionLife, clanSkillDef, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
 import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
@@ -224,8 +224,8 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("Cursed's markings are told apart from its body", apart(cursed.color, cursed.marking) >= 60);
   const third = stepClanChoice({ clanIndex: 1, locked: false }, new Set(["right"]));
   check("the lobby's right from Drone reaches Cursed", third.clanIndex === 2 && clanChoiceText(third) === "< Cursed >");
-  check("right past Cursed reaches Mystic and then wraps to Shadow", stepClanChoice(third, new Set(["right"])).clanIndex === 3 && stepClanChoice({ clanIndex: 3, locked: false }, new Set(["right"])).clanIndex === 0);
-  check("left from Shadow wraps to Mystic", stepClanChoice({ clanIndex: 0, locked: false }, new Set(["left"])).clanIndex === 3);
+  check("right past Cursed reaches Mystic and then Summoner, which wraps to Shadow", stepClanChoice(third, new Set(["right"])).clanIndex === 3 && stepClanChoice({ clanIndex: 3, locked: false }, new Set(["right"])).clanIndex === 4 && stepClanChoice({ clanIndex: 4, locked: false }, new Set(["right"])).clanIndex === 0);
+  check("left from Shadow wraps to Summoner", stepClanChoice({ clanIndex: 0, locked: false }, new Set(["left"])).clanIndex === 4);
 }
 
 // REQ-148, REQ-149: the burst kind is in the table and checked, with the Fireball numbers.
@@ -489,6 +489,49 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("the table's Arcane Nova keeps its cooldown", findSkill("arcane-nova").cooldownSec === 6);
   check("a Drone's Power Swipe cooldown is the table's", clanSkillDef(findClan("drone"), findSkill("power-swipe")).cooldownSec === 4);
   check("the multiplier is rounded down", skillDamage(7, 1.5) === 10);
+}
+
+// Mystic and Summoner clans 02. REQ-MS-6, REQ-MS-7, REQ-MS-14 (the minion rules are in tests/minion.test.ts).
+{
+  const summoner = findClan("summoner");
+  check("Summoner is the fifth clan with Summon", CLANS[4].id === "summoner" && summoner.skills?.join() === "summon");
+  const rgb = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const apart = (a: number, b: number): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+  const others: [string, number][] = [
+    ...WHELP_COLORS.map((c, i): [string, number] => [`join colour ${i + 1}`, c]),
+    ...Object.entries(EFFECT_COLORS).map(([k, c]): [string, number] => [`${k} colour`, c]),
+    ...ENEMY_TYPES.filter((t) => t.color !== undefined).map((t): [string, number] => [`${t.name} colour`, t.color!]),
+    ...CLANS.filter((c) => c.id !== "summoner").map((c): [string, number] => [`${c.name}'s colour`, c.color]),
+  ];
+  for (const [name, color] of others) {
+    check(`Summoner's body is told apart from the ${name}`, apart(summoner.color, color) >= 60, `${Math.round(apart(summoner.color, color))}`);
+  }
+  check("Summoner's markings are told apart from its body", apart(summoner.color, summoner.marking) >= 60);
+  for (const c of CLANS.filter((c) => c.id !== "summoner")) {
+    check(`Summoner's markings are told apart from ${c.name}'s markings`, apart(summoner.marking, c.marking) >= 60, `${Math.round(apart(summoner.marking, c.marking))}`);
+  }
+  const summon = findSkill("summon");
+  check("Summon is a summon skill", summon.kind === "summon");
+  if (summon.kind === "summon") {
+    check("it calls blobs, two a use, up to 4, for 20 s at full HP", summon.types.join() === "blob" && summon.count === 2 && summon.minionLimit === 4 && summon.minionLifeSec === 20 && summon.hpFraction === 1);
+  }
+  const bad = (change: object): SkillDef[] => [{ ...summon, ...change } as SkillDef];
+  check("the table passes", !throwsWith(() => validateSkills(), ""));
+  check("an unknown type fails and names the skill", throwsWith(() => validateSkills(bad({ types: ["nope"] })), "Summon in config/skills.ts summons the unknown creature type"));
+  check("no type fails and names the skill", throwsWith(() => validateSkills(bad({ types: [] })), "Summon in config/skills.ts needs at least one"));
+  check("a count of zero fails and names the skill", throwsWith(() => validateSkills(bad({ count: 0 })), "Summon in config/skills.ts needs a count"));
+  check("a minion limit of zero fails", throwsWith(() => validateSkills(bad({ minionLimit: 0 })), "Summon in config/skills.ts needs a minion limit"));
+  check("a zero life fails", throwsWith(() => validateSkills(bad({ minionLifeSec: 0 })), "Summon in config/skills.ts needs a minion life"));
+  check("an HP share of zero fails", throwsWith(() => validateSkills(bad({ hpFraction: 0 })), "Summon in config/skills.ts needs an HP share"));
+  check("an HP share above one fails", throwsWith(() => validateSkills(bad({ hpFraction: 1.1 })), "Summon in config/skills.ts needs an HP share"));
+  check("Summon has no marker", summon.kind === "summon" && skillMarkerTiles(summon) === 0 && skillRingTiles(summon) === 0);
+  check("Summoner lists its minion life", clanAttributeLines(summoner).join("|") === "Minion life +50%", clanAttributeLines(summoner).join("|"));
+  check("a Summoner's 20 s minion lives 30 s", clanMinionLife(summoner, 20) === 30);
+  check("a Cursed whelp's minion life is unchanged", clanMinionLife(findClan("cursed"), 20) === 20);
+  check("a life is rounded up", clanMinionLife(summoner, 15) === 23 && clanMinionLife(summoner, 21) === 32);
+  const withAttr = (increase: unknown): Clan[] => [{ ...summoner, attributes: [{ kind: "minion-life", increase } as ClanAttribute] }];
+  check("a minion life share of 0 fails and names the clan", throwsWith(() => validateClans(withAttr(0)), "Clan Summoner"));
+  check("a non-number minion life share fails", throwsWith(() => validateClans(withAttr("x")), "minion life share"));
 }
 
 console.log(failures === 0 ? "All skill checks passed" : `${failures} check(s) failed`);

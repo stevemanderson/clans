@@ -28,7 +28,8 @@ import { Fireball, playBurstRing } from "../entities/Fireball";
 import { BodyView } from "../entities/Body";
 import { MinionView } from "../entities/Minion";
 import { NOTHING_RAISED_COLOR } from "../config/minion";
-import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion } from "../state/minion";
+import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion, summonedTypes } from "../state/minion";
+import { nearestOpenTile } from "../state/combat";
 import { Body, bodyOnDefeat, stepBodies, validateBodyConfig } from "../state/body";
 import { playBolt } from "../entities/BoltLine";
 import { Whelp } from "../entities/Whelp";
@@ -69,7 +70,7 @@ import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/pla
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, findMember, Party, PartyMember, swapSkill } from "../state/party";
 import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
-import { clanHitEffects, clanSkillDef, clanSkillIds, findClan } from "../state/clans";
+import { clanHitEffects, clanMinionLife, clanSkillDef, clanSkillIds, findClan } from "../state/clans";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
@@ -889,7 +890,7 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // Uses the whelp's skill along its aim. A sweep hits at once (REQ-144) and a burst skill throws a ball (Clan skills 02, REQ-150).
-  // Returns false when the use did nothing at all, which only Raise Dead can do (Raise Dead 03, REQ-179).
+  // Returns false when the use did nothing at all, which Raise Dead and Summon can do (Raise Dead 03, REQ-179; Mystic and Summoner clans 02, REQ-MS-10).
   private useSkill(p: Player, skill: SkillDef): boolean {
     if (skill.kind === "sweep") {
       this.useSweep(p, skill);
@@ -899,6 +900,8 @@ export class AcademyScene extends Phaser.Scene {
       this.strikeBolt(p, skill);
     } else if (skill.kind === "raise") {
       return this.raiseDead(p, skill);
+    } else if (skill.kind === "summon") {
+      return this.summon(p, skill);
     } else {
       // A new skill kind must be handled above: this fails to compile until it is.
       const unhandled: never = skill;
@@ -952,7 +955,7 @@ export class AcademyScene extends Phaser.Scene {
     }
     for (const index of rising) {
       const body = this.bodies[index];
-      const state = createMinion(body.state, skill.hpFraction, skill.minionLifeSec);
+      const state = createMinion(body.state, skill.hpFraction, clanMinionLife(p.clan, skill.minionLifeSec));
       const view = new MinionView(this, state);
       this.hudCamera.ignore(view.objects);
       view.show(state);
@@ -962,6 +965,53 @@ export class AcademyScene extends Phaser.Scene {
     const raised = new Set(rising);
     this.bodies = this.bodies.filter((_, i) => !raised.has(i));
     return true;
+  }
+
+  // Summon (Mystic and Summoner clans 02, REQ-MS-8, REQ-MS-10): calls a minion of a random listed type for each one it calls, up to the
+  // whelp's free places under its limit (raised minions count too), each on the nearest free tile beside the whelp. A slime with no free tile is
+  // not called. A use that calls nothing returns false, so it starts no cooldown.
+  private summon(p: Player, skill: SkillDef & { kind: "summon" }): boolean {
+    const alive = this.minions.filter((m) => m.owner === p).length;
+    const types = skill.types.map((id) => findEnemyType(id));
+    const called = summonedTypes(types, skill.count, skill.minionLimit - alive, Math.random);
+    const taken = new Set(this.blockedTiles);
+    for (const w of this.whelps) {
+      if (w.stats.hp > 0) {
+        const t = tileOf(w.position);
+        taken.add(`${t.col},${t.row}`);
+      }
+    }
+    for (const c of this.creatureStates) {
+      if (!c.defeated) {
+        const t = tileOf(c.position);
+        taken.add(`${t.col},${t.row}`);
+      }
+    }
+    for (const m of this.minions) {
+      const t = tileOf(m.state.position);
+      taken.add(`${t.col},${t.row}`);
+    }
+    let made = 0;
+    for (const type of called) {
+      let tile: TileCoord;
+      try {
+        tile = nearestOpenTile(tileOf(p.whelp.position), this.gridSize, taken);
+      } catch (e) {
+        // Only "no open tile" means there is no room; a bad map or tile is a bug to show.
+        if (e instanceof Error && e.message.startsWith("No open tile")) {
+          break;
+        }
+        throw e;
+      }
+      taken.add(`${tile.col},${tile.row}`);
+      const state = createMinion({ type, position: centreOf(tile) }, skill.hpFraction, clanMinionLife(p.clan, skill.minionLifeSec));
+      const view = new MinionView(this, state);
+      this.hudCamera.ignore(view.objects);
+      view.show(state);
+      this.minions.push({ state, view, owner: p });
+      made++;
+    }
+    return made > 0;
   }
 
   // Each minion moves, hits and counts its time down one frame (Raise Dead 03, REQ-181, REQ-182, REQ-184). A hit is credited to the whelp

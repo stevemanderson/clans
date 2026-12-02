@@ -73,6 +73,18 @@ export function createMinion(body: Pick<Body, "type" | "position">, hpFraction: 
   };
 }
 
+// The types Summon calls (Mystic and Summoner clans 02, REQ-MS-8): one for each minion it calls, each picked at random from the skill's list,
+// at most `count` and at most `freePlaces` under the whelp's minion limit. `random` returns a number from 0 up to but not including 1, so a
+// test can fix it. A full limit calls none.
+export function summonedTypes(types: readonly EnemyType[], count: number, freePlaces: number, random: () => number): EnemyType[] {
+  const room = Math.max(0, Math.min(count, freePlaces));
+  const out: EnemyType[] = [];
+  for (let i = 0; i < room && types.length > 0; i++) {
+    out.push(types[Math.min(types.length - 1, Math.max(0, Math.floor(random() * types.length)))]);
+  }
+  return out;
+}
+
 // What a minion's hit deals before the creature's Defence (REQ-182): its type's contact damage, or for an armed type its Attack plus its
 // weapon's Attack bonus. Melee only, whatever the weapon's kind.
 export function minionHitDamage(type: EnemyType): number {
