@@ -1,10 +1,10 @@
 // Shields, armour and resistances (Status effects 03). Pure functions with no Phaser import, so they can be checked without
 // a renderer. They take a list of worn items, so whelps (their equipped slots) and enemies (their armour list) share them.
-import { EFFECT_KINDS, EFFECT_NAMES, EffectDef, EffectKind, MIN_STALL_SEC } from "../config/effects";
+import { EFFECT_NAMES, EffectDef, EffectKind, MIN_STALL_SEC, RESIST_KINDS, ResistKind } from "../config/effects";
 import type { ItemDef } from "../config/items";
 import type { Inventory } from "./inventory";
 
-export type Resistances = Readonly<Record<EffectKind, number>>;
+export type Resistances = Readonly<Record<ResistKind, number>>;
 
 export const NO_RESISTANCES: Resistances = { poison: 0, freeze: 0, lightning: 0 };
 
@@ -19,11 +19,16 @@ export function wornItems(inv: Inventory): ItemDef[] {
   return worn;
 }
 
+// The resistance to one effect kind: 0 for haste, which nothing resists.
+export function resistTo(r: Resistances, kind: EffectKind): number {
+  return kind === "haste" ? 0 : r[kind];
+}
+
 // A fighter's resistance to each effect: the sum over everything it wears, capped at 1 (REQ-121).
 export function resistances(worn: readonly ItemDef[]): Resistances {
-  const total: Record<EffectKind, number> = { ...NO_RESISTANCES };
+  const total: Record<ResistKind, number> = { ...NO_RESISTANCES };
   for (const item of worn) {
-    for (const kind of EFFECT_KINDS) {
+    for (const kind of RESIST_KINDS) {
       // Rounded so float error in the sum (0.1 + 0.2) doesn't round a poison tick down or leave a sliver below the cap.
       total[kind] = Math.min(1, roundFraction(total[kind] + (item.resist?.[kind] ?? 0)));
     }
@@ -55,6 +60,8 @@ export function scaleEffect(def: EffectDef, r: number): EffectDef | null {
     return def;
   }
   switch (def.kind) {
+    case "haste":
+      return def; // Nothing resists it (Support magic 02).
     case "poison": {
       const ticks = def.ticks.map((t) => Math.floor(t * keep)).filter((t) => t > 0);
       return ticks.length > 0 ? { ...def, ticks } : null;
@@ -74,7 +81,7 @@ export function armourLines(item: ItemDef): string[] {
   if (item.defenceBonus !== undefined) {
     lines.push(`Defence +${item.defenceBonus}`);
   }
-  for (const kind of EFFECT_KINDS) {
+  for (const kind of RESIST_KINDS) {
     const r = item.resist?.[kind];
     if (r !== undefined && r > 0) {
       lines.push(resistLine(kind, r));
@@ -84,7 +91,7 @@ export function armourLines(item: ItemDef): string[] {
 }
 
 // "Freeze resist 50%".
-export function resistLine(kind: EffectKind, r: number): string {
+export function resistLine(kind: ResistKind, r: number): string {
   return `${EFFECT_NAMES[kind]} resist ${Math.round(r * 100)}%`;
 }
 
@@ -95,8 +102,8 @@ export function validateArmourItem(item: ItemDef): void {
     throw new Error(`Item ${item.name} needs a Defence bonus of 0 or more. Fix config/items.ts.`);
   }
   for (const [kind, r] of Object.entries(item.resist ?? {})) {
-    if (!EFFECT_KINDS.includes(kind as EffectKind)) {
-      throw new Error(`Item ${item.name} resists an unknown effect "${kind}". Use ${EFFECT_KINDS.map((k) => `"${k}"`).join(", ")} in config/items.ts.`);
+    if (!RESIST_KINDS.includes(kind as ResistKind)) {
+      throw new Error(`Item ${item.name} resists an unknown effect "${kind}". Use ${RESIST_KINDS.map((k) => `"${k}"`).join(", ")} in config/items.ts.`);
     }
     if (!(typeof r === "number" && Number.isFinite(r) && r >= 0 && r <= 1)) {
       throw new Error(`Item ${item.name}'s ${kind} resistance must be from 0 to 1. Fix config/items.ts.`);

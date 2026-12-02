@@ -2,9 +2,9 @@ import Phaser from "phaser";
 import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/stats";
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
-import { effectText } from "../state/effects";
+import { effectText, hasteText } from "../state/effects";
 import { resistLine } from "../state/armour";
-import { EFFECT_KINDS } from "../config/effects";
+import { RESIST_KINDS } from "../config/effects";
 import { clanAttributeLines } from "../state/clans";
 import { cycleSkill, skillRowText } from "../state/skill";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
@@ -69,9 +69,11 @@ export class StatsPage implements MenuPage {
     const skillRow = this.hasSkillRow()
       ? [`${this.row === SKILL_ROW ? CURSOR_MARK : NO_CURSOR_MARK}${SKILL_LABEL.padEnd(LABEL_WIDTH)}${skillRowText(this.context.skill?.name ?? "None")}`]
       : [];
+    const hasted = hasteText(this.context.effects);
+    const hasteLines = hasted ? [`${NO_CURSOR_MARK}${hasted}`] : [];
     const effectLines = gear.effect ? [`${NO_CURSOR_MARK}${EFFECT_LABEL.padEnd(LABEL_WIDTH)}${effectText(gear.effect)}`] : [];
     // The whelp's resistance to each effect, e.g. "Freeze resist 50%" (Status effects 03, REQ-123). Outside the cursor rows.
-    const resistLines = EFFECT_KINDS.map((kind) => `${NO_CURSOR_MARK}${resistLine(kind, gear.resist[kind])}`);
+    const resistLines = RESIST_KINDS.map((kind) => `${NO_CURSOR_MARK}${resistLine(kind, gear.resist[kind])}`);
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
     const clanLines = [`Clan: ${this.context.clan.name}`, ...clanAttributeLines(this.context.clan).map((l) => `  ${l}`)];
     // The equipped skill under the clan's attributes, or nothing when the slot is empty (Clan skills 01, REQ-133). A clan with a choice
@@ -79,7 +81,7 @@ export class StatsPage implements MenuPage {
     if (this.context.skill && !this.hasSkillRow()) {
       clanLines.push(`Skill: ${this.context.skill.name}`);
     }
-    const lines = [...clanLines, "", ...statLines, rangeLine, ...skillRow, ...effectLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [...clanLines, "", ...statLines, rangeLine, ...skillRow, ...effectLines, ...hasteLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

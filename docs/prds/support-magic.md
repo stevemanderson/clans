@@ -64,7 +64,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | # | PRD | Adds |
 |---|---|---|
 | 01 | [Heal](completed/support-magic-01-heal.md) | Heal: the `support` skill kind, the ring, healing, the cue, and the skill in the Mystic's list |
-| 02 | [Haste](support-magic-02-haste.md) | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
+| 02 | [Haste](completed/support-magic-02-haste.md) | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
 
 ### Requirements
 Provisional IDs, `REQ-SUP-n`, until built.

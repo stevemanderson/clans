@@ -266,6 +266,13 @@ export function validateSkills(table: readonly SkillDef[] = SKILLS): void {
       if (s.action.kind === "heal" && !(s.action.fraction > 0 && s.action.fraction <= 1)) {
         throw new Error(`${owner} needs a heal share above 0 and up to 1.`);
       }
+      if (s.action.kind === "haste") {
+        // Support magic 02, REQ-SUP-7: the effect is a haste with a sure chance, checked like any effect.
+        if (s.action.effect?.kind !== "haste" || s.action.effect.chance !== 1) {
+          throw new Error(`${owner} needs a haste effect with a chance of 1. Build one with haste(1).`);
+        }
+        validateEffect(s.action.effect, owner);
+      }
     } else if (s.kind === "bolt") {
       // Clan skills 03, REQ-156.
       if (!(s.multiplier > 0) || !Number.isFinite(s.multiplier)) {

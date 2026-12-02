@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { Clan } from "../config/clans";
 import type { SkillDef } from "../config/skills";
 import type { Inventory } from "../state/inventory";
+import type { ActiveEffects } from "../state/effects";
 import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
 
@@ -30,6 +31,8 @@ export interface MenuContext {
   skills: readonly SkillDef[];
   // The opener's gold (Shop 01, REQ-103). The Inventory tab shows it.
   gold: number;
+  // The effects on the opener's whelp when the menu opened (Support magic 02, REQ-SUP-10). The Stats tab lists haste while it lasts.
+  effects: ActiveEffects;
 }
 
 export interface MenuSize {

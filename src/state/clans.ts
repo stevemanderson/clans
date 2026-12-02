@@ -49,6 +49,9 @@ function validateAttribute(attr: ClanAttribute, clanName: string, weapons: reado
       throw new Error(`${owner} has an on-hit effect with no effect. Build one with poison(), freeze() or lightning().`);
     }
     validateEffect(attr.effect, owner);
+    if (attr.effect.kind === "haste") {
+      throw new Error(`${owner} has a haste on-hit effect. Only a support skill can apply haste.`);
+    }
     return;
   }
   if (attr.kind === "skill-cooldown") {

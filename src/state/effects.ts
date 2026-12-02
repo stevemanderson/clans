@@ -8,6 +8,7 @@ import {
   EFFECT_NAMES,
   EffectDef,
   FreezeDef,
+  HasteDef,
   LightningDef,
   PoisonDef,
 } from "../config/effects";
@@ -20,6 +21,8 @@ export interface ActiveEffects {
   freeze?: { def: FreezeDef; leftSec: number };
   // Seconds since the lightning hit.
   lightning?: { def: LightningDef; sinceSec: number };
+  // Seconds of haste left (Support magic 02).
+  haste?: { def: HasteDef; leftSec: number };
 }
 
 export const NO_EFFECTS: ActiveEffects = {};
@@ -29,7 +32,7 @@ export interface EffectsStep {
   effects: ActiveEffects;
   // Poison damage due this frame. It ignores Defence (edge cases).
   poisonDamage: number;
-  // Multiplies the fighter's movement speed: 1 normally, 0.5 while frozen by default.
+  // Multiplies the fighter's movement speed: 1 normally, 0.5 while frozen and 1.5 while hasted by default, 0.75 with both.
   speedFactor: number;
   // True while lightning stalls the fighter: it can't move or attack.
   stalled: boolean;
@@ -50,6 +53,8 @@ export function applyEffect(effects: ActiveEffects, def: EffectDef): ActiveEffec
       return { ...effects, freeze: { def, leftSec: def.durationSec } };
     case "lightning":
       return { ...effects, lightning: { def, sinceSec: 0 } };
+    case "haste":
+      return { ...effects, haste: { def, leftSec: def.durationSec } };
   }
 }
 
@@ -84,6 +89,15 @@ export function stepEffects(effects: ActiveEffects, dtSec: number): EffectsStep 
     }
   }
 
+  // Haste (Support magic 02, REQ-SUP-8): the speed is multiplied, with freeze's slow, while it lasts.
+  if (effects.haste) {
+    const { def, leftSec } = effects.haste;
+    speedFactor *= def.multiplier;
+    if (leftSec - dtSec > 0) {
+      next.haste = { def, leftSec: leftSec - dtSec };
+    }
+  }
+
   // Lightning (REQ-113): stalled in the first stallSec of every everySec, measured from the hit, until durationSec.
   if (effects.lightning) {
     const { def, sinceSec } = effects.lightning;
@@ -105,6 +119,11 @@ export function effectColor(effects: ActiveEffects, timeSec: number): number | n
   }
   const i = Math.floor(timeSec / EFFECT_COLOR_CYCLE_SEC) % kinds.length;
   return EFFECT_COLORS[kinds[i]];
+}
+
+// The Stats tab's line for a running haste, e.g. `Haste 6s`, or null with none (Support magic 02, REQ-SUP-10). Rounded up, as the skill timer is.
+export function hasteText(effects: ActiveEffects): string | null {
+  return effects.haste ? `${EFFECT_NAMES.haste} ${Math.ceil(effects.haste.leftSec)}s` : null;
 }
 
 // A weapon's effect as the inventory and Stats pages show it, e.g. `Poison 100%`.
@@ -140,6 +159,10 @@ export function validateEffect(def: EffectDef, owner: string): void {
       if (def.slow > 1) {
         throw new Error(`${owner}'s freeze slow must be at most 1.`);
       }
+      positive("durationSec", def.durationSec);
+      break;
+    case "haste":
+      positive("multiplier", def.multiplier);
       positive("durationSec", def.durationSec);
       break;
     case "lightning":

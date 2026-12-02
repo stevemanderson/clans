@@ -1,7 +1,6 @@
 # PRD: Support magic 02: Haste
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 Heal is the only support skill. A team cannot speed each other up to cross a map or to reach a fight.
 
@@ -9,10 +8,10 @@ Heal is the only support skill. A team cannot speed each other up to cross a map
 Haste, a skill that makes every living whelp in a ring ahead of the caster move 1.5 times faster for 8 seconds. It is a new status effect, shown on the whelp, and picked on the Mystic's Stats tab.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](support-magic.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../support-magic.md).
 
 ### Product Fit
-The second slice of [Support magic](support-magic.md). It reuses the `support` skill kind from [Heal](completed/support-magic-01-heal.md) and the status effects already in the game.
+The second slice of [Support magic](../support-magic.md). It reuses the `support` skill kind from [Heal](support-magic-01-heal.md) and the status effects already in the game.
 
 ### User Journeys Affected
 The Mystic's Stats tab skill row cycles three skills. See the overview's diagram.
@@ -30,7 +29,7 @@ The Mystic's Stats tab skill row cycles three skills. See the overview's diagram
 - Stacking: a repeat restarts the timer.
 
 ### Requirements
-Copied from the [overview](support-magic.md), where the IDs are provisional until built.
+Copied from the [overview](../support-magic.md), where the IDs are provisional until built.
 
 - **REQ-SUP-7** Haste is a new kind of status effect in the effects module, with its speed multiplier and duration, checked at startup like the others, and it can be put on a whelp by a support skill with a chance of one.
 - **REQ-SUP-8** A hasted whelp's movement speed is multiplied while the effect lasts. It combines with Freeze's slow by multiplying. Attack, aim and skill timing do not change.
@@ -60,7 +59,7 @@ The across-the-series requirements in the overview (REQ-SUP-13, REQ-SUP-14) appl
 - Numbers and colours are to tune in playtesting.
 
 ### Where to start
-Build after [Heal](completed/support-magic-01-heal.md) has merged.
+Build after [Heal](support-magic-01-heal.md) has merged.
 - `src/config/effects.ts`: `EffectKind` and `EFFECT_KINDS` (lines 5 and 8), a `HasteDef` in the `EffectDef` union (line 37), a `haste()` builder beside `freeze()` (line 44), and entries in `EFFECT_NAMES`, `EFFECT_VERBS` and `EFFECT_COLORS` (lines 56 to 70).
 - `src/state/effects.ts`: `applyEffect` (line 45), `stepEffects` (line 58), `effectText` (line 111) and `validateEffect` (line 117) each take a branch for the new kind.
 - `src/scenes/AcademyScene.ts`: `Player.effects` (line 103) is the whelp's scene-only effect slot, cleared when it goes down. `fx.speedFactor` is passed to `whelp.move` at line 833: find where it is computed from the effects and multiply haste in beside Freeze's slow.

@@ -1,7 +1,7 @@
 // Items and the bag (PRD 16). Each item has one item type, and the type sets its equipment slots and its submenu options.
 // Adding an item is one entry in ITEMS. Adding a type is one entry in ITEM_TYPES. No Phaser import, so state code can read them too.
 // Item art is a placeholder: the bag shows the first letter of the name.
-import type { EffectKind } from "./effects";
+import type { ResistKind } from "./effects";
 
 // The bag is a grid of BAG_COLS by BAG_ROWS cells. Every item takes one cell (REQ-55).
 export const BAG_COLS = 6;
@@ -60,7 +60,7 @@ export interface ItemDef {
   defenceBonus?: number;
   // For a shield or armour: the wearer's resistance to each effect, from 0 to 1 (0.25 is 25%). Resistances add up across
   // everything worn, capped at 1 (REQ-121).
-  resist?: Partial<Record<EffectKind, number>>;
+  resist?: Partial<Record<ResistKind, number>>;
 }
 
 export const ITEMS: readonly ItemDef[] = [

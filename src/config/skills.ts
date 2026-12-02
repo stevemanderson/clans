@@ -3,7 +3,7 @@
 // (config/clans.ts), and the whelp's skill slot holds that id. Adding a skill is one entry here; a new kind of skill is a new
 // member of the SkillDef union, a branch in validateSkills (state/skill.ts) and a branch where the scene uses it.
 // All values are placeholders, to be tuned in playtesting.
-import { LightningDef, lightning } from "./effects";
+import { HasteDef, LightningDef, haste, lightning } from "./effects";
 
 // Hits every living creature in an arc in front of the whelp, for its Attack total times a multiplier (REQ-144).
 export interface SweepSkill {
@@ -75,10 +75,10 @@ export interface SummonSkill {
   hpFraction: number;
 }
 
-// What a support skill does to each whelp in its ring (Support magic 01, REQ-SUP-1). Haste adds its own action in slice 02.
-export type SupportAction = { kind: "heal"; fraction: number };
+// What a support skill does to each whelp in its ring (Support magic 01, REQ-SUP-1). Haste puts a haste effect on each whelp (slice 02).
+export type SupportAction = { kind: "heal"; fraction: number } | { kind: "haste"; effect: HasteDef };
 
-export const SUPPORT_ACTION_KINDS: readonly SupportAction["kind"][] = ["heal"];
+export const SUPPORT_ACTION_KINDS: readonly SupportAction["kind"][] = ["heal", "haste"];
 
 // Acts on every living whelp inside a ring ahead of the caster, the caster included (Support magic 01, REQ-SUP-1, REQ-SUP-2).
 export interface SupportSkill {
@@ -122,4 +122,6 @@ export const SKILLS: readonly SkillDef[] = [
   { id: "raise-dead", name: "Raise Dead", chargeSec: 2.5, cooldownSec: 8, kind: "raise", distanceTiles: 4, radiusTiles: 3, maxRaised: 3, minionLimit: 3, minionLifeSec: 20, hpFraction: 0.5 },
   // Mystic's support skill: heals every whelp in a ring ahead of it, itself included (Support magic 01, REQ-SUP-3).
   { id: "heal", name: "Heal", chargeSec: 1.5, cooldownSec: 8, kind: "support", action: { kind: "heal", fraction: 0.4 }, distanceTiles: 2, radiusTiles: 3, color: 0xf4f4ff },
+  // Mystic's third skill: every whelp in a ring ahead moves half as fast again for 8 seconds (Support magic 02, REQ-SUP-9, REQ-SUP-12).
+  { id: "haste", name: "Haste", chargeSec: 1.5, cooldownSec: 12, kind: "support", action: { kind: "haste", effect: haste(1) }, distanceTiles: 2, radiusTiles: 3, color: 0xffc4b0 },
 ];

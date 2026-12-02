@@ -69,3 +69,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Mystic and Summoner clans 01: Mystic](mystic-and-summoner-clans-01-mystic.md) — the Mystic clan: rose colours, a 25% shorter skill cooldown and Arcane Nova, a full-circle burst · completed
 - [Mystic and Summoner clans 02: Summoner](mystic-and-summoner-clans-02-summoner.md) — the Summoner clan: terracotta colours, 50% longer-lived minions and Summon, which calls slimes to fight beside it · completed
 - [Support magic 01: Heal](support-magic-01-heal.md) — Heal: the support skill kind, a ring ahead of the caster, and healing for the whelps in it · completed
+- [Support magic 02: Haste](support-magic-02-haste.md) — Haste: a status effect that makes the whelps in the ring move faster for a while · completed

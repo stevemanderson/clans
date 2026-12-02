@@ -31,6 +31,10 @@ export function validateWeapons(table: readonly WeaponDef[] = WEAPONS): void {
     // Status effects 01, REQ-110: the effect is checked here, so its error names the weapon.
     if (w.effect !== undefined) {
       validateEffect(w.effect, `Weapon ${w.name} in config/weapons.ts`);
+      // Haste helps its target and only a support skill puts it on a whelp (Support magic 02).
+      if (w.effect.kind === "haste") {
+        throw new Error(`Weapon ${w.name} in config/weapons.ts has a haste effect. Only a support skill can apply haste.`);
+      }
     }
   }
 }

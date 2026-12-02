@@ -4,7 +4,9 @@
 import { CONTROLS, GAMEPAD_BUTTONS, KEYBOARD_BINDINGS, gamepadButtonIndex } from "../src/config/input";
 import { Clan, ClanAttribute, CLANS } from "../src/config/clans";
 import { ENEMY_TYPES } from "../src/config/enemy-types";
-import { EFFECT_COLORS, lightning, poison } from "../src/config/effects";
+import { EFFECT_COLORS, haste, lightning, poison } from "../src/config/effects";
+import { applyEffect, hasteText, NO_EFFECTS, stepEffects } from "../src/state/effects";
+import { hudModel as hudOf } from "../src/state/hud";
 import { WHELP_COLORS } from "../src/config/players";
 import { createBlockedTiles } from "../src/state/obstacles";
 import { createSkillProjectile, stepProjectile } from "../src/state/projectile";
@@ -15,6 +17,9 @@ import { clanAttributeLines, clanChoiceText, clanMinionLife, clanSkillDef, clanS
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
 import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { resistTo, scaleEffect } from "../src/state/armour";
+import { validateWeapons } from "../src/state/weapons";
+import { WEAPONS } from "../src/config/weapons";
 import { heal } from "../src/state/whelpStats";
 import { whelpsInRing } from "../src/state/minion";
 import { createWhelpStats } from "../src/state/whelpStats";
@@ -567,8 +572,8 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("a use that changes no one starts no cooldown", refundCooldown({ ...createSkillState(), cooldownSec: 8 }).cooldownSec === 0);
 
   const mystic = findClan("mystic");
-  check("Mystic's skill list is Arcane Nova then Heal", mystic.skills?.join() === "arcane-nova,heal");
-  check("a Mystic's Stats tab cycles the two", cycleSkill(clanSkillIds(mystic), "arcane-nova", 1) === "heal" && cycleSkill(clanSkillIds(mystic), "heal", 1) === "arcane-nova");
+  check("Mystic's skill list is Arcane Nova, Heal, then Haste (REQ-SUP-12)", mystic.skills?.join() === "arcane-nova,heal,haste");
+  check("a Mystic's Stats tab cycles the three", cycleSkill(clanSkillIds(mystic), "heal", 1) === "haste" && cycleSkill(clanSkillIds(mystic), "haste", 1) === "arcane-nova" && cycleSkill(clanSkillIds(mystic), "arcane-nova", -1) === "haste");
 
   const rgb = (col: number): number[] => [(col >> 16) & 255, (col >> 8) & 255, col & 255];
   const apart = (x: number, y: number): number => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));
@@ -581,6 +586,34 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   ];
   for (const [name, col] of others) {
     check(`Heal's cue is told apart from the ${name}`, apart(heals, col) >= 40, `${Math.round(apart(heals, col))}`);
+  }
+
+  // Support magic 02: Haste.
+  const hasteSkill = findSkill("haste");
+  check("Haste is a support skill with a haste action", hasteSkill.kind === "support" && hasteSkill.action.kind === "haste");
+  const hasteBad = (change: object): SkillDef[] => [{ ...hasteSkill, ...change } as SkillDef];
+  const hasteAction = (effect: object): object => ({ action: { kind: "haste", effect } });
+  check("the shipped Haste passes", !throwsWith(() => validateSkills(hasteBad({})), ""));
+  check("a haste multiplier of zero fails, naming the skill", throwsWith(() => validateSkills(hasteBad(hasteAction(haste(1, { multiplier: 0 })))), "Haste"));
+  check("a haste duration of zero fails", throwsWith(() => validateSkills(hasteBad(hasteAction(haste(1, { durationSec: 0 })))), "durationSec"));
+  check("a haste chance below 1 fails", throwsWith(() => validateSkills(hasteBad(hasteAction(haste(0.5)))), "chance of 1"));
+  const hasteEffect = hasteSkill.kind === "support" && hasteSkill.action.kind === "haste" ? hasteSkill.action.effect : haste(1);
+  const hasted = applyEffect(NO_EFFECTS, hasteEffect);
+  check("haste multiplies speed by 1.5", stepEffects(hasted, 1 / 60).speedFactor === 1.5);
+  check("haste and freeze multiply to 0.75", Math.abs(stepEffects(applyEffect(hasted, { kind: "freeze", chance: 1, slow: 0.5, durationSec: 5 }), 1 / 60).speedFactor - 0.75) < 1e-9);
+  let run = hasted;
+  for (let i = 0; i < 60 * 3; i++) run = stepEffects(run, 1 / 60).effects;
+  check("a repeat restarts the timer and does not stack", applyEffect(run, hasteEffect).haste?.leftSec === 8 && stepEffects(applyEffect(run, hasteEffect), 1 / 60).speedFactor === 1.5);
+  for (let i = 0; i < 60 * 8; i++) run = stepEffects(run, 1 / 60).effects;
+  check("haste ends on its own after 8 seconds", run.haste === undefined && stepEffects(run, 1 / 60).speedFactor === 1);
+  check("the Stats tab lists haste while it lasts", hasteText(hasted) === "Haste 8s" && hasteText(NO_EFFECTS) === null);
+  check("the strip shows a haste icon", hudOf(createWhelpStats(), false, false, hasted).effects.join() === "haste");
+  check("nothing resists haste, and scaleEffect keeps it", resistTo({ poison: 1, freeze: 1, lightning: 1 }, "haste") === 0 && scaleEffect(haste(1), 0)?.kind === "haste");
+  check("a weapon with a haste effect fails", throwsWith(() => validateWeapons([{ ...WEAPONS[0], effect: haste(1) }]), "haste"));
+  check("a clan on-hit haste fails", throwsWith(() => validateClans([{ ...CLANS[0], attributes: [{ kind: "on-hit-effect", effect: haste(1) }] }]), "haste"));
+  const hasteCue = hasteSkill.kind === "support" ? hasteSkill.color : 0;
+  for (const [name, col] of others) {
+    check(`Haste's cue is told apart from the ${name}`, apart(hasteCue, col) >= 40, `${Math.round(apart(hasteCue, col))}`);
   }
 }
 

@@ -56,7 +56,7 @@ import { WeaponDef } from "../config/weapons";
 import { EffectDef } from "../config/effects";
 import { ActiveEffects, applyEffect, effectColor, NO_EFFECTS, rollsEffect, stepEffects } from "../state/effects";
 import { enemyAttack, enemyDamageTaken, enemyHitDamage } from "../state/enemy-attack";
-import { armourDefence, resistances, scaleEffect } from "../state/armour";
+import { armourDefence, resistances, resistTo, scaleEffect } from "../state/armour";
 import { GroundLoot } from "../entities/GroundLoot";
 import { boxHitsBlockedTile, createBlockedTiles, GridSize, openTileCentres, segmentHitsBlockedTile, TileCoord } from "../state/obstacles";
 import { mapSizePx, validateMap } from "../state/maps";
@@ -393,7 +393,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0 }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0, effects: NO_EFFECTS }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -544,6 +544,7 @@ export class AcademyScene extends Phaser.Scene {
 
   private openMenu(owner: Player): void {
     this.menuOwner = owner;
+    this.menuContext.effects = owner.effects;
     this.menuContext.stats = owner.whelp.stats;
     this.menuContext.inventory = owner.whelp.inventory;
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory, owner.clan);
@@ -970,7 +971,7 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   // A support skill (Support magic 01, REQ-SUP-2 to REQ-SUP-5): acts on every living whelp in the ring ahead of the caster, the caster
-  // included. Heal restores a share of maximum HP and flashes the whelp. The ring is drawn in the skill's colour, or in grey when no one
+  // included. Heal restores a share of maximum HP; Haste puts its effect on the whelp; either flashes the whelp. The ring is drawn in the skill's colour, or in grey when no one
   // changed, and then it returns false so the use starts no cooldown.
   private useSupport(p: Player, skill: SkillDef & { kind: "support" }): boolean {
     const centre = raiseCentre(p.whelp.position, p.aim.dir, rangePx(skill.distanceTiles));
@@ -981,6 +982,14 @@ export class AcademyScene extends Phaser.Scene {
       if (skill.action.kind === "heal" && heal(w.stats, skill.action.fraction) > 0) {
         w.flash(skill.color);
         changed++;
+      } else if (skill.action.kind === "haste") {
+        // Haste hastes every living whelp in the ring, and a repeat restarts the timer (Support magic 02, REQ-SUP-9).
+        const target = this.players.find((q) => q.whelp === w);
+        if (target) {
+          target.effects = applyEffect(target.effects, skill.action.effect);
+          w.flash(skill.color);
+          changed++;
+        }
       }
     }
     playBurstRing(this, centre, radiusPx, this.hudCamera, changed > 0 ? skill.color : NOTHING_RAISED_COLOR);
@@ -1235,7 +1244,7 @@ export class AcademyScene extends Phaser.Scene {
       const c = this.creatureStates[index];
       // The creature's armour resistance cuts the effect as it lands, or stops it (Status effects 03, REQ-121). One that
       // resistance stops did not land, so a later pass of the same kind on this hit still can.
-      const landed = scaleEffect(effect, resistances(enemyArmour(c.type))[effect.kind]);
+      const landed = scaleEffect(effect, resistTo(resistances(enemyArmour(c.type)), effect.kind));
       if (!landed) {
         continue;
       }
@@ -1378,7 +1387,7 @@ export class AcademyScene extends Phaser.Scene {
     const totals = whelpTotals(target.whelp.stats, target.whelp.inventory, target.clan);
     takeDamage(target.whelp.stats, enemyDamageTaken(raw, totals.defence));
     if (effect && rollsEffect(effect)) {
-      const landed = scaleEffect(effect, totals.resist[effect.kind]);
+      const landed = scaleEffect(effect, resistTo(totals.resist, effect.kind));
       if (landed) {
         target.effects = applyEffect(target.effects, landed);
       }

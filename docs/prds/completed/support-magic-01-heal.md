@@ -11,7 +11,7 @@ Heal, a skill that restores HP to every living whelp inside a ring ahead of the 
 - **Players** and the **designer (Steve)**, as in the [overview](../support-magic.md).
 
 ### Product Fit
-The first slice of [Support magic](../support-magic.md). It builds the `support` skill kind that [Haste](../support-magic-02-haste.md) reuses, and needs the Mystic clan. Needs Mystic from [Mystic and Summoner clans](mystic-and-summoner-clans-01-mystic.md).
+The first slice of [Support magic](../support-magic.md). It builds the `support` skill kind that [Haste](support-magic-02-haste.md) reuses, and needs the Mystic clan. Needs Mystic from [Mystic and Summoner clans](mystic-and-summoner-clans-01-mystic.md).
 
 ### User Journeys Affected
 The Mystic's Stats tab skill row cycles two skills, and a use of Heal heals the whelps in the ring. See the overview's diagram.
