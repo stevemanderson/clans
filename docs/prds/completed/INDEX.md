@@ -75,3 +75,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Persistence 02: Saving and resuming a session](persistence-02-saving-and-resuming.md) — saving a game session at the Academy, a saved list on the start screen, and resuming one · completed
 - [Persistence 03: Characters](persistence-03-characters.md) — named characters: make, rename, delete and choose one in the lobby, with guests still possible · completed
 - [Persistence 04: Characters in sessions](persistence-04-characters-in-sessions.md) — saving a character's progress back after play, and using one character in several sessions · completed
+- [Touch rename and delete](touch-rename-delete.md) — RENAME and DELETE buttons on the touch layout, shown only on the saved-games list and the lobby's character step, so a phone can rename and delete what the keyboard's Q and R do · completed

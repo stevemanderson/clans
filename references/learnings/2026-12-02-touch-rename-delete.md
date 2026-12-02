@@ -15,4 +15,4 @@
 
 **Files changed:** `src/config/touch.ts`, `input.ts`, `src/input/TouchControls.ts`, `index.html`, `src/state/session.ts`, `characters.ts`, `src/scenes/StartScene.ts`, `LobbyScene.ts`, `references/documents/controls.md` (regenerated), `tests/stick.test.ts`, `session.test.ts`, `characters.test.ts`.
 
-**Links:** [PRD](../../docs/prds/touch-rename-delete.md), [Persistence 03](2026-12-02-persistence-03-characters.md). Placement (left, beside MENU) was not checked on a phone, only against the layout's overlap check.
+**Links:** [PRD](../../docs/prds/completed/touch-rename-delete.md), [Persistence 03](2026-12-02-persistence-03-characters.md). Placement (left, beside MENU) was not checked on a phone, only against the layout's overlap check.

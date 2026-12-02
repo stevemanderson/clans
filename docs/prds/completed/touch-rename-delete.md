@@ -1,7 +1,6 @@
 # PRD: Touch rename and delete
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 A phone cannot rename or delete a saved game or a character. Both are done with the previous-tab and next-tab actions (Q and R on a keyboard, LB and RB on a pad), and the touch layout has no control for either. At the limit of 20 saved games or 40 characters a touch player cannot free a slot, so new saves fail.
 
@@ -12,7 +11,7 @@ A touch player can rename and delete a saved game on the start screen, and renam
 - **A player on a phone or tablet**, who today can resume a game and make a character but cannot rename or delete either.
 
 ### Product Fit
-Finishes [Persistence](completed/persistence.md) for touch. It follows [Mobile touch controls](completed/mobile-touch-controls.md): one overlay, one table that says where each control sits, and the actions reaching the game through the same device frame as a key. It does not change [Two players on one touch screen](shared-touch-screen.md); a second touch seat would need the same buttons.
+Finishes [Persistence](persistence.md) for touch. It follows [Mobile touch controls](mobile-touch-controls.md): one overlay, one table that says where each control sits, and the actions reaching the game through the same device frame as a key. It does not change [Two players on one touch screen](../shared-touch-screen.md); a second touch seat would need the same buttons.
 
 ### User Journeys Affected
 The start screen's list and the lobby's character step, on a touch device. No other screen changes.
@@ -37,7 +36,7 @@ flowchart TD
 **Out of scope**
 - Tapping a row to select it, or long-press. The list is moved with the stick and USE, as now.
 - The pause menu's tabs, which are tapped as now.
-- A second touch seat ([Two players on one touch screen](shared-touch-screen.md)).
+- A second touch seat ([Two players on one touch screen](../shared-touch-screen.md)).
 - Changing how rename (a browser prompt) or delete (asks first) work.
 
 ### Requirements
