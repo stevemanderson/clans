@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Persistence 01: Formats and a browser store](2026-12-02-persistence-01-formats-and-browser-store.md) — records save items, clans and Trials by id and are checked against the game's tables on load, upgrade-then-validate, store wrappers turn every failure into a message, and the saved-data doc is generated from a field table · persistence, save, validation, indexeddb, versioning
 - [Support magic 01: Heal](2026-12-02-support-magic-01-heal.md) — Heal is a `support` skill kind: whelpsInRing picks the living whelps in a Raise-Dead-style ring, heal() returns HP gained so a use that changes no one refunds its cooldown
 - [Support magic 02: Haste](2026-12-02-support-magic-02-haste.md) — Haste is a `haste` status effect (×1.5 speed, 8 s) put on whelps by a support action; RESIST_KINDS keeps it out of armour, weapons and clan on-hit effects
 - [Mystic and Summoner clans 02: Summoner](2026-12-02-mystic-and-summoner-clans-02-summoner.md) — Summon is its own skill kind that calls minions of a random listed type on the nearest open tiles, sharing the whelp's minion limit with raised ones; the minion-life attribute lengthens every minion a clan makes via clanMinionLife()
