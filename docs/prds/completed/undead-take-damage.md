@@ -1,9 +1,8 @@
 # PRD: Undead take damage
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
-Minions raised by [Raise Dead](completed/raise-dead-03-raise-dead-and-minions.md) cannot be hurt and monsters ignore them. A minion is a free damage source that lasts its full 20 seconds whatever it fights, so raising the dead carries no risk and no cost beyond a body, and a pack of monsters walks past them to reach the whelp.
+Minions raised by [Raise Dead](raise-dead-03-raise-dead-and-minions.md) cannot be hurt and monsters ignore them. A minion is a free damage source that lasts its full 20 seconds whatever it fights, so raising the dead carries no risk and no cost beyond a body, and a pack of monsters walks past them to reach the whelp.
 
 ### Goal
 Monsters fight minions. A creature goes for the nearest target, whelp or minion, hits it, and a minion that runs out of HP crumbles. Minions become a screen for the whelp that raised them, with a price.
@@ -14,7 +13,7 @@ Monsters fight minions. A creature goes for the nearest target, whelp or minion,
 - **Designer (Steve):** the minion's toughness is one number, its HP share, on the skill.
 
 ### Product Fit
-Settles the first open question of the [Raise Dead](completed/raise-dead.md) series. It makes Raise Dead a trade (spend bodies, buy time) and not a free pet, and it lets a whelp's Defence and positioning matter beside it.
+Settles the first open question of the [Raise Dead](raise-dead.md) series. It makes Raise Dead a trade (spend bodies, buy time) and not a free pet, and it lets a whelp's Defence and positioning matter beside it.
 
 ### User Journeys Affected
 Play only.
@@ -88,7 +87,7 @@ flowchart TD
 - **Should creatures prefer a minion that just hit them?** A simple taunt would stop a creature leaving a minion to chase a whelp, and is out of scope.
 
 ### Where to start
-Build after [Raise Dead](completed/raise-dead.md), which is on `main`.
+Build after [Raise Dead](raise-dead.md), which is on `main`.
 - `src/scenes/AcademyScene.ts:1243` (`stepCreatures`): the target is chosen at `:1265` from the whelps that are up by `nearestWhelpIndex` (`src/state/players.ts:58`). Make the choice over whelps and minions in a pure function, and branch on the kind of target below it. The whelp branch stays as it is.
 - `src/state/creature.ts:154` (`stepCreature`) takes the target as a point and `:144` (`isInContact`) uses the whelp's size. Add the target's size, or a contact check for a minion, so a minion is touched at creature size. `src/state/minion.ts` (`inContact`) is the model.
 - `src/state/enemy-attack.ts:22` (`enemyAttack`) already takes a position, so an armed creature can attack a minion's. `enemyStrike` (`:1288`) takes a whelp: give it a minion branch that damages the minion, with no effect.

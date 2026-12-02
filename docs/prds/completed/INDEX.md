@@ -78,3 +78,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Touch rename and delete](touch-rename-delete.md) — RENAME and DELETE buttons on the touch layout, shown only on the saved-games list and the lobby's character step, so a phone can rename and delete what the keyboard's Q and R do · completed
 - [Mystic and Summoner clans](mystic-and-summoner-clans.md) — two more clans: Mystic, a caster with an arcane nova (support magic comes next), and Summoner, who summons slimes to fight beside it · completed
 - [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · completed
+- [Undead take damage](undead-take-damage.md) — monsters target minions as well as whelps, hit them by contact, weapon and projectile, and a minion that runs out of HP crumbles · completed
