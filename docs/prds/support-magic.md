@@ -61,10 +61,10 @@ flowchart LR
 ### Build Sequence
 Each slice is built, verified and merged before the next starts, and each ends with a working build. It needs the Mystic from Mystic and Summoner clans, slice 01.
 
-| # | Adds |
-|---|---|
-| 01 | Heal: the `support` skill kind, the ring, healing, the cue, and the skill in the Mystic's list |
-| 02 | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
+| # | PRD | Adds |
+|---|---|---|
+| 01 | [Heal](support-magic-01-heal.md) | Heal: the `support` skill kind, the ring, healing, the cue, and the skill in the Mystic's list |
+| 02 | [Haste](support-magic-02-haste.md) | Haste: the `haste` status effect, its speed rule, the whelp's indicator, and the skill in the Mystic's list |
 
 ### Requirements
 Provisional IDs, `REQ-SUP-n`, until built.

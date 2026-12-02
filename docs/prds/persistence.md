@@ -98,12 +98,12 @@ A session holds the group's shared state: Trials completed, bestiary seen, the s
 ### Build Sequence
 Each slice is built, verified and merged before the next starts, and each ends with a working build.
 
-| # | Adds |
-|---|---|
-| 01 | The saved formats for a session and a character: a version, a validator, an upgrader, and the browser store |
-| 02 | Saving and resuming a session: save points, a saved list on the start screen, resume into the Academy |
-| 03 | Characters: make, name, list and choose in the lobby, with guests still possible |
-| 04 | Characters in sessions: progress saved back, and a character used in more than one session |
+| # | PRD | Adds |
+|---|---|---|
+| 01 | [Formats and a browser store](persistence-01-formats-and-browser-store.md) | The saved formats for a session and a character: a version, a validator, an upgrader, and the browser store |
+| 02 | [Saving and resuming a session](persistence-02-saving-and-resuming.md) | Saving and resuming a session: save points, a saved list on the start screen, resume into the Academy |
+| 03 | [Characters](persistence-03-characters.md) | Characters: make, name, list and choose in the lobby, with guests still possible |
+| 04 | [Characters in sessions](persistence-04-characters-in-sessions.md) | Characters in sessions: progress saved back, and a character used in more than one session |
 
 ### Requirements
 Provisional IDs, `REQ-PER-n`, until built.

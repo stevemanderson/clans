@@ -63,10 +63,10 @@ flowchart LR
 ### Build Sequence
 Each slice is built, verified and merged before the next starts, and each ends with a working build. The two clans do not depend on each other, so Mystic goes first because Support magic needs it.
 
-| # | Adds |
-|---|---|
-| 01 | Mystic: the clan entry, its colours, the cooldown attribute and Arcane Nova |
-| 02 | Summoner: the clan entry, its colours and the Summon skill kind |
+| # | PRD | Adds |
+|---|---|---|
+| 01 | [Mystic](mystic-and-summoner-clans-01-mystic.md) | Mystic: the clan entry, its colours, the cooldown attribute and Arcane Nova |
+| 02 | [Summoner](mystic-and-summoner-clans-02-summoner.md) | Summoner: the clan entry, its colours, longer-lived minions and the Summon skill kind |
 
 ### Requirements
 Provisional IDs, `REQ-MS-n`, until built.

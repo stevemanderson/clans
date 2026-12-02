@@ -109,14 +109,14 @@ stateDiagram-v2
 ### Build Sequence
 Each slice is built, verified and merged before the next starts, and each ends with a working build. The relay and the join screen come first, so the series can be tried early.
 
-| # | Adds |
-|---|---|
-| 01 | The relay: sessions, IDs, join by ID, the four-seat cap, limits, and a test client |
-| 02 | Host and join on the start screen, and remote seats in the lobby with clan select |
-| 03 | Controls over the wire: a joiner's input drives its whelp on the host |
-| 04 | Snapshots: the host sends the world, and a joiner draws it |
-| 05 | Menus, pages and the Trial flow for remote seats |
-| 06 | Leaving: a joiner drops, a seat frees, the host leaves and the session closes |
+| # | PRD | Adds |
+|---|---|---|
+| 01 | [The relay](network-play-01-relay.md) | The relay: sessions, IDs, join by ID, the four-seat cap, limits, and a test client |
+| 02 | [Host, join and the lobby](network-play-02-host-join-lobby.md) | Host and join on the start screen, and remote seats in the lobby with clan select |
+| 03 | [Controls over the wire](network-play-03-controls-over-the-wire.md) | Controls over the wire: a joiner's input drives its whelp on the host |
+| 04 | [Snapshots](network-play-04-snapshots.md) | Snapshots: the host sends the world, and a joiner draws it |
+| 05 | [Menus and Trials](network-play-05-menus-and-trials.md) | Menus, pages and the Trial flow for remote seats |
+| 06 | [Leaving](network-play-06-leaving.md) | Leaving: a joiner drops, a seat frees, the host leaves and the session closes |
 
 ### Requirements
 Provisional IDs, `REQ-NET-n`, until the series is built.
