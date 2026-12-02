@@ -6,6 +6,8 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 Each series is built one slice at a time, in the order listed.
 
+- [Undead take damage](undead-take-damage.md) — monsters target minions as well as whelps, hit them by contact, weapon and projectile, and a minion that runs out of HP crumbles · draft
+- [Skill tree](skill-tree.md) — a work in progress: skill points on level-ups, a tree per clan and a Skills tab to unlock and equip skills · draft (work in progress)
 - [Control remapping](controls-remap.md) — a Controls tab in the pause menu to remap keyboard keys and pad buttons, saved per device · draft
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Aim settings](aim-settings.md) — a pause-menu page to set how each player's manual aim behaves: stay or while used, auto-turn on or off, mouse hold time · draft
