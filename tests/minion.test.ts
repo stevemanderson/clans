@@ -6,7 +6,9 @@ import { TILE_SIZE } from "../src/config/map";
 import { MINION_FADE_SEC, MINION_FOLLOW_TILES, MINION_SIGHT_TILES } from "../src/config/minion";
 import { createBody } from "../src/state/body";
 import { bodyOpacity } from "../src/state/body";
-import { createMinion, MinionEnv, MinionState, minionHitDamage, nearestTarget, raisedBodies, raiseCentre, stepMinion, summonedTypes } from "../src/state/minion";
+import { chooseCreatureTarget, createMinion, damageMinion, minionDefeated, MinionEnv, MinionState, minionHitDamage, nearestTarget, raisedBodies, raiseCentre, stepMinion, summonedTypes } from "../src/state/minion";
+import { createProjectile, stepProjectile } from "../src/state/projectile";
+import { findWeapon } from "../src/state/weapons";
 import { mapBounds } from "../src/state/movement";
 import { createBlockedTiles, segmentHitsBlockedTile } from "../src/state/obstacles";
 
@@ -176,6 +178,44 @@ const at = (x: number, y: number, defeated = false) => ({ position: { x, y }, de
   check("a summoned slime has its type's full HP and the given life", m.hp === BLOB.maxHp && m.leftSec === 30);
   const s = stepMinion(m, { x: 5, y: 5 }, [], 1, OPEN);
   check("a summoned slime steps by the existing rules, counting its time down", s.state !== null && s.state.leftSec === 29);
+}
+
+// Undead take damage: REQ-191, REQ-193, REQ-195, REQ-196, REQ-201.
+{
+  const from = { x: 0, y: 0 };
+  const m = (x: number, hp = 3) => ({ position: { x, y: 0 }, hp });
+  check("REQ-191: a minion nearer than a whelp is chosen", JSON.stringify(chooseCreatureTarget(from, [{ x: 50, y: 0 }], [m(20)])) === '{"kind":"minion","index":0}');
+  check("REQ-191: a whelp nearer than a minion is chosen", chooseCreatureTarget(from, [{ x: 20, y: 0 }], [m(50)])?.kind === "whelp");
+  check("REQ-191: a tie goes to the whelp", chooseCreatureTarget(from, [{ x: 30, y: 0 }], [m(30)])?.kind === "whelp");
+  check("REQ-191: the earlier wins a tie in a list", chooseCreatureTarget(from, [], [m(30), m(-30)])?.index === 0);
+  check("REQ-191: no whelp and no minion gives none", chooseCreatureTarget(from, [], []) === null);
+  check("REQ-191: a minion at 0 HP is passed over", chooseCreatureTarget(from, [], [m(10, 0), m(40)])?.index === 1);
+
+  const mn = createMinion({ type: BLOB, position: { x: 0, y: 0 } }, 1, 20);
+  const hurt = damageMinion(mn, 1);
+  check("REQ-196: a hit leaving HP changes only HP", hurt.hp === mn.hp - 1 && !minionDefeated(hurt) && hurt.leftSec === mn.leftSec && mn.hp === mn.maxHp);
+  check("REQ-196: a hit to 0 defeats it", minionDefeated(damageMinion(mn, mn.hp)));
+  check("REQ-193: a hit past 0 stops at 0", damageMinion(mn, mn.hp + 5).hp === 0);
+  check("REQ-193: a negative hit heals nothing", damageMinion(mn, -2).hp === mn.hp);
+
+  const bow = findWeapon("bow");
+  const shot = createProjectile({ x: 0, y: 100 }, { x: 1, y: 0 }, bow, 2, 400, "enemy");
+  const run = (targets: { position: { x: number; y: number }; defeated: boolean; touchPx?: number }[]): number => {
+    let st: typeof shot | null = shot;
+    for (let i = 0; i < 600 && st; i++) {
+      const step = stepProjectile(st, 1 / 60, new Set(), targets, 1280, 960);
+      if (step.hitIndex >= 0) return step.hitIndex;
+      st = step.state;
+    }
+    return -1;
+  };
+  const touchPx = CREATURE_SIZE / 2 + 4;
+  const whelp = { position: { x: 300, y: 100 }, defeated: false };
+  const minion = { position: { x: 150, y: 100 }, defeated: false, touchPx };
+  check("REQ-195: a shot hits the first of whelp and minion on its path", run([whelp, minion]) === 1);
+  check("REQ-195: a minion at 0 HP is flown past, to the whelp", run([whelp, { ...minion, defeated: true }]) === 0);
+  check("REQ-195: a down whelp is passed over, the minion is hit", run([{ ...whelp, position: { x: 100, y: 100 }, defeated: true }, minion]) === 1);
+  check("REQ-195: a minion is touched at creature size", run([{ position: { x: 150, y: 100 + CREATURE_SIZE / 2 }, defeated: false, touchPx }]) === 0);
 }
 
 console.log(failures === 0 ? "All minion checks passed" : `${failures} check(s) failed`);

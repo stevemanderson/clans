@@ -11,7 +11,7 @@ const SAMPLE_PX = 1;
 // Reach left below this is float rounding, not reach (see stepProjectile).
 const REACH_EPSILON_PX = 1e-9;
 // A target is touched when the projectile's centre comes within the target's half-size plus the projectile radius.
-const CREATURE_TOUCH_PX = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
+export const CREATURE_TOUCH_PX = CREATURE_SIZE / 2 + PROJECTILE_RADIUS_PX;
 const WHELP_TOUCH_PX = WHELP_SIZE / 2 + PROJECTILE_RADIUS_PX;
 
 // Who fired a projectile (Status effects 02). A whelp's shots hit creatures, an enemy's hit whelps, and neither hits its
@@ -44,6 +44,9 @@ export interface ProjectileStep {
 export interface ProjectileTarget {
   position: Vec2;
   defeated: boolean;
+  // How close the projectile's centre must come to touch it, when it is not the side's usual target: a minion is touched at creature
+  // size by an enemy's shot (Undead take damage, REQ-195).
+  touchPx?: number;
 }
 
 // A skill's ball fired from `origin` along `dir` (a unit vector) at `speedPx`, flying `reachPx` at most (Clan skills 02, REQ-150). It
@@ -135,7 +138,7 @@ function firstTouch(
         return;
       }
       const dist = length({ x: c.position.x - point.x, y: c.position.y - point.y });
-      if (dist <= touchPx && dist < bestDist) {
+      if (dist <= (c.touchPx ?? touchPx) && dist < bestDist) {
         best = index;
         bestDist = dist;
       }

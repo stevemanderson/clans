@@ -141,8 +141,9 @@ export function isInEngageRange(creature: Vec2, whelp: Vec2, blockedTiles: Reado
 }
 
 // True when the creature's box and the whelp's box overlap. Touching an edge does not count, as for obstacles.
-export function isInContact(creature: Vec2, whelp: Vec2): boolean {
-  const reach = (CREATURE_SIZE + WHELP_SIZE) / 2; // The two half-sizes added together.
+// `targetSize` is the target's box size: a whelp's by default, a creature's for a minion (Undead take damage, REQ-193).
+export function isInContact(creature: Vec2, whelp: Vec2, targetSize: number = WHELP_SIZE): boolean {
+  const reach = (CREATURE_SIZE + targetSize) / 2; // The two half-sizes added together.
   return Math.abs(creature.x - whelp.x) < reach && Math.abs(creature.y - whelp.y) < reach;
 }
 
@@ -157,6 +158,7 @@ export function stepCreature(
   dtSec: number,
   env: CreatureEnv,
   status: CreatureStatus = NO_STATUS,
+  targetSize: number = WHELP_SIZE,
 ): CreatureStep {
   if (c.defeated) {
     return { state: c, hit: false };
@@ -187,7 +189,7 @@ export function stepCreature(
   const position = status.stalled ? c.position : nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
 
   // Check contact after moving, so the hit uses where the creature now is. A stalled creature lands no hit.
-  const touching = isInContact(position, whelp);
+  const touching = isInContact(position, whelp, targetSize);
   const hit = touching && cooldownSec <= 0 && !status.stalled;
 
   // An engaged creature that is neither touching the whelp nor moving is wedged. After a while it gives up,

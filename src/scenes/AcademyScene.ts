@@ -33,7 +33,7 @@ import { Fireball, playBurstRing } from "../entities/Fireball";
 import { BodyView } from "../entities/Body";
 import { MinionView } from "../entities/Minion";
 import { NOTHING_RAISED_COLOR } from "../config/minion";
-import { createMinion, MinionState, raisedBodies, raiseCentre, stepMinion, summonedTypes, whelpsInRing } from "../state/minion";
+import { chooseCreatureTarget, createMinion, damageMinion, MinionState, minionDefeated, raisedBodies, raiseCentre, stepMinion, summonedTypes, whelpsInRing } from "../state/minion";
 import { nearestOpenTile } from "../state/combat";
 import { Body, bodyOnDefeat, stepBodies, validateBodyConfig } from "../state/body";
 import { playBolt } from "../entities/BoltLine";
@@ -54,7 +54,7 @@ import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
-import { createProjectile, createSkillProjectile, ProjectileState, stepProjectile } from "../state/projectile";
+import { CREATURE_TOUCH_PX, createProjectile, createSkillProjectile, ProjectileState, stepProjectile } from "../state/projectile";
 import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
 import { WeaponDef } from "../config/weapons";
@@ -71,7 +71,7 @@ import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
-import { DeviceId, gateSpawnTile, nearestWhelpIndex, tileOf } from "../state/players";
+import { DeviceId, gateSpawnTile, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
 import { createParty, findMember, Party, PartyMember, swapSkill } from "../state/party";
 import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
@@ -1123,7 +1123,7 @@ export class AcademyScene extends Phaser.Scene {
 
   // Each minion moves, hits and counts its time down one frame (Raise Dead 03, REQ-181, REQ-182, REQ-184). A hit is credited to the whelp
   // that raised it, as if it had struck the blow, and goes through the creature's Defence as a whelp's does (REQ-183). Called after the
-  // menu gate, so minions freeze while a menu is open, and before this frame's hits are credited. Creatures never target a minion (REQ-185).
+  // menu gate, so minions freeze while a menu is open, and before this frame's hits are credited. Creatures go for a minion as for a whelp (Undead take damage).
   private stepMinions(dtSec: number): void {
     const kept: LiveMinion[] = [];
     for (const live of this.minions) {
@@ -1402,6 +1402,9 @@ export class AcademyScene extends Phaser.Scene {
     const up = this.players.filter((p) => p.respawn === null && p.whelp.stats.hp > 0);
     const targets = up.map((p) => p.whelp);
     const positions = targets.map((w) => w.position);
+    // A minion at 0 HP is no target: it crumbles at the end of the frame (Undead take damage, REQ-191, edge cases).
+    const standing = this.minions.filter((m) => !minionDefeated(m.state));
+    const minionTargets = standing.map((m) => ({ position: m.state.position, hp: m.state.hp }));
     this.creatureStates = this.creatureStates.map((before, i) => {
       if (before.defeated) {
         return before;
@@ -1416,47 +1419,64 @@ export class AcademyScene extends Phaser.Scene {
           this.hitBy[i] = poisoner;
         }
       }
-      if (targets.length === 0) {
+      const choice = chooseCreatureTarget(c.position, positions, minionTargets);
+      if (!choice) {
         return c;
       }
-      const targetPlayer = up[nearestWhelpIndex(c.position, positions)];
-      const target = targetPlayer.whelp;
-      const step = stepCreature(c, target.position, dtSec, this.creatureEnv, fx);
+      const victim: Player | LiveMinion = choice.kind === "whelp" ? up[choice.index] : standing[choice.index];
+      const aim = "state" in victim ? victim.state.position : victim.whelp.position;
+      const step = stepCreature(c, aim, dtSec, this.creatureEnv, fx, "state" in victim ? CREATURE_SIZE : undefined);
       const weapon = enemyWeapon(c.type);
       if (!weapon) {
         if (step.hit) {
-          // The whelp's Defence total includes its armour (Status effects 03, REQ-120).
-          const defence = whelpTotals(target.stats, target.inventory).defence;
-          takeDamage(target.stats, contactDamageTaken(c.type.contactDamage, defence));
+          if ("state" in victim) {
+            this.hitMinion(victim, c.type.contactDamage);
+          } else {
+            // The whelp's Defence total includes its armour (Status effects 03, REQ-120).
+            const defence = whelpTotals(victim.whelp.stats, victim.whelp.inventory).defence;
+            takeDamage(victim.whelp.stats, contactDamageTaken(c.type.contactDamage, defence));
+          }
         }
         return step.state;
       }
-      const attack = enemyAttack(step.state, target.position, weapon, dtSec, this.blockedTiles, fx.stalled);
+      const attack = enemyAttack(step.state, aim, weapon, dtSec, this.blockedTiles, fx.stalled);
       const state = { ...step.state, attackCooldownSec: attack.attackCooldownSec };
       if (attack.attacked) {
-        this.enemyStrike(state, targetPlayer, weapon);
+        this.enemyStrike(state, victim, weapon);
       }
       return state;
     });
   }
 
-  // An armed creature's swing or shot at its target whelp (Status effects 02, REQ-117). A melee weapon hits that whelp at
-  // once, drawn with the whelp's swing arc; a ranged one fires a projectile at the whelp's position.
-  private enemyStrike(c: CreatureState, target: Player, weapon: WeaponDef): void {
+  // An armed creature's swing or shot at its target, a whelp or a minion (Status effects 02, REQ-117; Undead take damage, REQ-194). A
+  // melee weapon hits at once, drawn with the swing arc; a ranged one fires a projectile at the target's position. A minion takes the
+  // raw hit and no effect.
+  private enemyStrike(c: CreatureState, victim: Player | LiveMinion, weapon: WeaponDef): void {
     const raw = enemyHitDamage(c.type, weapon);
     const reach = rangePx(weapon.range);
+    const at = "state" in victim ? victim.state.position : victim.whelp.position;
     if (weapon.kind === "melee") {
-      playSwingArc(this, c.position, target.whelp.position, reach, this.hudCamera);
-      this.hitWhelp(target, raw, weapon.effect);
+      playSwingArc(this, c.position, at, reach, this.hudCamera);
+      if ("state" in victim) {
+        this.hitMinion(victim, raw);
+      } else {
+        this.hitWhelp(victim, raw, weapon.effect);
+      }
       return;
     }
-    const to = { x: target.whelp.position.x - c.position.x, y: target.whelp.position.y - c.position.y };
+    const to = { x: at.x - c.position.x, y: at.y - c.position.y };
     const dist = Math.hypot(to.x, to.y) || 1;
     const state = createProjectile(c.position, { x: to.x / dist, y: to.y / dist }, weapon, raw, reach, "enemy");
     const shape = new Projectile(this);
     shape.show(state);
     this.hudCamera.ignore(shape.objects);
     this.enemyProjectiles.push({ state, shape, effect: weapon.effect });
+  }
+
+  // An enemy hit on a minion (Undead take damage, REQ-193, REQ-194, REQ-196): the raw damage off its HP, with a flash. It crumbles in settleDefeats.
+  private hitMinion(target: LiveMinion, raw: number): void {
+    target.state = damageMinion(target.state, raw);
+    target.view.flash();
   }
 
   // An enemy hit on a whelp (REQ-117, REQ-118): the raw damage less its Defence, then the weapon's effect if its roll passes.
@@ -1472,16 +1492,22 @@ export class AcademyScene extends Phaser.Scene {
     }
   }
 
-  // Each enemy projectile moves one frame. It stops at a wall, at the first whelp that is up (which takes the hit), at the map
+  // Each enemy projectile moves one frame. It stops at a wall, at the first whelp that is up or minion (which takes the hit), at the map
   // edge or at the end of its reach. It never hits a creature. Past the pause gate, so menus freeze it.
   private stepEnemyProjectiles(dtSec: number): void {
     const { width, height } = mapSizePx(this.map);
     // A whelp at 0 HP that has not gone down yet this frame is passed over too, so the shot flies on (edge cases).
-    const targets = this.players.map((p) => ({ position: p.whelp.position, defeated: p.respawn !== null || p.whelp.stats.hp <= 0 }));
+    // A minion is touched at creature size and is passed over at 0 HP (Undead take damage, REQ-195). Whelps come first, so one wins a tie.
+    const targets = [
+      ...this.players.map((p) => ({ position: p.whelp.position, defeated: p.respawn !== null || p.whelp.stats.hp <= 0 })),
+      ...this.minions.map((m) => ({ position: m.state.position, defeated: minionDefeated(m.state), touchPx: CREATURE_TOUCH_PX })),
+    ];
     const alive: EnemyProjectile[] = [];
     for (const live of this.enemyProjectiles) {
       const step = stepProjectile(live.state, dtSec, this.blockedTiles, targets, width, height);
-      if (step.hitIndex >= 0) {
+      if (step.hitIndex >= this.players.length) {
+        this.hitMinion(this.minions[step.hitIndex - this.players.length], live.state.damage);
+      } else if (step.hitIndex >= 0) {
         this.hitWhelp(this.players[step.hitIndex], live.state.damage, live.effect);
       }
       if (step.state) {
@@ -1513,6 +1539,15 @@ export class AcademyScene extends Phaser.Scene {
         p.effects = NO_EFFECTS;
       }
     }
+
+    // A minion at 0 HP crumbles after the frame's hits, with no body, no score and no part in a whelp going down (REQ-196, REQ-198, REQ-200).
+    this.minions = this.minions.filter((m) => {
+      if (!minionDefeated(m.state)) {
+        return true;
+      }
+      m.view.destroy();
+      return false;
+    });
 
     this.creatureStates.forEach((c, i) => {
       // Granted once, on the frame the creature is defeated. The defeated check keeps the reward from being paid again (REQ-23).

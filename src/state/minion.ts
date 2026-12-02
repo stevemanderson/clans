@@ -15,6 +15,8 @@ export interface MinionState {
   type: EnemyType;
   position: Vec2;
   hp: number;
+  // The HP it rose with, for its bar.
+  maxHp: number;
   // Seconds before it crumbles.
   leftSec: number;
   // Seconds until it can hit again. Zero means it can hit now.
@@ -76,10 +78,12 @@ export function raisedBodies(
 
 // A minion raised from a body, at its place, with `hpFraction` of its type's HP rounded up (so never none) and `lifeSec` to live (REQ-176, REQ-180).
 export function createMinion(body: Pick<Body, "type" | "position">, hpFraction: number, lifeSec: number): MinionState {
+  const hp = Math.max(1, Math.ceil(body.type.maxHp * hpFraction));
   return {
     type: body.type,
     position: { ...body.position },
-    hp: Math.max(1, Math.ceil(body.type.maxHp * hpFraction)),
+    hp,
+    maxHp: hp,
     leftSec: lifeSec,
     attackCooldownSec: 0,
   };
@@ -171,4 +175,38 @@ export function stepMinion(m: MinionState, owner: Vec2, creatures: ReadonlyArray
     }
   }
   return { state: { ...m, position, leftSec, attackCooldownSec }, hit, damage };
+}
+
+// What a creature can go for (Undead take damage, REQ-191): a whelp that is up or a minion, by its index in the list it was passed in.
+export type CreatureTarget = { kind: "whelp" | "minion"; index: number };
+
+// The nearest target by centre-to-centre distance, or null when there is none (REQ-191). `whelps` are the positions of those that are up;
+// a minion at 0 HP is passed over. On a tie a whelp wins over a minion, and the earlier in each list wins over a later one.
+export function chooseCreatureTarget(from: Vec2, whelps: ReadonlyArray<Vec2>, minions: ReadonlyArray<{ position: Vec2; hp: number }>): CreatureTarget | null {
+  let best: CreatureTarget | null = null;
+  let bestDist = Infinity;
+  const consider = (kind: CreatureTarget["kind"], index: number, at: Vec2): void => {
+    const dist = length({ x: at.x - from.x, y: at.y - from.y });
+    if (dist < bestDist) {
+      best = { kind, index };
+      bestDist = dist;
+    }
+  };
+  whelps.forEach((w, i) => consider("whelp", i, w));
+  minions.forEach((m, i) => {
+    if (m.hp > 0) {
+      consider("minion", i, m.position);
+    }
+  });
+  return best;
+}
+
+// A minion after a hit (REQ-193, REQ-196): the raw damage off its HP, never below zero. It has no Defence. The input is not changed.
+export function damageMinion(m: MinionState, raw: number): MinionState {
+  return { ...m, hp: Math.max(0, m.hp - Math.max(0, raw)) };
+}
+
+// True when a minion has no HP left and crumbles (REQ-196).
+export function minionDefeated(m: Pick<MinionState, "hp">): boolean {
+  return m.hp <= 0;
 }
