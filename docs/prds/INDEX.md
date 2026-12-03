@@ -17,6 +17,8 @@ Each series is built one slice at a time, in the order listed.
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
 - [Growth stages](growth-stages.md) — a whelp grows Welp, Fledgling, Integrum by level, with a stat bonus and a new look per stage, and a character gets a sex · draft
+- [Monster abilities 01: Reactive abilities](monster-abilities-01-reactive-abilities.md) — enemy types can carry Counteract, Recoil and Prismatic, which fire when a whelp's hit lands · draft
+- [Monster abilities 02: The eight monsters](monster-abilities-02-monsters.md) — Drupal, Chack, Gaul, Floss, Crackle, Vazeen, Dexin and Tolpead become enemy types with placeholder looks and abilities · draft
 
 ## Completed
 
