@@ -82,3 +82,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Control remapping](controls-remap.md) — a Controls tab in the pause menu to remap keyboard keys and pad buttons, saved per device · completed
 - [Monster abilities 01: Reactive abilities](monster-abilities-01-reactive-abilities.md) — enemy types can carry Counteract, Recoil and Prismatic, which fire when a whelp's hit lands · completed
 - [Monster abilities 02: The eight monsters](monster-abilities-02-monsters.md) — Drupal, Chack, Gaul, Floss, Crackle, Vazeen, Dexin and Tolpead become enemy types with placeholder looks and abilities · completed
+- [Growth stages](growth-stages.md) — a whelp grows Welp, Fledgling, Integrum by level, with a stat bonus and a new look per stage, and a character gets a sex · completed
