@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [UI theme 01: Pixel font, shared theme and steady panels](2026-12-03-ui-theme-01-font-and-panels.md) — VT323 scaled with size-adjust to monospace's width so no layout changed, a Phaser-free theme module, and panels sized from the viewport alone with text pages scrolled (setCrop) and not scaled · font, theme, panel, scroll, menu
 - [Growth stages 03: Drawings and sizes](2026-12-02-growth-stages-03-art.md) — drawings are fraction-rect data keyed by sex and stage id with a male fallback per stage, drawn at a per-stage size (the hitbox stays WHELP_SIZE), and the sprite swaps texture when a level crosses a stage · art, sprite, config, stages, test
 - [Growth stages 02: Sex, the lobby step and save version 2](2026-12-02-growth-stages-02-sex.md) — sex lives in the shared whelp state (character and guest seat), save version 2 upgrades every older record to male, the seat gains a sex stage before the name and the askName effect carries the choice · sex, lobby, save, version, test
 - [Growth stages 01: Stages, bonus, strip and notice](2026-12-02-growth-stages-01-stages.md) — the stage is a pure function of level from one config table; Max HP and Speed totals are derived (maxHpTotal, speedTotal) so HP rules use them; grantXp raises HP at a stage change; save hp is checked against maxHp plus the stage bonus · stages, state, hud, save, config, test
