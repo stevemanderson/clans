@@ -6,19 +6,16 @@ import { listSessionsIn, loadSessionFrom, removeFrom, saveSessionTo } from "../s
 import { touchControls } from "../input/TouchControls";
 import { quietUntil, withoutQuiet } from "../state/quiet";
 import { setSaveNotice } from "../state/saveNotice";
-import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart } from "../state/session";
-import { menuPanel, windowLines } from "../state/menuPanel";
-import { drawPanel } from "../entities/drawPanel";
-import { CSS, FONT_FAMILY } from "../config/theme";
+import { newestFirst, renamed, sessionRowParts, START_STATE, StartState, startListActions, startListHint, stepStart } from "../state/session";
+import { MenuScreen } from "../entities/MenuScreen";
+import type { RowSpec } from "../state/menuRows";
 
 // The start screen (Persistence 02, REQ-PER-7, REQ-PER-10): New game, then the saved sessions newest first. Choosing a saved one opens the
 // lobby with its seats waiting. A group that has saved nothing never sees it: it goes straight to the lobby, as before. Any device's
 // presses move the cursor. The previous-tab press renames the session under the cursor, and the next-tab press deletes it after a confirm.
 export class StartScene extends Phaser.Scene {
   private actions!: InputActions;
-  private text!: Phaser.GameObjects.Text;
-  private backdrop!: Phaser.GameObjects.Graphics;
-  private inner = { width: 100, height: 100 };
+  private screen!: MenuScreen;
   // Null while the list is loading.
   private saved: SessionRecord[] | null = null;
   private state: StartState = START_STATE;
@@ -26,7 +23,6 @@ export class StartScene extends Phaser.Scene {
   private busy = false;
   // Confirm and cancel are not taken until this time (performance.now), set when a browser prompt closes (state/quiet.ts).
   private quietUntil = 0;
-  private lastText = "";
 
   constructor() {
     super("StartScene");
@@ -38,10 +34,8 @@ export class StartScene extends Phaser.Scene {
     this.message = "";
     this.busy = false;
     this.quietUntil = 0;
-    this.lastText = "";
     this.actions = new InputActions(this);
-    this.backdrop = this.add.graphics();
-    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "left", wordWrap: { width: 100 } }).setOrigin(0, 0).setDepth(1);
+    this.screen = new MenuScreen(this);
     this.layout(this.scale.width, this.scale.height);
     const onResize = (size: Phaser.Structs.Size): void => this.layout(size.width, size.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
@@ -151,45 +145,36 @@ export class StartScene extends Phaser.Scene {
   }
 
   private redraw(): void {
-    const head = ["CLANS: THE ACADEMY", ""];
-    const foot: string[] = [];
-    const rows: string[] = [];
+    const head: RowSpec[] = [{ kind: "line", text: "CLANS: THE ACADEMY", tone: "accent" }, { kind: "gap" }];
+    const rows: RowSpec[] = [];
+    const foot: RowSpec[] = [];
     if (!this.saved) {
-      foot.push("Looking for saved games...");
+      foot.push({ kind: "line", text: "Looking for saved games...", tone: "muted" });
     } else {
-      rows.push("New game", ...this.saved.map(sessionRowText));
-      foot.push("");
+      rows.push({ kind: "row", label: "New game", value: "", selectable: true });
+      for (const record of this.saved) {
+        const { name, detail } = sessionRowParts(record);
+        rows.push({ kind: "row", label: name, value: detail, selectable: true });
+      }
+      foot.push({ kind: "gap" });
       if (this.state.mode === "delete") {
-        foot.push(`Delete "${this.saved[this.state.cursor - 1]?.name ?? ""}"? Confirm to delete, cancel to keep it`);
+        // The words say what is being asked, so the colour is not the only sign.
+        foot.push({ kind: "line", text: `Delete "${this.saved[this.state.cursor - 1]?.name ?? ""}"? Confirm to delete, cancel to keep it`, tone: "bad" });
       } else {
-        foot.push("Up and down to choose, confirm to start");
+        foot.push({ kind: "line", text: "Up and down to choose, confirm to start", tone: "muted" });
         if (this.saved.length > 0) {
-          foot.push(startListHint(touchControls() !== null));
+          foot.push({ kind: "line", text: startListHint(touchControls() !== null), tone: "muted" });
         }
       }
     }
     if (this.message) {
-      foot.push("", this.message);
+      foot.push({ kind: "gap" }, { kind: "line", text: this.message, tone: "bad" });
     }
-    // The panel is one size, so a list longer than it scrolls inside it: the rows around the cursor, with a line each for what is above and below.
-    const full = [...head, ...rows.map((row, i) => `${i === this.state.cursor ? ">" : " "} ${row}`), ...foot];
-    const key = `${full.join("\n")}\u0000${this.state.cursor}`;
-    if (key === this.lastText) {
-      return;
-    }
-    this.lastText = key;
-    const fits = (shown: string[]): boolean => this.text.setText(shown.join("\n")).height <= this.inner.height;
-    const lines = windowLines(full, { pinHead: head.length, pinTail: foot.length, focus: head.length + this.state.cursor, fits });
-    this.text.setText(lines.join("\n"));
+    this.screen.show(head, rows, foot, this.saved ? this.state.cursor : -1);
   }
 
-  // The panel and the text size come from the viewport alone, so the menu keeps one size whatever it shows (UI theme 01, REQ-10).
+  // The panel and the text size come from the viewport alone, so the menu keeps one size whatever it shows (UI theme 01, REQ-8).
   private layout(width: number, height: number): void {
-    const p = menuPanel(width, height);
-    this.inner = p.inner;
-    this.backdrop.clear();
-    drawPanel(this.backdrop, p.panel.x, p.panel.y, p.panel.width, p.panel.height);
-    this.text.setFontSize(p.fontPx).setWordWrapWidth(p.inner.width).setPosition(p.inner.x, p.inner.y);
-    this.lastText = "";
+    this.screen.layout(width, height);
   }
 }

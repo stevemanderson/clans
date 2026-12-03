@@ -5,7 +5,7 @@ import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage, PageScroller } from
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { cropFor, menuPanel, PAUSE_SHAPE, scrollFor } from "../state/menuPanel";
 import { lineHeightOf } from "./textBand";
-import { drawPanel } from "./drawPanel";
+import { drawPanel, drawScrollbar, SCROLLBAR_PX } from "./drawPanel";
 
 const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
@@ -19,7 +19,6 @@ const TEXT_COLOR = CSS.text;
 const TAB_MIN_FONT_PX = 9;
 // A page too big for the panel is scaled down, to this floor at most.
 const CONTENT_MIN_FONT_PX = 8;
-const SCROLLBAR_PX = 3;
 
 const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null };
 
@@ -254,7 +253,7 @@ export class PauseMenu {
       this.scrollY = scrollFor(this.scrollY, this.scrollMax + viewH, viewH, page.cursorBand?.());
       page.place(panelX + pad, viewTop - this.scrollY);
       this.clipScrolled(scroller, viewTop, viewH);
-      this.drawScrollbar(g, panelX + panelW - Math.round(pad / 2) - SCROLLBAR_PX, viewTop, viewH, this.scrollMax + viewH);
+      drawScrollbar(g, panelX + panelW - Math.round(pad / 2) - SCROLLBAR_PX, viewTop, viewH, this.scrollMax + viewH, this.scrollY);
     } else {
       page.place(panelX + pad, viewTop);
     }
@@ -275,17 +274,6 @@ export class PauseMenu {
     } else {
       text.setCrop(0, 0, 0, 0);
     }
-  }
-
-  // A thin bar at the panel's right edge showing where the view sits in the content. Drawn only when the page scrolls.
-  private drawScrollbar(g: Phaser.GameObjects.Graphics, x: number, top: number, view: number, content: number): void {
-    if (this.scrollMax <= 0) {
-      return;
-    }
-    const thumb = Math.max(SCROLLBAR_PX * 3, Math.round((view * view) / content));
-    const at = Math.round(((view - thumb) * this.scrollY) / this.scrollMax);
-    g.fillStyle(PALETTE.backdrop, 1).fillRect(x, top, SCROLLBAR_PX, view);
-    g.fillStyle(PALETTE.accent, 1).fillRect(x, top + at, SCROLLBAR_PX, thumb);
   }
 
   // Sets the tab labels to the largest size, at or below the menu text size, whose row fits in maxWidth.

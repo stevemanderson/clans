@@ -57,11 +57,17 @@ export function newestFirst(records: readonly SessionRecord[]): SessionRecord[] 
   return [...records].sort((a, b) => b.savedAt - a.savedAt);
 }
 
-// A list row: "Friday group  2 seats: Drone, Mystic  saved 2026-12-02 14:05".
-export function sessionRowText(record: SessionRecord): string {
+// A list row's two parts: the name, and what it holds ("2 seats: Drone, Mystic  saved 2026-12-02 14:05"). The start screen shows them in two columns.
+export function sessionRowParts(record: SessionRecord): { name: string; detail: string } {
   const clans = record.seats.map((s) => findClan(s.clan).name).join(", ");
   const n = record.seats.length;
-  return `${record.name}  ${n} ${n === 1 ? "seat" : "seats"}: ${clans}  saved ${timeText(record.savedAt)}`;
+  return { name: record.name, detail: `${n} ${n === 1 ? "seat" : "seats"}: ${clans}  saved ${timeText(record.savedAt)}` };
+}
+
+// A list row as one line: "Friday group  2 seats: Drone, Mystic  saved 2026-12-02 14:05".
+export function sessionRowText(record: SessionRecord): string {
+  const { name, detail } = sessionRowParts(record);
+  return `${name}  ${detail}`;
 }
 
 // ---- The saved list on the start screen ----
