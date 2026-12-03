@@ -80,3 +80,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Support magic](support-magic.md) — Heal and Haste, support skills that act on the whelps in an area ahead of the caster, added to the Mystic's skills · completed
 - [Undead take damage](undead-take-damage.md) — monsters target minions as well as whelps, hit them by contact, weapon and projectile, and a minion that runs out of HP crumbles · completed
 - [Control remapping](controls-remap.md) — a Controls tab in the pause menu to remap keyboard keys and pad buttons, saved per device · completed
+- [Monster abilities 01: Reactive abilities](monster-abilities-01-reactive-abilities.md) — enemy types can carry Counteract, Recoil and Prismatic, which fire when a whelp's hit lands · completed

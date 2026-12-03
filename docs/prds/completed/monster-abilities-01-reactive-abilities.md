@@ -1,6 +1,6 @@
 # PRD: Monster abilities 01: Reactive abilities
 
-Status: draft. 2026-12-02
+Status: completed. 2026-12-02
 
 ### Problem
 Every enemy takes a hit and does nothing in return. The designer's Monster Abilities sheet names three reactive abilities, Counteract, Recoil and Prismatic, that fire when the holder is hit. None exist.

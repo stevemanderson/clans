@@ -18,4 +18,4 @@
 
 **Files changed:** `src/config/reactive.ts`, `src/state/reactive.ts`, `tests/reactive.test.ts` (new); `src/state/creature.ts`, `src/state/enemy-types.ts`, `src/config/enemy-types.ts`, `src/config/skills.ts`, `src/scenes/AcademyScene.ts` (`hitCreature`, `react`, `effectOnWhelp`, `applyHitEffects`).
 
-**Links:** [PRD](../../docs/prds/monster-abilities-01-reactive-abilities.md). Slice 02 adds the monsters that use these.
+**Links:** [PRD](../../docs/prds/completed/monster-abilities-01-reactive-abilities.md). Slice 02 adds the monsters that use these.
