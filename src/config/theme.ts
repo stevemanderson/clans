@@ -25,6 +25,7 @@ export const PALETTE = {
 export const CSS = {
   text: "#e8edf5",
   muted: "#aab4c8",
+  accent: "#7fd1ff",
   good: "#7fd18a",
   bad: "#ff7a6b",
   notice: "#ffd479",

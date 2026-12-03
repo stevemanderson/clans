@@ -49,6 +49,12 @@ export interface ControlsContext {
   raw: readonly RawPress[];
 }
 
+export interface PageScroller {
+  lineHeight(): number;
+  // Cuts the page's objects to the view from `viewTop` for `viewHeight`, or shows them whole when `scrolling` is false.
+  clip(viewTop: number, viewHeight: number, scrolling: boolean): void;
+}
+
 export interface MenuSize {
   width: number;
   height: number;
@@ -72,6 +78,9 @@ export interface MenuPage {
   // A page that is one block of text can be scrolled: the menu keeps the text size, shows the part that fits the panel, clips the rest and
   // scrolls it (UI theme 01, REQ-8). A page without this is scaled down to fit instead.
   readonly scrollText?: Phaser.GameObjects.Text;
+
+  // The same for a page made of several objects (a RowList): the menu asks it to cut them to the view, and for the height of a line.
+  readonly scroller?: PageScroller;
 
   // The cursor row's top and height in the scrolled text's own pixels, so scrolling keeps it in view. A scrollable page without one
   // has no cursor, and up and down scroll it.

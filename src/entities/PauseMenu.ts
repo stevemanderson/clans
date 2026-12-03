@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { MENU_TABS } from "../config/menu-tabs";
 import { MenuPresses, Rect, stepTab, tabAt } from "../state/menu";
-import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
+import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage, PageScroller } from "./MenuPage";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { cropFor, menuPanel, PAUSE_SHAPE, scrollFor } from "../state/menuPanel";
 import { lineHeightOf } from "./textBand";
@@ -144,7 +144,7 @@ export class PauseMenu {
 
     const page = this.pages[this.tabIndex];
     // A scrollable page with no cursor of its own is scrolled by up and down, a line at a time.
-    const scrollsWithKeys = page.scrollText !== undefined && (page.cursorBand?.() ?? null) === null && this.scrollMax > 0;
+    const scrollsWithKeys = (page.scrollText !== undefined || page.scroller !== undefined) && (page.cursorBand?.() ?? null) === null && this.scrollMax > 0;
     if (presses.up) {
       scrollsWithKeys ? this.scrollBy(-this.lineStep) : page.up();
     }
@@ -213,7 +213,7 @@ export class PauseMenu {
     // A page of text that is taller than the panel keeps its text size and scrolls. Any other page that does not fit is scaled down,
     // a pixel at a time, until it does (or to the floor). The tab row fits the width itself.
     const page = this.pages[this.tabIndex];
-    const scroller = page.scrollText;
+    const scroller = page.scrollText ?? page.scroller;
     let fontPx = baseFontPx;
     let row = this.fitTabRow(innerW, fontPx);
     for (;;) {
@@ -250,7 +250,7 @@ export class PauseMenu {
     const viewTop = tabY + row.height + gap;
     const viewH = innerH - row.height - gap;
     if (scroller) {
-      this.lineStep = Math.max(1, Math.round(lineHeightOf(scroller)));
+      this.lineStep = Math.max(1, Math.round("lineHeight" in scroller ? scroller.lineHeight() : lineHeightOf(scroller)));
       this.scrollY = scrollFor(this.scrollY, this.scrollMax + viewH, viewH, page.cursorBand?.());
       page.place(panelX + pad, viewTop - this.scrollY);
       this.clipScrolled(scroller, viewTop, viewH);
@@ -262,7 +262,11 @@ export class PauseMenu {
   }
 
   // Shows only the part of the text that is inside the view, so a scrolled page never draws over the tabs or past the panel.
-  private clipScrolled(text: Phaser.GameObjects.Text, viewTop: number, viewH: number): void {
+  private clipScrolled(text: Phaser.GameObjects.Text | PageScroller, viewTop: number, viewH: number): void {
+    if ("clip" in text) {
+      text.clip(viewTop, viewH, this.scrollMax > 0);
+      return;
+    }
     const crop = cropFor(text.y, text.height, viewTop, viewH);
     if (this.scrollMax <= 0) {
       text.setCrop();
