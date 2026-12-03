@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
-import { WHELP_LABEL, WHELP_SIZE } from "../config/whelp";
+import { WHELP_SIZE } from "../config/whelp";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { BagStack, Inventory } from "../state/inventory";
@@ -33,7 +33,6 @@ const FLASH_MS = 150;
 // party member's progress (Academy and Trials 01): its stats and inventory live in the party, outside the scene, so
 // they survive a scene restart with the same party. The whelp's position, like everything else scene-only, does not.
 export class Whelp {
-  readonly label: string = WHELP_LABEL;
   readonly stats: WhelpStats;
   readonly inventory: Inventory;
   // This whelp's room chest (Academy and Trials 05, REQ-79), the same reference as its owner's party.chest.

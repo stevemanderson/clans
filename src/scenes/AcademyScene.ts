@@ -88,7 +88,8 @@ import { giveTrialRewards, RewardGrant } from "../state/rewards";
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
-import { contactDamageTaken, createWhelpStats, heal, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
+import { stageNotice, validateStageTable } from "../state/stage";
+import { contactDamageTaken, createWhelpStats, heal, maxHpTotal, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
 const GROUND_COLOR = 0x3d5a3a;
@@ -363,6 +364,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
+    validateStageTable();
     validateStatTable();
     validateMoveSpeed();
     validateEnemyTypes();
@@ -855,7 +857,7 @@ export class AcademyScene extends Phaser.Scene {
   private saveGroup(completed: ReadonlySet<string>): void {
     this.session ??= newSessionInfo(Date.now(), Math.random());
     // A whelp that is down is saved at full HP, as the return to the Academy gives it back.
-    const members = this.party.map((m, i) => (this.players[i]?.respawn !== null && this.players[i] ? { ...m, stats: { ...m.stats, hp: m.stats.maxHp } } : m));
+    const members = this.party.map((m, i) => (this.players[i]?.respawn !== null && this.players[i] ? { ...m, stats: { ...m.stats, hp: maxHpTotal(m.stats) } } : m));
     const record = buildSession(this.session, Date.now(), members, completed, this.seen, this.shop);
     const store = gameStore();
     // Saves run one after another, so a slow save never lands over a newer one, and what went wrong is told together.
@@ -1605,7 +1607,14 @@ export class AcademyScene extends Phaser.Scene {
         const killer = this.hitBy[i];
         if (killer) {
           // Counted toward the killer's XP for this run, shown on the results screen (Academy and Trials 12, REQ-90).
-          grantRunXp(this.runXp, this.whelps.indexOf(killer), killer.stats, XP_PER_DEFEAT);
+          const killerIndex = this.whelps.indexOf(killer);
+          const levelBefore = killer.stats.level;
+          grantRunXp(this.runXp, killerIndex, killer.stats, XP_PER_DEFEAT);
+          // A level that reaches a new stage shows its name on that whelp's strip (Growth stages, REQ-6).
+          const notice = stageNotice(levelBefore, killer.stats.level);
+          if (notice) {
+            this.hudStrips[killerIndex]?.showNotice(notice);
+          }
           // Loot goes into the killer's bag. What does not fit stays on the map where the creature fell (REQ-64).
           const left = addItem(killer.inventory, LOOT_ITEM, LOOT_PER_DEFEAT);
           if (left > 0) {

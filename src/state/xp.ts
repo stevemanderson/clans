@@ -1,6 +1,7 @@
 // XP and level rules (PRD 08). Pure functions with no Phaser import, so they can be checked without a renderer.
 import { LEVEL_XP_THRESHOLDS, XP_PER_LEVEL_BEYOND_TABLE } from "../config/xp";
-import { WhelpStats } from "./whelpStats";
+import { stageMaxHpGain } from "./stage";
+import { maxHpTotal, WhelpStats } from "./whelpStats";
 
 // Checks the threshold table at startup, so a missing or unordered threshold fails at startup and not as a wrong level.
 export function validateXpTable(table: Readonly<Record<number, number>> = LEVEL_XP_THRESHOLDS): void {
@@ -44,11 +45,17 @@ export function xpToNextLevel(level: number): number {
 // There is no level cap, so a reward is never discarded.
 export function grantXp(stats: WhelpStats, amount: number): number[] {
   const reached: number[] = [];
+  const levelBefore = stats.level;
   stats.xp += amount;
   while (stats.xp >= xpForLevel(stats.level + 1)) {
     stats.level += 1;
     stats.unspentPoints += 1;
     reached.push(stats.level);
+  }
+  // A level that crosses a stage level raises current HP by the Max HP the stage added, so the change is never a loss (Growth stages, REQ-5).
+  // A downed whelp (0 HP, waiting to respawn) stays down.
+  if (stats.hp > 0) {
+    stats.hp = Math.min(maxHpTotal(stats), stats.hp + stageMaxHpGain(levelBefore, stats.level));
   }
   return reached;
 }

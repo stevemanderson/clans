@@ -10,9 +10,16 @@ import { clanAttackBonus } from "./clans";
 import { equippedWeapon, Inventory } from "./inventory";
 import { findWeapon } from "./weapons";
 import { WhelpStats } from "./whelpStats";
+import { stageBonus } from "./stage";
+import { StageBonus } from "../config/stages";
 import { armourDefence, armourLines, resistances, Resistances, wornItems } from "./armour";
 
 export interface WhelpTotals {
+  // The bonus the whelp's growth stage adds, already included in every total below (Growth stages, REQ-4).
+  stage: StageBonus;
+  // Max HP and Speed totals: points plus the stage's bonus. They have no gear.
+  maxHp: number;
+  speed: number;
   // Attack total: what each hit deals (REQ-68).
   attack: number;
   // The gear part of the Attack total, shown in brackets on the Stats tab (REQ-70).
@@ -39,13 +46,17 @@ export function whelpTotals(stats: WhelpStats, inv: Inventory, clan?: Clan, tabl
   const attackBonus = clan ? clanAttackBonus(clan, weapon) : weapon.attackBonus;
   const worn = wornItems(inv);
   const defenceBonus = armourDefence(worn);
+  const stage = stageBonus(stats.level);
   return {
-    attack: stats.attack + attackBonus,
+    stage,
+    maxHp: stats.maxHp + stage.maxHp,
+    speed: stats.speed + stage.speed,
+    attack: stats.attack + attackBonus + stage.attack,
     attackBonus,
     range: WHELP_BASE_RANGE + weapon.range,
     rangeBonus: weapon.range,
     effect: weapon.effect,
-    defence: stats.defence + defenceBonus,
+    defence: stats.defence + defenceBonus + stage.defence,
     defenceBonus,
     resist: resistances(worn),
   };

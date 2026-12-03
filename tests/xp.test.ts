@@ -125,14 +125,14 @@ const threshold3 = LEVEL_XP_THRESHOLDS[3];
 // HUD text and bar (REQ-23, REQ-24): the level and XP, and the bar.
 {
   const start = hudModel(createWhelpStats());
-  check("HUD at level 1 shows level and XP to the next threshold", start.levelXpText === `Lv 1  XP 0 / ${threshold2}`, start.levelXpText);
+  check("HUD at level 1 shows level and XP to the next threshold", start.levelXpText === `Lv 1 Welp  XP 0 / ${threshold2}`, start.levelXpText);
   check("HUD at level 1 starts with an empty XP bar", start.xpFraction === 0, `fraction ${start.xpFraction}`);
 
   const mid = hudModel(whelpAt(2, threshold2));
-  check("HUD at level 2 shows the new level and its XP", mid.levelXpText === `Lv 2  XP ${threshold2} / ${threshold3}`, mid.levelXpText);
+  check("HUD at level 2 shows the new level and its XP", mid.levelXpText === `Lv 2 Welp  XP ${threshold2} / ${threshold3}`, mid.levelXpText);
 
   const past = hudModel(whelpAt(3, threshold3));
-  check("HUD past the table shows the next threshold, not MAX", past.levelXpText === `Lv 3  XP ${threshold3} / ${threshold3 + XP_PER_LEVEL_BEYOND_TABLE}`, past.levelXpText);
+  check("HUD past the table shows the next threshold, not MAX", past.levelXpText === `Lv 3 Welp  XP ${threshold3} / ${threshold3 + XP_PER_LEVEL_BEYOND_TABLE}`, past.levelXpText);
 }
 
 console.log(failures === 0 ? "All XP checks passed" : `${failures} check(s) failed`);

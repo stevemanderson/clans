@@ -32,7 +32,7 @@ The format version is **1**. Records are plain JSON. Items, clans, skills, Trial
 | `seats[].member.skill` | string or null | a skill id in the clan's own skill list |
 | `seats[].member.stats` | object | the whelp's stats, below |
 | `seats[].member.stats.maxHp` | integer | 1 to 100000 |
-| `seats[].member.stats.hp` | number | 0 to maxHp |
+| `seats[].member.stats.hp` | number | 0 to maxHp plus the growth stage's Max HP bonus |
 | `seats[].member.stats.attack` | integer | 0 to 100000 |
 | `seats[].member.stats.defence` | integer | 0 to 100000 |
 | `seats[].member.stats.speed` | integer | 0 to 100000 |
@@ -63,7 +63,7 @@ The format version is **1**. Records are plain JSON. Items, clans, skills, Trial
 | `skill` | string or null | a skill id in the clan's own skill list |
 | `stats` | object | the whelp's stats, below |
 | `stats.maxHp` | integer | 1 to 100000 |
-| `stats.hp` | number | 0 to maxHp |
+| `stats.hp` | number | 0 to maxHp plus the growth stage's Max HP bonus |
 | `stats.attack` | integer | 0 to 100000 |
 | `stats.defence` | integer | 0 to 100000 |
 | `stats.speed` | integer | 0 to 100000 |

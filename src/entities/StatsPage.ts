@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { WHELP_STAT_LABELS, WHELP_STAT_ORDER, WhelpStatKey } from "../config/stats";
 import { stepRow } from "../state/menu";
 import { spendPoint } from "../state/whelpStats";
+import { levelStageText, statValueText } from "../state/stage";
 import { effectText, hasteText } from "../state/effects";
 import { resistLine } from "../state/armour";
 import { RESIST_KINDS } from "../config/effects";
@@ -48,16 +49,9 @@ export class StatsPage implements MenuPage {
     this.row = Math.min(this.row, this.rowCount() - 1);
     // The weapon's part is the one fixed when the menu opened (REQ-72). The base Attack is live, so a spent point shows at once.
     const gear = this.context.gearAtOpen;
-    const valueOf = (key: WhelpStatKey): string => {
-      if (key === "attack") {
-        return `${stats.attack + gear.attackBonus} (+${gear.attackBonus})`;
-      }
-      // Defence shows its total with the armour's part in brackets, frozen with the rest of the gear (Status effects 03).
-      if (key === "defence") {
-        return `${stats.defence + gear.defenceBonus} (+${gear.defenceBonus})`;
-      }
-      return `${stats[key]}`;
-    };
+    // Attack and Defence show their total with the gear's part and the growth stage's bonus in brackets (Status effects 03; Growth stages, REQ-5).
+    const valueOf = (key: WhelpStatKey): string =>
+      statValueText(key, stats[key], key === "attack" ? gear.attackBonus : key === "defence" ? gear.defenceBonus : 0, stats.level);
     const statLines = WHELP_STAT_ORDER.map((key, i) => {
       const mark = i === this.row ? CURSOR_MARK : NO_CURSOR_MARK;
       return `${mark}${WHELP_STAT_LABELS[key].padEnd(LABEL_WIDTH)}${valueOf(key)}`;
@@ -81,7 +75,7 @@ export class StatsPage implements MenuPage {
     if (this.context.skill && !this.hasSkillRow()) {
       clanLines.push(`Skill: ${this.context.skill.name}`);
     }
-    const lines = [...clanLines, "", ...statLines, rangeLine, ...skillRow, ...effectLines, ...hasteLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
+    const lines = [...clanLines, levelStageText(stats.level), "", ...statLines, rangeLine, ...skillRow, ...effectLines, ...hasteLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
   }

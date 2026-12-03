@@ -3,6 +3,7 @@
 // under the Node tests. A record is untrusted data (a person can edit what is in their browser): it is upgraded, then checked
 // field by field, and either comes back whole or is refused, never half-loaded. Limits and the version are in config/save.ts.
 import { Clan, CLANS } from "../config/clans";
+import { stageBonus } from "./stage";
 import { ENEMY_TYPES } from "../config/enemy-types";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
 import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
@@ -280,9 +281,12 @@ function inventory(v: unknown, path: string, t: SaveTables): InventoryRecord {
 function stats(v: unknown, path: string): WhelpStats {
   const o = exactObject(v, path, ["maxHp", "hp", "attack", "defence", "speed", "level", "xp", "unspentPoints"]);
   const maxHp = int(o.maxHp, `${path}.maxHp`, 1, MAX_STAT);
+  const level = int(o.level, `${path}.level`, 1, MAX_LEVEL);
+  // The growth stage's Max HP bonus is not stored, so a whelp at full health in a later stage holds more than maxHp (Growth stages, REQ-5).
+  const maxHpWithStage = maxHp + stageBonus(level).maxHp;
   // Heal rounds up and nothing else makes a fraction, but hp only has to be a number between 0 and the maximum.
-  if (typeof o.hp !== "number" || !Number.isFinite(o.hp) || o.hp < 0 || o.hp > maxHp) {
-    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp (${maxHp}), not ${describe(o.hp)}`);
+  if (typeof o.hp !== "number" || !Number.isFinite(o.hp) || o.hp < 0 || o.hp > maxHpWithStage) {
+    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp plus the stage's Max HP (${maxHpWithStage}), not ${describe(o.hp)}`);
   }
   return {
     maxHp,
@@ -290,7 +294,7 @@ function stats(v: unknown, path: string): WhelpStats {
     attack: int(o.attack, `${path}.attack`, 0, MAX_STAT),
     defence: int(o.defence, `${path}.defence`, 0, MAX_STAT),
     speed: int(o.speed, `${path}.speed`, 0, MAX_STAT),
-    level: int(o.level, `${path}.level`, 1, MAX_LEVEL),
+    level,
     xp: int(o.xp, `${path}.xp`, 0, MAX_XP),
     unspentPoints: int(o.unspentPoints, `${path}.unspentPoints`, 0, MAX_STAT),
   };

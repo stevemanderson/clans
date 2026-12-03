@@ -1,8 +1,5 @@
 // Player whelp constants (PRD 02). No Phaser import, so state code can read them too.
 
-// Stage label. Placeholder: the design document has the real names (see completed/academy-poc.md, Open Questions).
-export const WHELP_LABEL = "Whelp";
-
 // Spawn point in tile coordinates: the training ground's start tile (config/trials.ts, Academy and Trials 09).
 // Placeholder position, to be tuned in playtesting. Centre of the 40 by 30 map it was first placed on.
 export const WHELP_SPAWN_COL = 20;

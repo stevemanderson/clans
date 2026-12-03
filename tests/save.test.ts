@@ -7,6 +7,7 @@ import { createBrowserStore, createLocalStore, StorageLike } from "../src/storag
 import { renderSavedDataDoc } from "../src/config/saved-data-doc";
 import { MAX_CHARACTERS, MAX_SESSIONS, NAME_MAX, SAVED_FIELDS, SAVE_VERSION } from "../src/config/save";
 import { itemDef } from "../src/config/items";
+import { stageBonus } from "../src/state/stage";
 import { createParty } from "../src/state/party";
 import { createShop } from "../src/state/shop";
 import { addItem } from "../src/state/inventory";
@@ -82,6 +83,8 @@ refuses("a wrong bag size", "character", (r) => r.inventory.bag.pop(), "inventor
 refuses("a level out of range", "character", (r) => (r.stats.level = 0), "stats.level");
 refuses("a fractional level", "character", (r) => (r.stats.level = 1.5), "stats.level");
 refuses("hp over max", "character", (r) => (r.stats.hp = r.stats.maxHp + 1), "stats.hp");
+check("a full-HP character in a later stage loads (the stage's Max HP is not stored)", (() => { const r: any = goodCharacter(); r.stats.level = 25; r.stats.hp = r.stats.maxHp + stageBonus(25).maxHp; return validateCharacter(r).ok; })());
+refuses("hp over max plus the stage's bonus", "character", (r) => { r.stats.level = 25; r.stats.hp = r.stats.maxHp + stageBonus(25).maxHp + 1; }, "stats.hp");
 refuses("negative gold", "character", (r) => (r.gold = -1), "gold");
 refuses("gold that is text", "character", (r) => (r.gold = "9"), "gold");
 refuses("a long name", "character", (r) => (r.name = "x".repeat(NAME_MAX + 1)), "name");

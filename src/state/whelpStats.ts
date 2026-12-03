@@ -1,4 +1,5 @@
 import { WHELP_PX_PER_SPEED_POINT, WHELP_START_LEVEL, WHELP_START_XP } from "../config/whelp";
+import { stageBonus } from "./stage";
 import { WHELP_START_STATS, WHELP_STAT_LABELS, WHELP_STAT_ORDER, WHELP_STAT_PER_POINT, WhelpStatKey } from "../config/stats";
 
 // The whelp's stats as game state. No Phaser import: later PRDs (HUD, combat, XP) read and change this.
@@ -68,9 +69,19 @@ export function validateMoveSpeed(pxPerPoint: number = WHELP_PX_PER_SPEED_POINT)
   }
 }
 
-// The whelp's movement in pixels per second, from its Speed stat (PRD 15, REQ-50).
+// The Max HP total: the points' Max HP plus the stage's bonus (Growth stages, REQ-4). Current HP is kept at or below it.
+export function maxHpTotal(stats: WhelpStats): number {
+  return stats.maxHp + stageBonus(stats.level).maxHp;
+}
+
+// The Speed total: the points' Speed plus the stage's bonus (Growth stages, REQ-4).
+export function speedTotal(stats: WhelpStats): number {
+  return stats.speed + stageBonus(stats.level).speed;
+}
+
+// The whelp's movement in pixels per second, from its Speed total (PRD 15, REQ-50).
 export function moveSpeedPx(stats: WhelpStats): number {
-  return stats.speed * WHELP_PX_PER_SPEED_POINT;
+  return speedTotal(stats) * WHELP_PX_PER_SPEED_POINT;
 }
 
 // Spends one unspent point on a stat (PRD 11, REQ-34). Returns false and changes nothing when the whelp has no points.
@@ -102,11 +113,12 @@ export function takeDamage(stats: WhelpStats, amount: number): void {
 // gained, so a whelp already at full HP gains none.
 export function heal(stats: WhelpStats, fraction: number): number {
   const before = stats.hp;
-  stats.hp = Math.min(stats.maxHp, stats.hp + Math.ceil(stats.maxHp * fraction));
+  const max = maxHpTotal(stats);
+  stats.hp = Math.min(max, stats.hp + Math.ceil(max * fraction));
   return stats.hp - before;
 }
 
 // Restores the whelp to full HP, for a respawn (PRD 07).
 export function restoreFullHp(stats: WhelpStats): void {
-  stats.hp = stats.maxHp;
+  stats.hp = maxHpTotal(stats);
 }

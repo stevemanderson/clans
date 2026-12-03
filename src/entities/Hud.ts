@@ -24,6 +24,9 @@ const READY_TEXT_COLOR = "#0b140b";
 const SKILL_TEXT_COLOR = "#ffb347";
 // Space between the effect icons, and between them and the READY badge (Status effects 02).
 const EFFECT_ICON_GAP_PX = 2;
+// The stage notice (Growth stages, REQ-6): shown on the strip for this long, in the colour of the scene's save notice.
+const NOTICE_MS = 4000;
+const NOTICE_TEXT_COLOR = "#ffd479";
 
 // One whelp's status strip (PRD 04, REQ-34): device slot number, HP bar and numbers, level and XP bar.
 // Each joined whelp has one. The strips share the bottom band, each in its own slot (`layout`).
@@ -40,6 +43,10 @@ export class HudStrip {
   private readonly readyText: Phaser.GameObjects.Text;
   // The skill's cooldown, in the strip's bottom-right corner (Clan skills 01, REQ-140). Empty when the skill is ready.
   private readonly skillText: Phaser.GameObjects.Text;
+  // The stage notice, across the top of the strip until its time is up.
+  private readonly noticeText: Phaser.GameObjects.Text;
+  private readonly scene: Phaser.Scene;
+  private noticeUntilMs = 0;
   private slot: HudSlot = { x: 0, width: 0 };
   private top = 0;
   private height = 0;
@@ -51,6 +58,7 @@ export class HudStrip {
   private stats: WhelpStats | null = null;
 
   constructor(scene: Phaser.Scene, slotNumber: number, portraitColor: number) {
+    this.scene = scene;
     this.slotNumber = slotNumber;
     this.portraitColor = portraitColor;
     this.graphics = scene.add.graphics().setDepth(0);
@@ -63,7 +71,12 @@ export class HudStrip {
       .setDepth(2)
       .setVisible(false);
     this.skillText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: SKILL_TEXT_COLOR }).setOrigin(1, 1).setDepth(2).setVisible(false);
-    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText, this.readyText, this.skillText];
+    this.noticeText = scene.add
+      .text(0, 0, "", { fontFamily: FONT_FAMILY, color: NOTICE_TEXT_COLOR, backgroundColor: "#0b0d12" })
+      .setOrigin(0.5, 0)
+      .setDepth(3)
+      .setVisible(false);
+    this.objects = [this.graphics, this.slotText, this.hpText, this.levelXpText, this.readyText, this.skillText, this.noticeText];
   }
 
   // Places the strip in its slot of the band, for the current screen size. Called on create, on resize and when a whelp joins.
@@ -86,6 +99,9 @@ export class HudStrip {
   // (Status effects 02, REQ-118). Redraws only when a value changed.
   update(stats: WhelpStats, ready: boolean, effects: ActiveEffects = {}, skillCooldownSec = 0): void {
     this.stats = stats;
+    if (this.noticeText.visible && this.scene.time.now >= this.noticeUntilMs) {
+      this.noticeText.setVisible(false);
+    }
     this.ready = ready;
     this.effects = effects;
     this.skillCooldownSec = skillCooldownSec;
@@ -94,6 +110,13 @@ export class HudStrip {
       return;
     }
     this.model = next;
+    this.redraw();
+  }
+
+  // Shows a notice across the top of this whelp's strip for a few seconds (Growth stages, REQ-6).
+  showNotice(message: string): void {
+    this.noticeText.setText(message);
+    this.noticeUntilMs = this.scene.time.now + NOTICE_MS;
     this.redraw();
   }
 
@@ -189,6 +212,11 @@ export class HudStrip {
 
     drawBar(g, left, row1Y + textH + gap, textW, barH, m.hpFraction, HP_COLOR);
     drawBar(g, left, row2Y + textH + gap, textW, barH, m.xpFraction, XP_COLOR);
+
+    // The stage notice, centred on the strip's top edge while its time lasts (Growth stages, REQ-6).
+    if (this.scene.time.now < this.noticeUntilMs) {
+      this.noticeText.setFontSize(fontPx).setWordWrapWidth(Math.max(1, width - pad * 2)).setPosition(x + width / 2, top + 1).setVisible(true);
+    }
 
     // The skill's cooldown in the bottom-right corner, small, while it counts down (REQ-140).
     if (m.skillText) {

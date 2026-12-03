@@ -1,6 +1,7 @@
 import { HUD_COMPACT_BELOW_PX, HUD_MAX_STRIP_PX, HUD_MIN_STRIP_PX, HUD_STRIP_RATIO } from "../config/hud";
 import { xpToNextLevel } from "./xp";
-import { WhelpStats } from "./whelpStats";
+import { maxHpTotal, WhelpStats } from "./whelpStats";
+import { levelStageText } from "./stage";
 import { EFFECT_KINDS, EffectKind } from "../config/effects";
 import type { ActiveEffects } from "./effects";
 
@@ -39,7 +40,7 @@ export function isCompactSlot(slotWidth: number): boolean {
 export interface HudModel {
   hpText: string;
   hpFraction: number;
-  // The level and XP together, e.g. "Lv 2  XP 30 / 60", or "Lv 3  XP MAX" at the cap (PRD 08, REQ-25).
+  // The level, stage and XP together, e.g. "Lv 2 Welp  XP 30 / 60" (PRD 08, REQ-25; Growth stages, REQ-7).
   levelXpText: string;
   xpFraction: number;
   // Whether this whelp's strip shows the ready mark (Academy and Trials 06, REQ-80): placeholder, the word READY.
@@ -56,12 +57,13 @@ export interface HudModel {
 export function hudModel(stats: WhelpStats, compact = false, ready = false, active: ActiveEffects = {}, skillCooldownSec = 0): HudModel {
   const effects = EFFECT_KINDS.filter((k) => active[k] !== undefined);
   const next = xpToNextLevel(stats.level);
-  const hpText = compact ? `HP ${stats.hp}/${stats.maxHp}` : `HP ${stats.hp} / ${stats.maxHp}`;
-  const hpFraction = fraction(stats.hp, stats.maxHp);
+  const maxHp = maxHpTotal(stats);
+  const hpText = compact ? `HP ${stats.hp}/${maxHp}` : `HP ${stats.hp} / ${maxHp}`;
+  const hpFraction = fraction(stats.hp, maxHp);
   return {
     hpText,
     hpFraction,
-    levelXpText: compact ? `Lv${stats.level} ${stats.xp}/${next}` : `Lv ${stats.level}  XP ${stats.xp} / ${next}`,
+    levelXpText: compact ? `${levelStageText(stats.level, true)} ${stats.xp}/${next}` : `${levelStageText(stats.level)}  XP ${stats.xp} / ${next}`,
     xpFraction: fraction(stats.xp, next),
     ready,
     effects,
