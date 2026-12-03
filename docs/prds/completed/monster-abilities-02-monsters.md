@@ -1,12 +1,12 @@
 # PRD: Monster abilities 02: The eight monsters
 
-Status: draft. 2026-12-02
+Status: completed. 2026-12-02
 
 ### Problem
 The game has two enemy types, Blob and Brute. The designer has drawn eight monsters, Drupal, Chack, Gaul, Floss, Crackle, Vazeen, Dexin and Tolpead, that are not in the game.
 
 ### Goal
-All eight monsters are enemy types with stats, a placeholder look and, where the designer chose one, a reactive ability. They appear in the Bestiary and in at least one Trial each. Builds on [Monster abilities 01](completed/monster-abilities-01-reactive-abilities.md); build that first.
+All eight monsters are enemy types with stats, a placeholder look and, where the designer chose one, a reactive ability. They appear in the Bestiary and in at least one Trial each. Builds on [Monster abilities 01](monster-abilities-01-reactive-abilities.md); build that first.
 
 ### Users & Roles
 Players fighting enemies; the designer tuning them.

@@ -14,4 +14,4 @@
 
 **Files changed:** `src/config/enemy-types.ts` (eight entries), `src/config/trials.ts` (three maps), `tests/monsters.test.ts` (new), `tests/bestiary.test.ts` (table count 10).
 
-**Links:** [PRD](../../docs/prds/monster-abilities-02-monsters.md); builds on [Monster abilities 01](2026-12-02-monster-abilities-01-reactive-abilities.md).
+**Links:** [PRD](../../docs/prds/completed/monster-abilities-02-monsters.md); builds on [Monster abilities 01](2026-12-02-monster-abilities-01-reactive-abilities.md).
