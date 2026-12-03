@@ -3,6 +3,10 @@ import { menuPanel, scrollFor } from "../state/menuPanel";
 import type { RowSpec } from "../state/menuRows";
 import { drawPanel, drawScrollbar, SCROLLBAR_PX } from "./drawPanel";
 import { RowList } from "./RowList";
+import { drawWhelpPreview, WhelpLook } from "./WhelpPreview";
+
+// A picture beside a row: undefined for no box, null for an empty frame, or a whelp.
+export type RowPreview = WhelpLook | null | undefined;
 
 // The start screen's and the lobby's panel (UI theme 02, REQ-4): a title and a hint area that stay, with the rows between them. The panel
 // and the text size come from the viewport alone (state/menuPanel.ts), so the screen keeps one size whatever it shows, and rows that do not
@@ -20,6 +24,7 @@ export class MenuScreen {
   private bodyRows: RowSpec[] = [];
   private footRows: RowSpec[] = [];
   private cursor = -1;
+  private previews: RowPreview[] = [];
 
   constructor(scene: Phaser.Scene, bodyCapacity = 48) {
     this.backdrop = scene.add.graphics().setDepth(0);
@@ -32,8 +37,8 @@ export class MenuScreen {
   }
 
   // The rows to show, and the cursor's row among the selectable ones of `body` (-1 for none). Lays out again only when something changed.
-  show(head: RowSpec[], body: RowSpec[], foot: RowSpec[], cursor: number): void {
-    const key = JSON.stringify([head, body, foot, cursor]);
+  show(head: RowSpec[], body: RowSpec[], foot: RowSpec[], cursor: number, previews: RowPreview[] = []): void {
+    const key = JSON.stringify([head, body, foot, cursor, previews]);
     if (key === this.key) {
       return;
     }
@@ -42,6 +47,7 @@ export class MenuScreen {
     this.bodyRows = body;
     this.footRows = foot;
     this.cursor = cursor;
+    this.previews = previews;
     this.arrange();
   }
 
@@ -65,11 +71,15 @@ export class MenuScreen {
 
     const hs = this.head.set(this.headRows, -1, innerW, p.fontPx);
     const fs = this.foot.set(this.footRows, -1, innerW, p.fontPx);
-    const bs = this.body.set(this.bodyRows, this.cursor, innerW, p.fontPx);
+    // With pictures beside the rows, each row is as tall as its picture and the text starts after it.
+    // The picture is as big as the room allows, from a line of text up to about two and a half, so on a small screen the rows come before the hints.
     const line = Math.round(p.fontPx * 1.3);
+    const pictured = this.previews.some((v) => v !== undefined);
+    const box = pictured ? Math.max(line, Math.min(Math.round(p.fontPx * 2.6), Math.floor((innerH - hs.height - line * 3) / Math.max(1, this.previews.length)))) : 0;
+    const bs = this.body.set(this.bodyRows, this.cursor, innerW, p.fontPx, box > 0 ? box + Math.round(p.fontPx * 0.6) : 0, box);
     // The rows get what the title and the hints leave. A panel too small for even a line of them gives the hints less, so the cursor row stays.
     const bodyTop = y + hs.height;
-    const view = Math.max(line, Math.min(bs.height, innerH - hs.height - fs.height));
+    const view = Math.max(line, Math.min(bs.height, Math.max(innerH - hs.height - fs.height, line * 3)));
     const scrolling = bs.height > view;
     this.scrollY = scrollFor(this.scrollY, bs.height, view, this.body.band());
 
@@ -77,6 +87,12 @@ export class MenuScreen {
     this.head.clip(y, hs.height, false);
     this.body.place(x, bodyTop - this.scrollY, bodyTop, view);
     this.body.clip(bodyTop, view, scrolling);
+    this.previews.forEach((look, i) => {
+      const row = this.body.rowBounds(i);
+      if (look !== undefined && box > 0 && row.top >= bodyTop && row.top + row.height <= bodyTop + view) {
+        drawWhelpPreview(g, x + Math.round(p.fontPx * 0.4), row.top + Math.round((row.height - box) / 2), box, look);
+      }
+    });
     const footTop = bodyTop + view;
     this.foot.place(x, footTop);
     // A hint area taller than what is left of the panel is cut at the panel's edge and never drawn past it.

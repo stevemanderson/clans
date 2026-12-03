@@ -213,11 +213,11 @@ export class PauseMenu {
     // a pixel at a time, until it does (or to the floor). The tab row fits the width itself.
     const page = this.pages[this.tabIndex];
     const scroller = page.scrollText ?? page.scroller;
+    // The tab row is fitted once, at the base size, so its size never depends on the page (a scaled page does not shrink the tabs).
     let fontPx = baseFontPx;
-    let row = this.fitTabRow(innerW, fontPx);
+    const row = this.fitTabRow(innerW, baseFontPx);
     for (;;) {
       const size = page.measure(innerW, fontPx);
-      row = this.fitTabRow(innerW, fontPx);
       const room = innerH - row.height - gap;
       if (scroller || (size.height <= room && size.width <= innerW) || fontPx <= CONTENT_MIN_FONT_PX) {
         this.scrollMax = scroller ? Math.max(0, size.height - room) : 0;

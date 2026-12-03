@@ -58,17 +58,6 @@ export function highlight(x: number, top: number, width: number, height: number,
   return { fill: { x, y, width, height: crop.height }, marker: { x, y, width: markerPx, height: crop.height } };
 }
 
-// A press on a row (UI theme 02, REQ-6): down marks the row under the pointer, and any later step clears it.
-export function pressedRow(rowTops_: readonly number[], rowHeights: readonly number[], pointerY: number, contentTop: number): number {
-  const local = pointerY - contentTop;
-  for (let i = 0; i < rowTops_.length; i++) {
-    if (local >= rowTops_[i] && local < rowTops_[i] + rowHeights[i]) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 // The index in `specs` of the last selectable row, or -1.
 export function lastSelectableIndex(specs: readonly RowSpec[]): number {
   for (let i = specs.length - 1; i >= 0; i--) {

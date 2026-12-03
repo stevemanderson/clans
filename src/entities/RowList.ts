@@ -29,7 +29,8 @@ export class RowList {
   private x = 0;
   private y = 0;
   private shown = false;
-  private pressed = -1;
+  private indent = 0;
+  private offsets: number[] = [];
   // Texts the last clip hid because they are outside the view. Showing the list again must not bring them back.
   private outside = new Set<Phaser.GameObjects.Text>();
 
@@ -43,13 +44,15 @@ export class RowList {
   }
 
   // Sets the rows and the selected one (the n-th selectable row, or -1 for none), lays them out for `width` at `fontPx`, and returns the size.
-  set(specs: RowSpec[], selectedNth: number, width: number, fontPx: number): MenuSize {
+  // `indent` leaves room on the left (for a picture beside each row), and `minHeight` makes every row at least that tall, its text centred.
+  set(specs: RowSpec[], selectedNth: number, width: number, fontPx: number, indent = 0, minHeight = 0): MenuSize {
+    this.indent = indent;
     this.specs = specs.slice(0, this.labels.length);
     this.selected = selectableIndex(this.specs, selectedNth);
     this.width = width;
     this.fontPx = fontPx;
     const inset = Math.round(fontPx * INSET_EM);
-    const inner = Math.max(20, width - inset * 2);
+    const inner = Math.max(20, width - inset * 2 - indent);
     this.heights = this.specs.map((spec, i) => {
       const label = this.labels[i];
       const value = this.values[i];
@@ -74,6 +77,8 @@ export class RowList {
           return Math.max(3, Math.round(fontPx * RULE_EM));
       }
     });
+    this.offsets = this.heights.map((h) => (minHeight > h ? Math.round((minHeight - h) / 2) : 0));
+    this.heights = this.heights.map((h) => Math.max(h, minHeight));
     for (let i = this.specs.length; i < this.labels.length; i++) {
       this.labels[i].setText("");
       this.values[i].setText("");
@@ -90,8 +95,8 @@ export class RowList {
     this.y = y;
     const inset = Math.round(this.fontPx * INSET_EM);
     this.specs.forEach((spec, i) => {
-      const top = y + this.tops[i];
-      this.labels[i].setPosition(x + inset, top);
+      const top = y + this.tops[i] + (this.offsets[i] ?? 0);
+      this.labels[i].setPosition(x + inset + this.indent, top);
       this.values[i].setPosition(x + this.width - inset, top);
     });
     this.draw(viewTop, viewHeight);
@@ -100,7 +105,7 @@ export class RowList {
   private draw(viewTop: number, viewHeight: number): void {
     const g = this.g;
     g.clear();
-    const mark = this.pressed >= 0 ? this.pressed : this.selected;
+    const mark = this.selected;
     if (mark >= 0 && mark < this.specs.length) {
       const h = highlight(this.x, this.y + this.tops[mark], this.width, this.heights[mark], viewTop, viewHeight, MARKER_PX);
       if (h) {
@@ -144,6 +149,11 @@ export class RowList {
   // The selected row's band, widened at the first and last selectable rows (see cursorBand).
   band(): Band | null {
     return cursorBand(this.specs, this.tops, this.heights, this.selected);
+  }
+
+  // Where row `i` is on the screen: its top and height.
+  rowBounds(i: number): { top: number; height: number } {
+    return { top: this.y + (this.tops[i] ?? 0), height: this.heights[i] ?? 0 };
   }
 
   // The row under a screen y, as an index into the rows, or -1.

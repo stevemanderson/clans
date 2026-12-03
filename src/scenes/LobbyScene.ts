@@ -2,11 +2,11 @@ import Phaser from "phaser";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
-import { canJoin, canStart, DeviceId } from "../state/players";
+import { canJoin, canStart, DeviceId, whelpColor } from "../state/players";
 import { PadAction, joinPrompt, startPrompt } from "../state/layout";
 import { layouts } from "../input/layouts";
 import { createPartyMember, PartyMember } from "../state/party";
-import type { Sex } from "../config/sex";
+import { DEFAULT_SEX, type Sex } from "../config/sex";
 import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
 import { quietUntil, withoutQuiet } from "../state/quiet";
@@ -16,12 +16,11 @@ import { touchControls } from "../input/TouchControls";
 import { gameStore } from "../storage/gameStore";
 import { listCharactersIn, listSessionsIn, loadCharacterFrom, removeFrom, saveCharacterTo } from "../state/saveStore";
 import {
-  characterHint, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatListActions, seatText, stepSeat,
+  characterHint, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatListActions, seatPreview, seatText, stepSeat,
 } from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
-import { CSS, FONT_FAMILY } from "../config/theme";
-import { menuPanel, windowLines } from "../state/menuPanel";
-import { drawPanel } from "../entities/drawPanel";
+import { MenuScreen, RowPreview } from "../entities/MenuScreen";
+import type { RowSpec } from "../state/menuRows";
 
 // One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
 // or a guest, choosing a clan, or ready (Persistence 03, state/characters.ts).
@@ -40,11 +39,10 @@ interface Entry {
 export class LobbyScene extends Phaser.Scene {
   private actions!: InputActions;
   private joined: Entry[] = [];
-  private text!: Phaser.GameObjects.Text;
+  private screen!: MenuScreen;
   private messageSec = 0;
   // Confirm and cancel are not taken until this time (performance.now), set when a browser prompt closes (state/quiet.ts).
   private quietUntil = 0;
-  private lastText = "";
   // A saved session being resumed (Persistence 02, REQ-PER-8): its seats wait here for a device each. Null for a new game.
   private resume: SessionRecord | null = null;
   private claims: ClaimState = newClaims(0);
@@ -81,11 +79,8 @@ export class LobbyScene extends Phaser.Scene {
     this.joined = [];
     this.messageSec = 0;
     this.quietUntil = 0;
-    this.lastText = "";
-    this.shownLines = null;
     this.actions = new InputActions(this);
-    this.backdrop = this.add.graphics();
-    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "center" }).setOrigin(0.5, 0).setDepth(1);
+    this.screen = new MenuScreen(this);
     this.layout(this.scale.width, this.scale.height);
     void this.loadCharacters();
 
@@ -236,14 +231,27 @@ export class LobbyScene extends Phaser.Scene {
         return;
       }
     }
-    const lines = [`RESUME: ${record.name}`, "", "Seats"];
+    const body: RowSpec[] = [];
+    const previews: RowPreview[] = [];
     record.seats.forEach((seat, i) => {
       const holder = this.claims.claims[i];
       const looking = Object.entries(this.claims.cursors).filter(([d, at]) => at === i && !this.claims.claims.includes(d)).map(([d]) => labelFor(d));
-      lines.push(`${i + 1}  ${findClan(seat.clan).name}  Lv ${seat.member?.stats.level ?? "?"}  ${holder ? `${labelFor(holder)} (ready)` : looking.length > 0 ? `< ${looking.join(", ")} >` : "-- waiting --"}`);
+      const level = seat.member?.stats.level;
+      body.push({
+        kind: "row",
+        label: `${i + 1}  ${findClan(seat.clan).name}  Lv ${level ?? "?"}`,
+        value: holder ? `${labelFor(holder)} (ready)` : looking.length > 0 ? `< ${looking.join(", ")} >` : "-- waiting --",
+        tone: holder ? "good" : looking.length > 0 ? "text" : "muted",
+      });
+      previews.push({ clanId: seat.clan, sex: seat.member?.sex ?? DEFAULT_SEX, level: level ?? 1, outline: whelpColor(seat.colorIndex) });
     });
-    lines.push("", "Join: confirm. Left and right to pick a seat, confirm to take it, cancel to give it up (cancel again: back to the list)", "The game starts when every seat has a device", this.resumeMessage);
-    this.show(lines);
+    this.screen.show(
+      this.head(`RESUME: ${record.name}`, "Seats"),
+      body,
+      this.foot(["Join: confirm. Left and right to pick a seat, confirm to take it, cancel to give it up (cancel again: back to the list)", "The game starts when every seat has a device"], [this.resumeMessage]),
+      -1,
+      previews,
+    );
   }
 
   private startResumed(resumed: Extract<ReturnType<typeof resumeSession>, { ok: true }>, party: PartyMember[]): void {
@@ -278,12 +286,24 @@ export class LobbyScene extends Phaser.Scene {
       this.startResumed(this.resumed!, seats as PartyMember[]);
       return;
     }
-    const lines = [`RESUME: ${record.name}`, "", "Seats that need a character"];
+    const body: RowSpec[] = [];
+    const previews: RowPreview[] = [];
     for (const { entry, seatIndex } of replacing) {
-      lines.push(`${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}`);
+      body.push({
+        kind: "row",
+        label: `${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}`,
+        value: seatText(entry.seat, this.characters ?? [], this.takenIds()),
+        tone: entry.seat.stage === "ready" ? "good" : "text",
+      });
+      previews.push(this.lookOf(entry.seat, record.seats[seatIndex].colorIndex));
     }
-    lines.push("", `Left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}`, this.resumeMessage, this.message);
-    this.show(lines);
+    this.screen.show(
+      this.head(`RESUME: ${record.name}`, "Seats that need a character"),
+      body,
+      this.foot([`Left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}`], [this.resumeMessage, this.message]),
+      -1,
+      previews,
+    );
   }
 
   // A prompt names a button by the layout of the pads that are connected, and a key by the keyboard's (controls-remap REQ-REMAP-9).
@@ -301,25 +321,36 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private redraw(): void {
-    const slots: string[] = [];
+    const body: RowSpec[] = [];
+    const previews: RowPreview[] = [];
     for (let i = 0; i < MAX_WHELPS; i++) {
       const entry = this.joined[i];
-      slots.push(`${i + 1}  ${entry ? `${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}` : "-- open --"}`);
+      body.push(
+        entry
+          ? { kind: "row", label: `${i + 1}  ${entry.label}`, value: seatText(entry.seat, this.characters ?? [], this.takenIds()), tone: entry.seat.stage === "ready" ? "good" : "text" }
+          : { kind: "row", label: `${i + 1}`, value: "-- open --", tone: "muted" },
+      );
+      previews.push(entry ? this.lookOf(entry.seat, i) : null);
     }
     const allLocked = canStart(this.joined.length, this.lockedCount());
-    const lines = [
-      "CLANS: THE ACADEMY",
-      "",
-      "Players",
-      ...slots,
-      "",
+    const hints = [
       joinPrompt(touchControls() !== null, this.padPrompt("confirm"), layouts.keyboardPrompt("confirm")),
       this.joined.length > 0 ? `Seat: left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}` : "",
-      this.joined.length === 0 ? "" : allLocked ? startPrompt(this.padPrompt("menu"), layouts.keyboardPrompt("menu")) : "Every player picks a character or a guest",
-      this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
-      this.message,
     ];
-    this.show(lines);
+    // What starts the game is the accent colour when it can, and the words say what is missing when it cannot.
+    const startLine: RowSpec[] =
+      this.joined.length === 0
+        ? []
+        : allLocked
+          ? [{ kind: "line", text: startPrompt(this.padPrompt("menu"), layouts.keyboardPrompt("menu")), tone: "accent" }]
+          : [{ kind: "line", text: "Every player picks a character or a guest", tone: "muted" }];
+    this.screen.show(
+      this.head("CLANS: THE ACADEMY", "Players"),
+      body,
+      [...this.foot(hints, []), ...startLine, ...this.foot([], [this.messageSec > 0 ? JOIN_REFUSED_TEXT : "", this.message])],
+      -1,
+      previews,
+    );
   }
 
   private lockedCount(): number {
@@ -452,35 +483,33 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  private inner = { width: 100, height: 100 };
-  private shownLines: string[] | null = null;
-  private backdrop!: Phaser.GameObjects.Graphics;
-
-  // The panel and the text size come from the viewport alone, so the lobby keeps one size whatever it shows, and what does not fit
-  // scrolls inside it (UI theme 01, REQ-10). `show` lays the lines out, and a resize lays out the last lines again.
+  // The panel and the text size come from the viewport alone, so the lobby keeps one size whatever it shows (UI theme 01, REQ-8).
   private layout(width: number, height: number): void {
-    const p = menuPanel(width, height);
-    this.inner = p.inner;
-    this.backdrop.clear();
-    drawPanel(this.backdrop, p.panel.x, p.panel.y, p.panel.width, p.panel.height);
-    this.text.setFontSize(p.fontPx).setWordWrapWidth(p.inner.width).setPosition(p.inner.x + p.inner.width / 2, p.inner.y);
-    this.lastText = "";
-    if (this.shownLines) {
-      this.show(this.shownLines);
-    }
+    this.screen.layout(width, height);
   }
 
-  // Sets the text from the lines. The first three (the title and its heading) stay, and the lines after them are cut from the end when they do
-  // not fit the panel, with a line saying how many are below.
-  private show(lines: string[]): void {
-    const next = lines.join("\n");
-    if (next === this.lastText) {
-      return;
+  // The title and the heading over the rows.
+  private head(title: string, heading: string): RowSpec[] {
+    return [{ kind: "line", text: title, tone: "accent" }, { kind: "gap" }, { kind: "line", text: heading, tone: "muted" }];
+  }
+
+  // The lines under the rows: hints in the muted colour, then messages in the bad colour (their words say what went wrong). Empty lines are left out.
+  private foot(hints: string[], messages: string[]): RowSpec[] {
+    const out: RowSpec[] = [];
+    const hintLines = hints.filter((t) => t !== "");
+    const messageLines = messages.filter((t) => t !== "");
+    if (hintLines.length + messageLines.length > 0) {
+      out.push({ kind: "gap" });
     }
-    this.lastText = next;
-    this.shownLines = lines;
-    const fits = (shown: string[]): boolean => this.text.setText(shown.join("\n")).height <= this.inner.height;
-    this.text.setText(windowLines(lines, { pinHead: Math.min(3, lines.length), pinTail: 0, focus: 3, fits }).join("\n"));
+    out.push(...hintLines.map((text): RowSpec => ({ kind: "line", text, tone: "muted" })));
+    out.push(...messageLines.map((text): RowSpec => ({ kind: "line", text, tone: "bad" })));
+    return out;
+  }
+
+  // The whelp a seat shows in its preview box, in the colour of the seat's join slot, or an empty frame before it has chosen a clan.
+  private lookOf(seat: SeatState, joinIndex: number): RowPreview {
+    const shown = seatPreview(seat, this.characters ?? []);
+    return shown ? { ...shown, outline: whelpColor(joinIndex) } : null;
   }
 }
 

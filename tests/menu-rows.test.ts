@@ -1,6 +1,6 @@
 // Pins the pure layout of menu rows (UI theme 02): row tops, the n-th selectable row, the value's width beside its label, the highlight cut
-// to the view, and the row under a press. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { RowSpec, cursorBand, highlight, pressedRow, rowTops, selectableIndex, valueWidth } from "../src/state/menuRows";
+// to the view. Run with `npm test`. Pure state only, so no Phaser is loaded.
+import { RowSpec, cursorBand, highlight, rowTops, selectableIndex, valueWidth } from "../src/state/menuRows";
 
 let failures = 0;
 
@@ -33,12 +33,6 @@ function check(name: string, ok: boolean, detail = ""): void {
   const cut = highlight(10, 90, 200, 30, 0, 100, 2);
   check("a row half out of the view is highlighted only where it shows", cut?.fill.y === 90 && cut.fill.height === 10 && cut.marker.height === 10);
   check("a row outside the view has no highlight", highlight(10, 150, 200, 20, 0, 100, 2) === null && highlight(10, -40, 200, 20, 0, 100, 2) === null);
-}
-{
-  const heights = [10, 20, 5];
-  const { tops } = rowTops(heights);
-  check("a press lands on the row under it", pressedRow(tops, heights, 112, 100) === 1 && pressedRow(tops, heights, 100, 100) === 0 && pressedRow(tops, heights, 134, 100) === 2);
-  check("a press outside the rows lands on none", pressedRow(tops, heights, 99, 100) === -1 && pressedRow(tops, heights, 135, 100) === -1);
 }
 
 {

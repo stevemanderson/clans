@@ -227,3 +227,18 @@ export function seatText(seat: SeatState, characters: readonly CharacterRecord[]
     }
   }
 }
+
+// The whelp a seat shows in its preview box in the lobby (UI theme 02, REQ-5): the clan, sex and level of a seat that has chosen a clan or is ready, so
+// the drawing is the one the game will draw (a character's own level gives its stage). Null before a clan is chosen.
+export function seatPreview(seat: SeatState, characters: readonly CharacterRecord[]): { clanId: string; sex: Sex; level: number } | null {
+  if (seat.stage === "clan") {
+    return { clanId: CLANS[seat.clanIndex].id, sex: seat.sex, level: 1 };
+  }
+  if (seat.stage === "ready") {
+    const character = seat.characterId === null ? undefined : characters.find((c) => c.id === seat.characterId);
+    return character
+      ? { clanId: character.clan, sex: character.sex, level: character.stats.level }
+      : { clanId: CLANS[seat.clanIndex].id, sex: seat.sex, level: 1 };
+  }
+  return null;
+}
