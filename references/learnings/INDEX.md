@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Growth stages 02: Sex, the lobby step and save version 2](2026-12-02-growth-stages-02-sex.md) — sex lives in the shared whelp state (character and guest seat), save version 2 upgrades every older record to male, the seat gains a sex stage before the name and the askName effect carries the choice · sex, lobby, save, version, test
 - [Growth stages 01: Stages, bonus, strip and notice](2026-12-02-growth-stages-01-stages.md) — the stage is a pure function of level from one config table; Max HP and Speed totals are derived (maxHpTotal, speedTotal) so HP rules use them; grantXp raises HP at a stage change; save hp is checked against maxHp plus the stage bonus · stages, state, hud, save, config, test
 - [Monster abilities 02: The eight monsters](2026-12-02-monster-abilities-02-monsters.md) — the eight monsters are table data only, swapped in for blobs in three Trials so counts stay, with a test that keeps creature code from naming one · monsters, enemy-types, trials, colours
 - [Monster abilities 01: Reactive abilities](2026-12-02-monster-abilities-01-reactive-abilities.md) — reactive abilities are a pure `reactTo` over an injected random; every whelp hit carries a source tag, one status reaction per blow, minion hits never react · monsters, abilities, combat, hits

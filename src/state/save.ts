@@ -3,7 +3,9 @@
 // under the Node tests. A record is untrusted data (a person can edit what is in their browser): it is upgraded, then checked
 // field by field, and either comes back whole or is refused, never half-loaded. Limits and the version are in config/save.ts.
 import { Clan, CLANS } from "../config/clans";
-import { stageBonus } from "./stage";
+import { STAGES } from "../config/stages";
+import { maxHpTotal } from "./whelpStats";
+import { DEFAULT_SEX, SEXES, Sex } from "../config/sex";
 import { ENEMY_TYPES } from "../config/enemy-types";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
 import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
@@ -44,6 +46,7 @@ export interface InventoryRecord {
 
 // What a whelp holds that is its own, apart from its clan: shared by a character record and a guest seat.
 export interface WhelpState {
+  sex: Sex;
   skill: string | null;
   stats: WhelpStats;
   inventory: InventoryRecord;
@@ -283,10 +286,12 @@ function stats(v: unknown, path: string): WhelpStats {
   const maxHp = int(o.maxHp, `${path}.maxHp`, 1, MAX_STAT);
   const level = int(o.level, `${path}.level`, 1, MAX_LEVEL);
   // The growth stage's Max HP bonus is not stored, so a whelp at full health in a later stage holds more than maxHp (Growth stages, REQ-5).
-  const maxHpWithStage = maxHp + stageBonus(level).maxHp;
+  // The bound is the largest bonus any stage gives, not the level's own, so tuning the stage table never makes a saved character unloadable;
+  // fromWhelpState trims hp to the Max HP total the stage really gives.
+  const maxHpWithStage = maxHp + Math.max(...STAGES.map((s) => s.bonus.maxHp));
   // Heal rounds up and nothing else makes a fraction, but hp only has to be a number between 0 and the maximum.
   if (typeof o.hp !== "number" || !Number.isFinite(o.hp) || o.hp < 0 || o.hp > maxHpWithStage) {
-    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp plus the stage's Max HP (${maxHpWithStage}), not ${describe(o.hp)}`);
+    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp plus the largest stage Max HP bonus (${maxHpWithStage}), not ${describe(o.hp)}`);
   }
   return {
     maxHp,
@@ -305,7 +310,7 @@ function clanId(v: unknown, path: string, t: SaveTables): Clan {
   return t.clans.find((c) => c.id === id)!;
 }
 
-const WHELP_KEYS = ["skill", "stats", "inventory", "chest", "gold"] as const;
+const WHELP_KEYS = ["sex", "skill", "stats", "inventory", "chest", "gold"] as const;
 
 function whelpState(o: Record<string, unknown>, path: string, clan: Clan, t: SaveTables): WhelpState {
   const at = (k: string): string => (path ? `${path}.${k}` : k);
@@ -314,6 +319,7 @@ function whelpState(o: Record<string, unknown>, path: string, clan: Clan, t: Sav
     skill = oneOf(o.skill, at("skill"), clanSkillIds(clan), `a skill of the ${clan.id} clan`);
   }
   return {
+    sex: oneOf(o.sex, at("sex"), SEXES, "male or female") as Sex,
     skill,
     stats: stats(o.stats, at("stats")),
     inventory: inventory(o.inventory, at("inventory"), t),
@@ -422,9 +428,28 @@ function refused(e: unknown): { ok: false; field: string; reason: string } {
 // upgrader sets the version. A step runs before the record is checked, so it must not trust the shape.
 export type UpgradeStep = (record: Record<string, unknown>) => Record<string, unknown>;
 
-// The steps by the version they upgrade from. Empty while version 1 is the only one. A game update that changes a field adds a step
+// The steps by the version they upgrade from. A game update that changes a field adds a step
 // here and raises SAVE_VERSION, and one that removes an item or Trial adds a step that uses retireItems or retireIds.
-export const UPGRADE_STEPS: Record<RecordKind, Record<number, UpgradeStep>> = { session: {}, character: {} };
+export const UPGRADE_STEPS: Record<RecordKind, Record<number, UpgradeStep>> = {
+  // Version 2 added the sex (Growth stages, REQ-9): every older whelp is male. A guest seat's whelp is `member`.
+  session: {
+    1: (r) => ({
+      ...r,
+      seats: Array.isArray(r.seats) ? r.seats.map((seat) => withDefaultSex(seat, "member")) : r.seats,
+    }),
+  },
+  character: { 1: (r) => withDefaultSex(r) as Record<string, unknown> },
+};
+
+// A copy of `holder` (or of its `key` field, when given) with the default sex added where it holds none. Anything that is not an object is left for
+// the checker to refuse.
+function withDefaultSex(holder: unknown, key?: string): unknown {
+  const add = (o: unknown): unknown => (o && typeof o === "object" && !Array.isArray(o) ? { sex: DEFAULT_SEX, ...(o as object) } : o);
+  if (key === undefined) {
+    return add(holder);
+  }
+  return holder && typeof holder === "object" && key in holder ? { ...(holder as object), [key]: add((holder as Record<string, unknown>)[key]) } : holder;
+}
 
 // REQ-PER-4: a record of an older version, upgraded one step at a time to `current`. A newer version, or a version with no step, is refused.
 export function upgradeRecord(
@@ -545,8 +570,9 @@ function bagStack(s: StackRecord | null): BagStack | null {
 }
 
 // A member's own state as saved: plain data with the items by id, sharing nothing with the member.
-export function toWhelpState(member: Pick<PartyMember, "skill" | "stats" | "inventory" | "chest" | "gold">): WhelpState {
+export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats" | "inventory" | "chest" | "gold">): WhelpState {
   return {
+    sex: member.sex,
     skill: member.skill,
     stats: { ...member.stats },
     inventory: {
@@ -559,12 +585,15 @@ export function toWhelpState(member: Pick<PartyMember, "skill" | "stats" | "inve
 }
 
 // A checked whelp state back as the party record's own fields. Only for a state that passed validation, as it looks items up by id.
-export function fromWhelpState(state: WhelpState): Pick<PartyMember, "skill" | "stats" | "inventory" | "chest" | "gold"> {
+export function fromWhelpState(state: WhelpState): Pick<PartyMember, "sex" | "skill" | "stats" | "inventory" | "chest" | "gold"> {
   const inventory: Inventory = {
     bag: state.inventory.bag.map(bagStack),
     equipped: Object.fromEntries(Object.entries(state.inventory.equipped).map(([slot, id]) => [slot, id ? itemDef(id) : null])),
   };
-  return { skill: state.skill, stats: { ...state.stats }, inventory, chest: state.chest.map(bagStack), gold: state.gold };
+  const stats = { ...state.stats };
+  // A stage table tuned down since the save must not leave hp above the Max HP total.
+  stats.hp = Math.min(stats.hp, maxHpTotal(stats));
+  return { sex: state.sex, skill: state.skill, stats, inventory, chest: state.chest.map(bagStack), gold: state.gold };
 }
 
 export function characterRecord(id: string, name: string, member: PartyMember): CharacterRecord {

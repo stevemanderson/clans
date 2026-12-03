@@ -1,6 +1,7 @@
 // Characters in the lobby (Persistence 03): the seat's steps from joining to ready, a character's row, making one, renaming and deleting
 // one, and turning one into a party member. Plain functions with no Phaser or browser import, so every rule runs under the Node tests.
 import { CLANS } from "../config/clans";
+import { DEFAULT_SEX, SEX_LABELS, SEXES, Sex } from "../config/sex";
 import { findClan } from "./clans";
 import { createPartyMember, PartyMember } from "./party";
 import { DeviceId, whelpColor } from "./players";
@@ -21,7 +22,7 @@ export function newCharacterId(now: number, random: number): string {
 
 // REQ-PER-12: a new character, a whelp as the game makes one today, with the name and clan. The name is checked as every name is, and the clan
 // must be in the table. Nothing is saved here.
-export function createCharacter(id: string, name: string, clanId: string): Checked<CharacterRecord> {
+export function createCharacter(id: string, name: string, clanId: string, sex: Sex = DEFAULT_SEX): Checked<CharacterRecord> {
   const n = checkName(name.trim());
   if (!n.ok) {
     return n;
@@ -29,7 +30,7 @@ export function createCharacter(id: string, name: string, clanId: string): Check
   if (!CLANS.some((c) => c.id === clanId)) {
     return { ok: false, field: "clan", reason: `clan: ${JSON.stringify(clanId)} is not a clan the game has` };
   }
-  return { ok: true, record: characterRecord(id, n.record, createPartyMember("new", 0, clanId)) };
+  return { ok: true, record: characterRecord(id, n.record, createPartyMember("new", 0, clanId, sex)) };
 }
 
 // REQ-PER-14: a character under a new name, or the reason the name is refused.
@@ -64,20 +65,23 @@ export function deleteRefusal(character: CharacterRecord, sessions: readonly Ses
 
 // ---- A seat in the lobby ----
 
-// One joined device's seat. "pick" chooses among the saved characters, Make a character and Play a guest. "clan" chooses a clan for a guest,
-// or for the character being made (`make` is its name). "ready" holds the chosen character's id, or null for a guest, with the clan a guest chose.
+// One joined device's seat. "pick" chooses among the saved characters, Make a character and Play a guest. "sex" chooses male or female for the
+// character about to be made (`make` true) or for a guest, before the name (Growth stages, REQ-8). "clan" chooses a clan for a guest,
+// or for the character being made (`make` is its name), carrying the sex chosen. "ready" holds the chosen character's id, or null for a guest,
+// with the clan and sex a guest chose.
 // "delete" asks before a character goes. "busy" waits for a save and takes no input.
 export type SeatState =
   | { stage: "pick"; cursor: number }
-  | { stage: "clan"; clanIndex: number; make: string | null }
-  | { stage: "ready"; characterId: string | null; clanIndex: number }
+  | { stage: "sex"; sexIndex: number; make: boolean }
+  | { stage: "clan"; clanIndex: number; make: string | null; sex: Sex }
+  | { stage: "ready"; characterId: string | null; clanIndex: number; sex: Sex }
   | { stage: "delete"; characterId: string }
   | { stage: "busy" };
 
 // What the scene does for a step: it asks for a name, then calls `named`; it saves a new character; it renames or deletes one.
 export type SeatEffect =
-  | { kind: "askName" }
-  | { kind: "create"; name: string; clanIndex: number }
+  | { kind: "askName"; sex: Sex }
+  | { kind: "create"; name: string; clanIndex: number; sex: Sex }
   | { kind: "rename"; characterId: string }
   | { kind: "delete"; characterId: string }
   | { kind: "taken"; characterId: string };
@@ -122,11 +126,10 @@ export function stepSeat(seat: SeatState, pressed: SeatPresses, characters: read
       const shown = characters[cursor];
       if (pressed.has("confirm")) {
         if (shown) {
-          return shown.taken ? { seat: { stage: "pick", cursor }, effect: { kind: "taken", characterId: shown.id } } : { seat: { stage: "ready", characterId: shown.id, clanIndex: 0 }, effect: null };
+          return shown.taken ? { seat: { stage: "pick", cursor }, effect: { kind: "taken", characterId: shown.id } } : { seat: { stage: "ready", characterId: shown.id, clanIndex: 0, sex: DEFAULT_SEX }, effect: null };
         }
-        return cursor === characters.length
-          ? { seat: { stage: "pick", cursor }, effect: { kind: "askName" } }
-          : { seat: { stage: "clan", clanIndex: 0, make: null }, effect: null };
+        // Make a character and Play a guest both choose a sex first (REQ-8).
+        return { seat: { stage: "sex", sexIndex: 0, make: cursor === characters.length }, effect: null };
       }
       if (shown && pressed.has("tabPrev")) {
         return { seat: { stage: "pick", cursor }, effect: { kind: "rename", characterId: shown.id } };
@@ -147,14 +150,25 @@ export function stepSeat(seat: SeatState, pressed: SeatPresses, characters: read
       }
       return pressed.has("cancel") ? { seat: { stage: "pick", cursor: at }, effect: null } : stay;
     }
+    case "sex": {
+      if (pressed.has("cancel")) {
+        return { seat: { stage: "pick", cursor: seat.make ? rows - 2 : rows - 1 }, effect: null };
+      }
+      const sex = SEXES[seat.sexIndex];
+      if (pressed.has("confirm")) {
+        // A new character is asked its name next, and the effect carries the sex chosen. A guest goes on to its clan.
+        return seat.make ? { seat, effect: { kind: "askName", sex } } : { seat: { stage: "clan", clanIndex: 0, make: null, sex }, effect: null };
+      }
+      return step === 0 ? stay : { seat: { ...seat, sexIndex: cycle(seat.sexIndex, step, SEXES.length) }, effect: null };
+    }
     case "clan": {
       if (pressed.has("cancel")) {
-        return { seat: { stage: "pick", cursor: seat.make === null ? rows - 1 : rows - 2 }, effect: null };
+        return { seat: { stage: "sex", sexIndex: SEXES.indexOf(seat.sex), make: seat.make !== null }, effect: null };
       }
       if (pressed.has("confirm")) {
         return seat.make === null
-          ? { seat: { stage: "ready", characterId: null, clanIndex: seat.clanIndex }, effect: null }
-          : { seat: { stage: "busy" }, effect: { kind: "create", name: seat.make, clanIndex: seat.clanIndex } };
+          ? { seat: { stage: "ready", characterId: null, clanIndex: seat.clanIndex, sex: seat.sex }, effect: null }
+          : { seat: { stage: "busy" }, effect: { kind: "create", name: seat.make, clanIndex: seat.clanIndex, sex: seat.sex } };
       }
       return step === 0 ? stay : { seat: { ...seat, clanIndex: cycle(seat.clanIndex, step, CLANS.length) }, effect: null };
     }
@@ -165,12 +179,12 @@ export function stepSeat(seat: SeatState, pressed: SeatPresses, characters: read
 
 // The answer to an askName: a good name goes on to the clan choice for the new character, and a refused one leaves the seat on its choices.
 export function named(seat: SeatState, name: string | null): { seat: SeatState; message: string } {
-  if (seat.stage !== "pick" || name === null) {
+  if (seat.stage !== "sex" || !seat.make || name === null) {
     return { seat, message: "" };
   }
   const checked = checkName(name.trim());
   return checked.ok
-    ? { seat: { stage: "clan", clanIndex: 0, make: checked.record }, message: "" }
+    ? { seat: { stage: "clan", clanIndex: 0, make: checked.record, sex: SEXES[seat.sexIndex] }, message: "" }
     : { seat, message: `No character made. ${checked.reason}.` };
 }
 
@@ -193,11 +207,13 @@ export function seatText(seat: SeatState, characters: readonly CharacterRecord[]
   switch (seat.stage) {
     case "busy":
       return "Saving...";
+    case "sex":
+      return `${seat.make ? "New character" : "Guest"}  < ${SEX_LABELS[SEXES[seat.sexIndex]]} >`;
     case "clan":
-      return `${seat.make === null ? "Guest" : `New: ${seat.make}`}  < ${CLANS[seat.clanIndex].name} >`;
+      return `${seat.make === null ? "Guest" : `New: ${seat.make}`}  ${SEX_LABELS[seat.sex]}  < ${CLANS[seat.clanIndex].name} >`;
     case "ready": {
       const c = characters.find((x) => x.id === seat.characterId);
-      return c ? `${characterRowText(c)} (ready)` : `Guest  ${CLANS[seat.clanIndex].name} (ready)`;
+      return c ? `${characterRowText(c)} (ready)` : `Guest  ${SEX_LABELS[seat.sex]}  ${CLANS[seat.clanIndex].name} (ready)`;
     }
     case "delete": {
       const c = characters.find((x) => x.id === seat.characterId);

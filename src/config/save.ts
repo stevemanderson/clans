@@ -4,10 +4,13 @@
 
 // The format version of every record the game writes now. Raise it when a saved field changes, and add an upgrade step for the old one
 // (UPGRADE_STEPS in state/save.ts). A record with a higher version than this is refused.
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // What changed in each version, for the reference document.
-export const SAVE_VERSION_HISTORY: readonly { version: number; note: string }[] = [{ version: 1, note: "First format: a session record and a character record." }];
+export const SAVE_VERSION_HISTORY: readonly { version: number; note: string }[] = [
+  { version: 1, note: "First format: a session record and a character record." },
+  { version: 2, note: "Every whelp state (a character, a guest seat) holds a sex, male or female. An older record is given male." },
+];
 
 // The difficulty values a session can hold. One for now; a later PRD adds more with no change to the format (Persistence, Design).
 export const DIFFICULTIES: readonly string[] = ["normal"];
@@ -49,10 +52,11 @@ export interface SavedField {
 function whelpFields(record: SavedField["record"], base: string): SavedField[] {
   const f = (path: string, type: string, limit: string): SavedField => ({ record, path: `${base}${path}`, type, limit });
   return [
+    f("sex", "string", "one of: male, female"),
     f("skill", "string or null", "a skill id in the clan's own skill list"),
     f("stats", "object", "the whelp's stats, below"),
     f("stats.maxHp", "integer", `1 to ${MAX_STAT}`),
-    f("stats.hp", "number", "0 to maxHp plus the growth stage's Max HP bonus"),
+    f("stats.hp", "number", "0 to maxHp plus the largest growth stage Max HP bonus (config/stages.ts)"),
     f("stats.attack", "integer", `0 to ${MAX_STAT}`),
     f("stats.defence", "integer", `0 to ${MAX_STAT}`),
     f("stats.speed", "integer", `0 to ${MAX_STAT}`),

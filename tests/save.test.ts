@@ -82,9 +82,16 @@ refuses("no weapon", "character", (r) => (r.inventory.equipped = { ...r.inventor
 refuses("a wrong bag size", "character", (r) => r.inventory.bag.pop(), "inventory.bag");
 refuses("a level out of range", "character", (r) => (r.stats.level = 0), "stats.level");
 refuses("a fractional level", "character", (r) => (r.stats.level = 1.5), "stats.level");
-refuses("hp over max", "character", (r) => (r.stats.hp = r.stats.maxHp + 1), "stats.hp");
+refuses("hp over max", "character", (r) => (r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + 1), "stats.hp");
 check("a full-HP character in a later stage loads (the stage's Max HP is not stored)", (() => { const r: any = goodCharacter(); r.stats.level = 25; r.stats.hp = r.stats.maxHp + stageBonus(25).maxHp; return validateCharacter(r).ok; })());
-refuses("hp over max plus the stage's bonus", "character", (r) => { r.stats.level = 25; r.stats.hp = r.stats.maxHp + stageBonus(25).maxHp + 1; }, "stats.hp");
+refuses("hp over max plus the largest stage bonus", "character", (r) => { r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + 1; }, "stats.hp");
+check("hp above the stage's total is trimmed on load, not refused", (() => { const r: any = goodCharacter(); r.stats.level = 1; r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp; const v: any = validateCharacter(clone(r)); return v.ok && fromWhelpState(v.record).stats.hp === r.stats.maxHp; })());
+refuses("a sex that is not male or female", "character", (r) => (r.sex = "other"), "sex");
+refuses("a missing sex", "character", (r) => delete r.sex, "sex");
+refuses("a guest seat's sex that is not male or female", "session", (r) => (r.seats[0].member.sex = "other"), "seats[0].member.sex");
+check("a version 2 character round-trips with its sex", (() => { const r: any = goodCharacter(); r.sex = "female"; const v: any = validateCharacter(clone(r)); return v.ok && v.record.sex === "female"; })());
+check("a version 1 character loads as male", (() => { const r: any = clone(goodCharacter()); delete r.sex; r.version = 1; const l: any = loadCharacter(r); return l.ok && l.record.sex === "male" && l.record.version === 2; })());
+check("a version 1 session's guest seats load as male", (() => { const r: any = clone(goodSession()); r.version = 1; for (const s of r.seats) { if (s.member) delete s.member.sex; } const l: any = loadSession(r); return l.ok && l.record.seats.every((s: any) => !s.member || s.member.sex === "male"); })());
 refuses("negative gold", "character", (r) => (r.gold = -1), "gold");
 refuses("gold that is text", "character", (r) => (r.gold = "9"), "gold");
 refuses("a long name", "character", (r) => (r.name = "x".repeat(NAME_MAX + 1)), "name");

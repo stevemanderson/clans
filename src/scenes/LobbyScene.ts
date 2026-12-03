@@ -6,6 +6,7 @@ import { canJoin, canStart, DeviceId } from "../state/players";
 import { PadAction, joinPrompt, startPrompt } from "../state/layout";
 import { layouts } from "../input/layouts";
 import { createPartyMember, PartyMember } from "../state/party";
+import type { Sex } from "../config/sex";
 import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
 import { quietUntil, withoutQuiet } from "../state/quiet";
@@ -160,7 +161,7 @@ export class LobbyScene extends Phaser.Scene {
       // A character becomes its seat's member, with the seat's device and join colour (REQ-PER-13). A guest is a fresh whelp, as before.
       const party = this.joined.map((e, i) => {
         const record = e.seat.stage === "ready" ? this.characters!.find((c) => c.id === (e.seat as { characterId: string | null }).characterId) : undefined;
-        return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id);
+        return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id, e.seat.stage === "ready" ? e.seat.sex : undefined);
       });
       this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
@@ -269,10 +270,10 @@ export class LobbyScene extends Phaser.Scene {
     if (replacing.every((r) => r.entry.seat.stage === "ready")) {
       const seats = [...this.resumed!.seats];
       for (const { entry, seatIndex } of replacing) {
-        const seat = entry.seat as { characterId: string | null; clanIndex: number };
+        const seat = entry.seat as { characterId: string | null; clanIndex: number; sex: Sex };
         const colour = record.seats[seatIndex].colorIndex;
         const character = this.characters!.find((c) => c.id === seat.characterId);
-        seats[seatIndex] = character ? memberFromCharacter(character, entry.device, colour) : { ...createPartyMember(entry.device, colour, CLANS[seat.clanIndex].id) };
+        seats[seatIndex] = character ? memberFromCharacter(character, entry.device, colour) : { ...createPartyMember(entry.device, colour, CLANS[seat.clanIndex].id, seat.sex) };
       }
       this.startResumed(this.resumed!, seats as PartyMember[]);
       return;
@@ -402,7 +403,7 @@ export class LobbyScene extends Phaser.Scene {
       entry.seat = answer.seat;
       this.message = answer.message;
     } else if (effect.kind === "create") {
-      const made = createCharacter(newCharacterId(Date.now(), Math.random()), effect.name, CLANS[effect.clanIndex].id);
+      const made = createCharacter(newCharacterId(Date.now(), Math.random()), effect.name, CLANS[effect.clanIndex].id, effect.sex);
       if (!made.ok) {
         this.message = `No character made. ${made.reason}.`;
         return back();
@@ -415,7 +416,7 @@ export class LobbyScene extends Phaser.Scene {
       this.characters = [...(this.characters ?? []), made.record];
       this.message = "";
       if (this.joined.includes(entry)) {
-        entry.seat = { stage: "ready", characterId: made.record.id, clanIndex: effect.clanIndex };
+        entry.seat = { stage: "ready", characterId: made.record.id, clanIndex: effect.clanIndex, sex: effect.sex };
       }
     } else if (effect.kind === "rename") {
       const shown = find(effect.characterId);

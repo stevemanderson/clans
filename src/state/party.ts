@@ -3,6 +3,7 @@
 // Plain functions with no Phaser import, so a scene can start again with the same party and keep everything in it.
 import { DeviceId, whelpColor } from "./players";
 import { Clan, CLANS } from "../config/clans";
+import { DEFAULT_SEX, Sex } from "../config/sex";
 import { START_GOLD } from "../config/items";
 import { clanSkillIds, findClan } from "./clans";
 import { interruptSkill, SkillState } from "./skill";
@@ -20,6 +21,8 @@ export interface PartyMember {
   // The id of the skill in this member's skill slot (Clan skills 01, REQ-133), or null when the slot is empty. The clan's first skill
   // when the member is made, and later one of the clan's own skills only, chosen on the Stats tab (Raise Dead 02, REQ-170).
   skill: string | null;
+  // Male or female (Growth stages, REQ-8). Chosen when the character is made; it picks the body drawn and changes nothing else.
+  sex: Sex;
   stats: WhelpStats;
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
@@ -34,7 +37,7 @@ export interface PartyMember {
 export type Party = PartyMember[];
 
 // A new member for a device, with a fresh whelp (starting stats and starting inventory), its join colour and its clan.
-export function createPartyMember(device: DeviceId, joinIndex: number, clan: string = CLANS[0].id): PartyMember {
+export function createPartyMember(device: DeviceId, joinIndex: number, clan: string = CLANS[0].id, sex: Sex = DEFAULT_SEX): PartyMember {
   // An unknown clan id fails here, when the party is built, not later when the Academy draws the whelp.
   const found = findClan(clan);
   return {
@@ -42,6 +45,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number, clan: str
     color: whelpColor(joinIndex),
     clan,
     skill: clanSkillIds(found)[0] ?? null,
+    sex,
     stats: createWhelpStats(),
     inventory: createStartingInventory(),
     chest: createChest(),

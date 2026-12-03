@@ -45,6 +45,9 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   check("an empty name is refused", !createCharacter("c-4", "   ", "drone").ok);
   const clan = createCharacter("c-4", "Ash", "nope");
   check("an unknown clan is refused naming the field", !clan.ok && clan.field === "clan");
+  const female = createCharacter("c-5", "Ivy", "drone", "female");
+  check("a character is made with the sex chosen, male by default", female.ok && female.record.sex === "female" && ember.sex === "male" && validateCharacter(JSON.parse(JSON.stringify(female.ok ? female.record : {}))).ok);
+  check("the sex reaches the member and back", female.ok && memberFromCharacter(female.record, "pad1", 0).sex === "female");
   check("new ids differ", newCharacterId(5, 0.1) !== newCharacterId(5, 0.2) && /^c-[a-z0-9]+-[a-z0-9]{6}$/.test(newCharacterId(5, 0.1)));
   check("a row shows the name, clan and level", characterRowText(ember) === "Ember  Cursed  Lv 1");
   const lv = { ...ember, stats: { ...ember.stats, level: 7 } };
@@ -81,23 +84,30 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   const taken = step({ stage: "pick", cursor: 1 }, offered(false, true), "confirm");
   check("a character another seat has cannot be taken, and the seat is told why", taken.seat.stage === "pick" && taken.effect?.kind === "taken" && (taken.effect as any).characterId === "c-2");
   const mk = step({ stage: "pick", cursor: 2 }, offered(), "confirm");
-  check("Make a character asks for a name", mk.effect?.kind === "askName" && mk.seat.stage === "pick");
-  const guest = step({ stage: "pick", cursor: 3 }, offered(), "confirm").seat;
-  check("Play a guest goes on to the clan choice", guest.stage === "clan" && guest.make === null);
+  check("Make a character asks for its sex first, before the name", mk.seat.stage === "sex" && mk.seat.make === true && mk.effect === null);
+  const mkFemale = step(step(mk.seat, offered(), "right").seat, offered(), "confirm");
+  check("confirming the sex asks for the name, and the effect carries the choice", mkFemale.effect?.kind === "askName" && (mkFemale.effect as any).sex === "female" && mkFemale.seat.stage === "sex");
+  check("the sex choice wraps and cancel goes back to Make a character", (step(step(mk.seat, offered(), "right").seat, offered(), "right").seat as any).sexIndex === 0 && (step(mk.seat, offered(), "cancel").seat as any).cursor === 2);
+  const guestSex = step({ stage: "pick", cursor: 3 }, offered(), "confirm").seat;
+  check("Play a guest asks for its sex first", guestSex.stage === "sex" && guestSex.make === false);
+  check("cancel from a guest's sex goes back to Play a guest", (step(guestSex, offered(), "cancel").seat as any).cursor === 3);
+  const guest = step(guestSex, offered(), "confirm").seat;
+  check("a guest's sex goes on to the clan choice", guest.stage === "clan" && guest.make === null && guest.sex === "male");
   const guestClan = step(step(guest, offered(), "right").seat, offered(), "confirm").seat;
-  check("a guest is ready on the clan it chose, with no character", guestClan.stage === "ready" && guestClan.characterId === null && guestClan.clanIndex === 1);
-  check("cancel from the guest's clan choice goes back to Play a guest", (step(guest, offered(), "cancel").seat as any).cursor === 3);
+  check("a guest is ready on the clan it chose, with no character", guestClan.stage === "ready" && guestClan.characterId === null && guestClan.clanIndex === 1 && guestClan.sex === "male");
+  check("cancel from the guest's clan choice goes back to its sex", step(guest, offered(), "cancel").seat.stage === "sex");
   check("cancel unlocks a ready seat", step(guestClan, offered(), "cancel").seat.stage === "pick" && (step(take, offered(), "cancel").seat as any).cursor === 1);
   // Naming.
-  const ok = named({ stage: "pick", cursor: 2 }, " Ash ");
-  check("a good name goes on to the clan choice for the new character", ok.seat.stage === "clan" && ok.seat.make === "Ash");
-  const bad = named({ stage: "pick", cursor: 2 }, "<i>");
-  check("a refused name leaves the seat on its choices with a reason", bad.seat.stage === "pick" && /name/.test(bad.message));
-  check("a cancelled prompt changes nothing", named({ stage: "pick", cursor: 2 }, null).seat.stage === "pick" && named({ stage: "pick", cursor: 2 }, null).message === "");
+  const sexSeat: SeatState = { stage: "sex", sexIndex: 1, make: true };
+  const ok = named(sexSeat, " Ash ");
+  check("a good name goes on to the clan choice for the new character, keeping the sex", ok.seat.stage === "clan" && ok.seat.make === "Ash" && ok.seat.sex === "female");
+  const bad = named(sexSeat, "<i>");
+  check("a refused name leaves the seat on its choices with a reason", bad.seat.stage === "sex" && /name/.test(bad.message));
+  check("a cancelled prompt changes nothing", named(sexSeat, null).seat === sexSeat && named(sexSeat, null).message === "");
   const confirmMake = step(ok.seat, offered(), "confirm");
-  check("confirming the new character's clan asks to create it and waits", confirmMake.effect?.kind === "create" && (confirmMake.effect as any).name === "Ash" && confirmMake.seat.stage === "busy");
+  check("confirming the new character's clan asks to create it with its sex and waits", confirmMake.effect?.kind === "create" && (confirmMake.effect as any).name === "Ash" && (confirmMake.effect as any).sex === "female" && confirmMake.seat.stage === "busy");
   check("a seat waiting for a save takes no input", step({ stage: "busy" }, offered(), "cancel", "confirm").effect === null && step({ stage: "busy" }, offered(), "cancel").seat.stage === "busy");
-  check("cancel from a new character's clan goes back to Make a character", (step(ok.seat, offered(), "cancel").seat as any).cursor === 2);
+  check("cancel from a new character's clan goes back to its sex", step(ok.seat, offered(), "cancel").seat.stage === "sex");
   // Rename and delete.
   const rn = step({ stage: "pick", cursor: 1 }, offered(), "tabPrev").effect as SeatEffect;
   check("the previous-tab press renames the character shown", rn?.kind === "rename" && (rn as any).characterId === "c-2");
@@ -110,13 +120,13 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   check("a delete whose character is no longer listed is dropped", step(ask.seat, [offered()[1]], "confirm").seat.stage === "pick" && step(ask.seat, [offered()[1]], "confirm").effect === null);
   check("a delete is dropped when another seat takes the character", step(ask.seat, offered(true), "confirm").seat.stage === "pick");
   check("a character another seat has cannot be asked to delete", step({ stage: "pick", cursor: 0 }, offered(true), "tabNext").seat.stage === "pick");
-  check("a cursor past a shortened list is pulled back", step({ stage: "pick", cursor: 9 }, offered(), "confirm").seat.stage === "clan");
+  check("a cursor past a shortened list is pulled back", step({ stage: "pick", cursor: 9 }, offered(), "confirm").seat.stage === "sex");
   // Text.
   const chars = [ember, moss];
   check("the seat text shows a character, the make row and the guest row", seatText({ stage: "pick", cursor: 0 }, chars) === "< Ember  Cursed  Lv 1 >" && seatText({ stage: "pick", cursor: 2 }, chars) === "< Make a character >" && seatText({ stage: "pick", cursor: 3 }, chars) === "< Play a guest >");
   check("a taken character is marked", seatText({ stage: "pick", cursor: 1 }, chars, new Set(["c-2"])).includes("(taken)"));
-  check("a ready seat shows who is ready", seatText({ stage: "ready", characterId: "c-1", clanIndex: 0 }, chars) === "Ember  Cursed  Lv 1 (ready)" && seatText({ stage: "ready", characterId: null, clanIndex: 0 }, chars).startsWith("Guest"));
-  check("a new character's clan step shows its name", seatText({ stage: "clan", clanIndex: 0, make: "Ash" }, chars).includes("New: Ash"));
+  check("a ready seat shows who is ready", seatText({ stage: "ready", characterId: "c-1", clanIndex: 0, sex: "male" }, chars) === "Ember  Cursed  Lv 1 (ready)" && seatText({ stage: "ready", characterId: null, clanIndex: 0, sex: "male" }, chars).startsWith("Guest"));
+  check("a new character's clan step shows its name", seatText({ stage: "clan", clanIndex: 0, make: "Ash", sex: "female" }, chars).includes("New: Ash") && seatText({ stage: "sex", sexIndex: 1, make: true }, chars).includes("Female"));
 }
 
 // REQ-TRD-2 and 4: the rename and delete buttons show on a character, and the hint names them on touch.
@@ -124,7 +134,7 @@ const offered = (...taken: boolean[]): Offered[] => [ember, moss].map((c, i) => 
   check("the buttons show on a saved character", seatListActions({ stage: "pick", cursor: 0 }, 2) && seatListActions({ stage: "pick", cursor: 1 }, 2));
   check("the buttons are hidden on Make a character and Play a guest", !seatListActions({ stage: "pick", cursor: 2 }, 2) && !seatListActions({ stage: "pick", cursor: 3 }, 2));
   check("the buttons are hidden with no characters", !seatListActions({ stage: "pick", cursor: 0 }, 0));
-  check("the buttons are hidden while a delete asks, a seat is ready, choosing a clan or saving", !seatListActions({ stage: "delete", characterId: "c-1" }, 2) && !seatListActions({ stage: "ready", characterId: "c-1", clanIndex: 0 }, 2) && !seatListActions({ stage: "clan", clanIndex: 0, make: null }, 2) && !seatListActions({ stage: "busy" }, 2));
+  check("the buttons are hidden while a delete asks, a seat is ready, choosing a clan or saving", !seatListActions({ stage: "delete", characterId: "c-1" }, 2) && !seatListActions({ stage: "ready", characterId: "c-1", clanIndex: 0, sex: "male" }, 2) && !seatListActions({ stage: "clan", clanIndex: 0, make: null, sex: "male" }, 2) && !seatListActions({ stage: "sex", sexIndex: 0, make: false }, 2) && !seatListActions({ stage: "busy" }, 2));
   check("the touch hint names the buttons and the other names the keys", characterHint(true).includes("RENAME") && characterHint(true).includes("DELETE") && characterHint(false).includes("Q") && characterHint(false).includes("R"));
 }
 
