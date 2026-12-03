@@ -1,6 +1,6 @@
 # Growth stages 02: Sex, the lobby step and save version 2
 
-Slice 2 of [Growth stages](../../docs/prds/growth-stages.md): REQ-8 and REQ-9.
+Slice 2 of [Growth stages](../../docs/prds/completed/growth-stages.md): REQ-8 and REQ-9.
 
 ## What was built
 - `config/sex.ts`: `SEXES` (male, female), `DEFAULT_SEX` and the lobby labels. A party member has a `sex`; `createPartyMember` takes it last and defaults to male.

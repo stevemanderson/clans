@@ -1,6 +1,6 @@
 # Growth stages 03: Drawings and sizes
 
-Slice 3 of [Growth stages](../../docs/prds/growth-stages.md): REQ-10 and REQ-11. It ends the series.
+Slice 3 of [Growth stages](../../docs/prds/completed/growth-stages.md): REQ-10 and REQ-11. It ends the series.
 
 ## What was built
 - `config/whelp-art.ts` holds the drawings (rectangles as fractions of a box, each with a role: body, marking or eye), the table `WHELP_DRAWINGS` (sex, then stage id, to a drawing id) and `STAGE_DRAW_SIZE_PX` (Welp 12, Fledgling 16, Integrum 20). The male drawings are stand-ins from the sheet's proportions: a big head and short body, then taller, then tall and broad with long legs.

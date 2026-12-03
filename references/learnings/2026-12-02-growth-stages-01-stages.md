@@ -1,6 +1,6 @@
 # Growth stages 01: Stages, bonus, strip and notice
 
-Slice 1 of [Growth stages](../../docs/prds/growth-stages.md): REQ-1 to REQ-7 and REQ-12.
+Slice 1 of [Growth stages](../../docs/prds/completed/growth-stages.md): REQ-1 to REQ-7 and REQ-12.
 
 ## What was built
 - `config/stages.ts` is the one table of stages (id, name, start level, bonus per stat). It replaces `WHELP_LABEL` and the README's placeholder names.
