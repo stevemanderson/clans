@@ -9,6 +9,8 @@ import { RESIST_KINDS } from "../config/effects";
 import { clanAttributeLines } from "../state/clans";
 import { cycleSkill, skillRowText } from "../state/skill";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
+import type { Band } from "../state/menuPanel";
+import { lineBand } from "./textBand";
 import { CSS, FONT_FAMILY } from "../config/theme";
 
 const TEXT_COLOR = CSS.text;
@@ -36,6 +38,8 @@ export class StatsPage implements MenuPage {
   private readonly text: Phaser.GameObjects.Text;
   private readonly context: MenuContext;
   private row = 0;
+  private lastLines: string[] = [];
+  private cursorLine = 0;
 
   constructor(scene: Phaser.Scene, context: MenuContext) {
     this.context = context;
@@ -76,8 +80,20 @@ export class StatsPage implements MenuPage {
       clanLines.push(`Skill: ${this.context.skill.name}`);
     }
     const lines = [...clanLines, levelStageText(stats.level), "", ...statLines, rangeLine, ...skillRow, ...effectLines, ...hasteLines, "", ...resistLines, "", `Points to spend: ${stats.unspentPoints}`];
+    this.lastLines = lines;
+    // The cursor rows follow the clan lines, the level line and the blank line.
+    this.cursorLine = clanLines.length + 2 + this.row;
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
+  }
+
+  // The page is one block of text, so the menu scrolls it when it is taller than the panel, keeping the cursor row in view.
+  get scrollText(): Phaser.GameObjects.Text {
+    return this.text;
+  }
+
+  cursorBand(): Band {
+    return lineBand(this.text, this.lastLines, this.cursorLine);
   }
 
   place(x: number, y: number): void {

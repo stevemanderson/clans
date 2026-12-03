@@ -22,6 +22,11 @@ export class BestiaryPage implements MenuPage {
     this.objects = [this.text];
   }
 
+  // The page is one block of text, so the menu scrolls it when it is taller than the panel. It has no cursor, so up and down scroll.
+  get scrollText(): Phaser.GameObjects.Text {
+    return this.text;
+  }
+
   measure(maxWidth: number, fontPx: number): MenuSize {
     // Built on each measure, so a type seen since the menu last opened shows (the menu measures again on open).
     const lines = bestiaryLines(ENEMY_TYPES, this.context.seen).join("\n");

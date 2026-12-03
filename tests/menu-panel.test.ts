@@ -1,6 +1,6 @@
 // Pins the start and lobby panel (UI theme 01, REQ-10): its size depends on the viewport only, it stays inside it, and a long list
 // scrolls with the focus line always in view. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { PAUSE_SHAPE, menuPanel, windowLines } from "../src/state/menuPanel";
+import { PAUSE_SHAPE, cropFor, menuPanel, scrollFor, windowLines } from "../src/state/menuPanel";
 
 let failures = 0;
 
@@ -55,6 +55,25 @@ for (const room of [6, 9, 14, 40]) {
   const a = windowLines(lines, { pinHead: 2, pinTail: 2, focus: 9, fits: (s) => s.length <= 12 });
   const b = windowLines(lines, { pinHead: 2, pinTail: 2, focus: 9, fits: (s) => s.length <= 12 });
   check("scroll window: deterministic", a.join("|") === b.join("|"));
+}
+
+// Scrolling a page of text.
+{
+  check("scroll: content that fits does not scroll", scrollFor(40, 100, 200) === 0);
+  check("scroll: the offset stays inside the content", scrollFor(500, 300, 100) === 200 && scrollFor(-5, 300, 100) === 0);
+  let followed = true;
+  for (let top = 0; top <= 280; top += 20) {
+    const s = scrollFor(0, 300, 100, { top, height: 20 });
+    followed &&= s <= top && s + 100 >= top + 20;
+  }
+  check("scroll: the cursor row is always inside the view", followed);
+  check("scroll: a cursor row already in view does not move the view", scrollFor(60, 300, 100, { top: 80, height: 20 }) === 60);
+  check("scroll: the view moves up to a cursor row above it", scrollFor(120, 300, 100, { top: 30, height: 20 }) === 30);
+  const all = cropFor(100, 80, 100, 200);
+  check("crop: text wholly in view is kept whole", all?.y === 0 && all.height === 80);
+  const cut = cropFor(50, 400, 100, 200);
+  check("crop: text above and below the view is cut to it", cut?.y === 50 && cut.height === 200);
+  check("crop: text wholly outside the view shows nothing", cropFor(0, 50, 100, 200) === null && cropFor(400, 50, 100, 200) === null);
 }
 
 process.exit(failures > 0 ? 1 : 0);

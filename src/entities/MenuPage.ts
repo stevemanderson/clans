@@ -7,6 +7,7 @@ import type { DeviceId } from "../state/players";
 import type { RawPress } from "../state/layout";
 import type { WhelpTotals } from "../state/totals";
 import type { WhelpStats } from "../state/whelpStats";
+import type { Band } from "../state/menuPanel";
 
 // Above the map and the strip. The menu's panel draws at MENU_DEPTH, and pages draw their text above it.
 export const MENU_DEPTH = 100;
@@ -67,6 +68,14 @@ export interface MenuPage {
 
   // Shows or hides the page's objects. Only the current tab is visible.
   setVisible(visible: boolean): void;
+
+  // A page that is one block of text can be scrolled: the menu keeps the text size, shows the part that fits the panel, clips the rest and
+  // scrolls it (UI theme 01, REQ-8). A page without this is scaled down to fit instead.
+  readonly scrollText?: Phaser.GameObjects.Text;
+
+  // The cursor row's top and height in the scrolled text's own pixels, so scrolling keeps it in view. A scrollable page without one
+  // has no cursor, and up and down scroll it.
+  cursorBand?(): Band | null;
 
   up(): void;
   down(): void;

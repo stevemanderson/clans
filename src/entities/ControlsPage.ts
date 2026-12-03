@@ -16,6 +16,8 @@ import {
   padText,
 } from "../state/layout";
 import { stepRow } from "../state/menu";
+import type { Band } from "../state/menuPanel";
+import { lineBand } from "./textBand";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 import { CSS, FONT_FAMILY } from "../config/theme";
 
@@ -38,6 +40,7 @@ export class ControlsPage implements MenuPage {
   private message = "";
   private closeAsked = false;
   private lineCount = 1;
+  private lastLines: string[] = [];
   private top = 0;
 
   constructor(scene: Phaser.Scene, context: MenuContext) {
@@ -117,8 +120,19 @@ export class ControlsPage implements MenuPage {
   measure(maxWidth: number, fontPx: number): MenuSize {
     const lines = this.lines();
     this.lineCount = lines.length;
+    this.lastLines = lines;
     this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
     return { width: this.text.width, height: this.text.height };
+  }
+
+  // The page is one block of text, so the menu scrolls it when it is taller than the panel, keeping the cursor row in view.
+  get scrollText(): Phaser.GameObjects.Text {
+    return this.text;
+  }
+
+  cursorBand(): Band | null {
+    // The rows follow the title and its blank line. A read-only or touch page has no cursor.
+    return this.readOnly || this.touch ? null : lineBand(this.text, this.lastLines, HEADER_LINES + this.row);
   }
 
   place(x: number, y: number): void {

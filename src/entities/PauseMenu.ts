@@ -3,7 +3,8 @@ import { MENU_TABS } from "../config/menu-tabs";
 import { MenuPresses, Rect, stepTab, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
-import { menuPanel, PAUSE_SHAPE } from "../state/menuPanel";
+import { cropFor, menuPanel, PAUSE_SHAPE, scrollFor } from "../state/menuPanel";
+import { lineHeightOf } from "./textBand";
 import { drawPanel } from "./drawPanel";
 
 const BACKDROP_COLOR = PALETTE.backdrop;
@@ -18,6 +19,7 @@ const TEXT_COLOR = CSS.text;
 const TAB_MIN_FONT_PX = 9;
 // A page too big for the panel is scaled down, to this floor at most.
 const CONTENT_MIN_FONT_PX = 8;
+const SCROLLBAR_PX = 3;
 
 const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null };
 
@@ -58,6 +60,10 @@ export class PauseMenu {
   private width = 0;
   private height = 0;
   private dirty = false;
+  // How far the current page's text is scrolled, in pixels, and the most it can be (UI theme 01, REQ-8).
+  private scrollY = 0;
+  private scrollMax = 0;
+  private lineStep = 20;
 
   constructor(scene: Phaser.Scene, context: MenuContext) {
     this.graphics = scene.add.graphics().setDepth(MENU_DEPTH);
@@ -65,6 +71,12 @@ export class PauseMenu {
       scene.add.text(0, 0, tab.label, { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_TEXT_DEPTH),
     );
     this.pages = MENU_TABS.map((tab) => tab.create(scene, context));
+    // The mouse wheel scrolls a page that scrolls, while the menu is open.
+    scene.input.on("wheel", (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (this.isOpen && this.scrollMax > 0) {
+        this.scrollBy(dy > 0 ? this.lineStep * 3 : -this.lineStep * 3);
+      }
+    });
     this.objects = [this.graphics, ...this.tabTexts, ...this.pages.flatMap((page) => page.objects)];
     this.setVisible(false);
   }
@@ -73,6 +85,7 @@ export class PauseMenu {
   openMenu(): void {
     this.isOpen = true;
     this.tabIndex = 0;
+    this.scrollY = 0;
     this.pages.forEach((page) => page.open?.());
     this.dirty = true;
     this.setVisible(true);
@@ -130,11 +143,13 @@ export class PauseMenu {
     }
 
     const page = this.pages[this.tabIndex];
+    // A scrollable page with no cursor of its own is scrolled by up and down, a line at a time.
+    const scrollsWithKeys = page.scrollText !== undefined && (page.cursorBand?.() ?? null) === null && this.scrollMax > 0;
     if (presses.up) {
-      page.up();
+      scrollsWithKeys ? this.scrollBy(-this.lineStep) : page.up();
     }
     if (presses.down) {
-      page.down();
+      scrollsWithKeys ? this.scrollBy(this.lineStep) : page.down();
     }
     if (presses.left) {
       page.left();
@@ -156,8 +171,14 @@ export class PauseMenu {
     return close;
   }
 
+  private scrollBy(pixels: number): void {
+    this.scrollY = Math.max(0, Math.min(this.scrollMax, this.scrollY + pixels));
+    this.dirty = true;
+  }
+
   private selectTab(index: number): void {
     this.tabIndex = index;
+    this.scrollY = 0;
     this.dirty = true;
   }
 
@@ -189,14 +210,18 @@ export class PauseMenu {
     const innerW = shape.inner.width;
     const innerH = shape.inner.height;
 
-    // A page that does not fit the panel is scaled down, a pixel at a time, until it does (or to the floor). The tab row fits the width itself.
+    // A page of text that is taller than the panel keeps its text size and scrolls. Any other page that does not fit is scaled down,
+    // a pixel at a time, until it does (or to the floor). The tab row fits the width itself.
     const page = this.pages[this.tabIndex];
+    const scroller = page.scrollText;
     let fontPx = baseFontPx;
     let row = this.fitTabRow(innerW, fontPx);
     for (;;) {
       const size = page.measure(innerW, fontPx);
       row = this.fitTabRow(innerW, fontPx);
-      if ((row.height + gap + size.height <= innerH && size.width <= innerW) || fontPx <= CONTENT_MIN_FONT_PX) {
+      const room = innerH - row.height - gap;
+      if (scroller || (size.height <= room && size.width <= innerW) || fontPx <= CONTENT_MIN_FONT_PX) {
+        this.scrollMax = scroller ? Math.max(0, size.height - room) : 0;
         break;
       }
       fontPx -= 1;
@@ -222,8 +247,41 @@ export class PauseMenu {
       return rect;
     });
 
-    page.place(panelX + pad, tabY + row.height + gap);
+    const viewTop = tabY + row.height + gap;
+    const viewH = innerH - row.height - gap;
+    if (scroller) {
+      this.lineStep = Math.max(1, Math.round(lineHeightOf(scroller)));
+      this.scrollY = scrollFor(this.scrollY, this.scrollMax + viewH, viewH, page.cursorBand?.());
+      page.place(panelX + pad, viewTop - this.scrollY);
+      this.clipScrolled(scroller, viewTop, viewH);
+      this.drawScrollbar(g, panelX + panelW - Math.round(pad / 2) - SCROLLBAR_PX, viewTop, viewH, this.scrollMax + viewH);
+    } else {
+      page.place(panelX + pad, viewTop);
+    }
     this.setVisible(true);
+  }
+
+  // Shows only the part of the text that is inside the view, so a scrolled page never draws over the tabs or past the panel.
+  private clipScrolled(text: Phaser.GameObjects.Text, viewTop: number, viewH: number): void {
+    const crop = cropFor(text.y, text.height, viewTop, viewH);
+    if (this.scrollMax <= 0) {
+      text.setCrop();
+    } else if (crop) {
+      text.setCrop(0, crop.y, text.width, crop.height);
+    } else {
+      text.setCrop(0, 0, 0, 0);
+    }
+  }
+
+  // A thin bar at the panel's right edge showing where the view sits in the content. Drawn only when the page scrolls.
+  private drawScrollbar(g: Phaser.GameObjects.Graphics, x: number, top: number, view: number, content: number): void {
+    if (this.scrollMax <= 0) {
+      return;
+    }
+    const thumb = Math.max(SCROLLBAR_PX * 3, Math.round((view * view) / content));
+    const at = Math.round(((view - thumb) * this.scrollY) / this.scrollMax);
+    g.fillStyle(PALETTE.backdrop, 1).fillRect(x, top, SCROLLBAR_PX, view);
+    g.fillStyle(PALETTE.accent, 1).fillRect(x, top + at, SCROLLBAR_PX, thumb);
   }
 
   // Sets the tab labels to the largest size, at or below the menu text size, whose row fits in maxWidth.

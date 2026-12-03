@@ -85,3 +85,31 @@ export function windowLines(lines: string[], opts: WindowOptions): string[] {
     }
   }
 }
+
+export interface Band {
+  top: number;
+  height: number;
+}
+
+// The scroll offset of content `content` pixels tall in a view `view` pixels tall: `current` kept inside the content, and moved just
+// far enough that the `band` (the cursor's row, in the content's pixels) is wholly in view. Content that fits does not scroll.
+export function scrollFor(current: number, content: number, view: number, band?: Band | null): number {
+  const max = Math.max(0, content - view);
+  let scroll = Math.max(0, Math.min(max, current));
+  if (band) {
+    if (band.top < scroll) {
+      scroll = band.top;
+    } else if (band.top + band.height > scroll + view) {
+      scroll = band.top + band.height - view;
+    }
+  }
+  return Math.max(0, Math.min(max, Math.round(scroll)));
+}
+
+// The part of a block of text that shows: the block's top is at screen y `top` and it is `height` tall, and the view is `viewHeight` tall
+// from `viewTop`. Returns the rows of the block to keep (its own pixels), or null when none of it shows.
+export function cropFor(top: number, height: number, viewTop: number, viewHeight: number): { y: number; height: number } | null {
+  const from = Math.max(0, viewTop - top);
+  const to = Math.min(height, viewTop + viewHeight - top);
+  return to > from ? { y: from, height: to - from } : null;
+}
