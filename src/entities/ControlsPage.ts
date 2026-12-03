@@ -17,9 +17,9 @@ import {
 } from "../state/layout";
 import { stepRow } from "../state/menu";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
+import { CSS, FONT_FAMILY } from "../config/theme";
 
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
 // Lines above the first row: the title and a blank line.
 const HEADER_LINES = 2;
 

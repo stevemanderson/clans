@@ -1,11 +1,10 @@
 import Phaser from "phaser";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { drawPanel } from "./drawPanel";
 
-const PANEL_COLOR = 0x141826;
 const PANEL_ALPHA = 0.85;
-const PANEL_EDGE_COLOR = 0x2c3450;
-const TEXT_COLOR = "#e8edf5";
-const MET_COLOR = "#7fd18a";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
+const MET_COLOR = CSS.good;
 // Gap from the screen's top-left corner, in screen pixels.
 const MARGIN_PX = 8;
 const PAD_PX = 4;
@@ -59,7 +58,6 @@ export class GoalPanel {
     const w = maxW + PAD_PX * 2;
     const h = y - MARGIN_PX + PAD_PX;
     this.g.clear();
-    this.g.fillStyle(PANEL_EDGE_COLOR, 1).fillRect(MARGIN_PX - 1, MARGIN_PX - 1, w + 2, h + 2);
-    this.g.fillStyle(PANEL_COLOR, PANEL_ALPHA).fillRect(MARGIN_PX, MARGIN_PX, w, h);
+    drawPanel(this.g, MARGIN_PX, MARGIN_PX, w, h, PANEL_ALPHA);
   }
 }

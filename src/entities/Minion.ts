@@ -4,6 +4,7 @@ import { MINION_FADE_SEC, MINION_GLOW_COLOR } from "../config/minion";
 import { bodyOpacity } from "../state/body";
 import type { MinionState } from "../state/minion";
 import { creatureTextureKey } from "./Creature";
+import { PALETTE } from "../config/theme";
 
 // A raised minion (Raise Dead 03, REQ-186): its type's sprite with a pale mint glow behind it, so it reads as raised and not wild, and a
 // fade over the last seconds of its life, a small HP bar and a white flash when hit (Undead take damage, REQ-197). Placeholder art.
@@ -16,7 +17,7 @@ const BAR_WIDTH = CREATURE_SIZE;
 const BAR_HEIGHT = 2;
 const BAR_GAP = 3;
 const BAR_TRACK_COLOR = 0x101a1c;
-const BAR_FILL_COLOR = 0xd9485f;
+const BAR_FILL_COLOR = PALETTE.hp;
 const HIT_FLASH_MS = 90;
 
 export class MinionView {

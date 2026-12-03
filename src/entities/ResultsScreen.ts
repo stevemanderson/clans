@@ -1,17 +1,16 @@
 import Phaser from "phaser";
 import { RunSummary } from "../state/trialRun";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { drawPanel } from "./drawPanel";
 
 // Placeholder look in the pause menu's style (Academy and Trials 12, open question: screen look).
-const BACKDROP_COLOR = 0x0b0d12;
+const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
-const PANEL_COLOR = 0x141826;
-const PANEL_EDGE_COLOR = 0x2c3450;
-const TEXT_COLOR = "#e8edf5";
-const HINT_COLOR = "#aab4c8";
-const COMPLETE_COLOR = "#7fd18a";
-const FAILED_COLOR = "#ff7a6b";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
+const HINT_COLOR = CSS.muted;
+const COMPLETE_COLOR = CSS.good;
+const FAILED_COLOR = CSS.bad;
 // Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen (PauseMenu's pattern).
 const GUTTER_PX = 16;
 const HINT_TEXT = "Confirm to return to the Academy";
@@ -142,8 +141,7 @@ export class ResultsScreen {
     const g = this.g;
     g.clear();
     g.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA).fillRect(0, 0, w, h);
-    g.fillStyle(PANEL_EDGE_COLOR, 1).fillRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2);
-    g.fillStyle(PANEL_COLOR, 1).fillRect(panelX, panelY, panelW, panelH);
+    drawPanel(g, panelX, panelY, panelW, panelH);
 
     let y = panelY + pad;
     for (const row of rows) {

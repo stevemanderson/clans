@@ -3,20 +3,20 @@ import { TrialDef } from "../config/trials";
 import { trialRowName } from "../state/trials";
 import { Rect, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { drawPanel } from "./drawPanel";
 
 // Above the list's own panel and cursor fill, so the countdown overlay (Academy and Trials 08, REQ-83) draws
 // over them rather than behind.
 const COUNTDOWN_DEPTH = MENU_DEPTH + 2;
 const COUNTDOWN_TEXT_DEPTH = MENU_DEPTH + 3;
 
-const BACKDROP_COLOR = 0x0b0d12;
+const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
-const PANEL_COLOR = 0x141826;
-const PANEL_EDGE_COLOR = 0x2c3450;
-const ROW_CURSOR_COLOR = 0x2c3450;
-const TEXT_COLOR = "#e8edf5";
-const DESC_COLOR = "#aab4c8";
-const FONT_FAMILY = "monospace";
+const PANEL_COLOR = PALETTE.panel;
+const ROW_CURSOR_COLOR = PALETTE.edge;
+const TEXT_COLOR = CSS.text;
+const DESC_COLOR = CSS.muted;
 // Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen (PauseMenu's pattern).
 const GUTTER_PX = 16;
 const TITLE_TEXT = "Pick a Trial";
@@ -202,8 +202,7 @@ export class TrialSelect {
     const bg = this.backdrop;
     bg.clear();
     bg.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA).fillRect(0, 0, w, h);
-    bg.fillStyle(PANEL_EDGE_COLOR, 1).fillRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2);
-    bg.fillStyle(PANEL_COLOR, 1).fillRect(panelX, panelY, panelW, panelH);
+    drawPanel(bg, panelX, panelY, panelW, panelH);
 
     this.title.setPosition(panelX + pad, panelY + pad);
 

@@ -9,9 +9,9 @@ import { RESIST_KINDS } from "../config/effects";
 import { clanAttributeLines } from "../state/clans";
 import { cycleSkill, skillRowText } from "../state/skill";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
+import { CSS, FONT_FAMILY } from "../config/theme";
 
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
 // Marks the picked row.
 const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";

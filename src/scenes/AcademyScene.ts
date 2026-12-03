@@ -92,6 +92,7 @@ import { stageNotice, validateStageTable } from "../state/stage";
 import { validateArt } from "../state/whelpArt";
 import { contactDamageTaken, createWhelpStats, heal, maxHpTotal, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
+import { CSS, FONT_FAMILY } from "../config/theme";
 
 const GROUND_COLOR = 0x3d5a3a;
 const GRID_COLOR = 0x4f7249;
@@ -423,7 +424,7 @@ export class AcademyScene extends Phaser.Scene {
     this.trialSelect = new TrialSelect(this, TRIALS, this.completed);
     this.goalPanel = this.trial ? new GoalPanel(this, this.trial.goals.length) : null;
     this.results = new ResultsScreen(this, this.party.map((m) => m.color));
-    this.noticeText = this.add.text(8, 8, "", { fontFamily: "monospace", color: "#ffd479", backgroundColor: "#0b0d12" }).setDepth(MENU_TEXT_DEPTH + 10).setVisible(false);
+    this.noticeText = this.add.text(8, 8, "", { fontFamily: FONT_FAMILY, color: CSS.notice, backgroundColor: CSS.backdrop }).setDepth(MENU_TEXT_DEPTH + 10).setVisible(false);
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, "hud");
     this.cameras.main.ignore([
       this.noticeText,

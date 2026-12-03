@@ -1,13 +1,14 @@
 import Phaser from "phaser";
 import { WHELP_SIZE } from "../config/whelp";
 import { Vec2 } from "../state/movement";
+import { PALETTE } from "../config/theme";
 
 // A whelp's charge feedback (Clan skills 01, REQ-142): a meter above it that fills as the skill charges and changes look when
 // ready, and a line from it along the aim showing where the skill will go. Placeholder art, drawn as map-space graphics.
 const METER_WIDTH_PX = 16;
 const METER_HEIGHT_PX = 3;
 const METER_GAP_PX = 5;
-const TRACK_COLOR = 0x0b0d12;
+const TRACK_COLOR = PALETTE.backdrop;
 const CHARGING_COLOR = 0xffb347;
 const READY_COLOR = 0xfff3c4;
 const MARKER_COLOR = 0xfff3c4;

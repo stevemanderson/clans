@@ -4,6 +4,7 @@ import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
 import { effectColor } from "../state/effects";
+import { PALETTE } from "../config/theme";
 
 // Placeholder sprite: a blob with a dark outline and two eyes, teal unless the enemy type sets its own colour
 // (Academy and Trials 10: the boss). Swap this drawing (or the colours) to change the art; nothing else depends on it.
@@ -21,7 +22,7 @@ const BAR_WIDTH = CREATURE_SIZE;
 const BAR_HEIGHT = 2;
 const BAR_GAP = 3;
 const BAR_TRACK_COLOR = 0x101a1c;
-const BAR_FILL_COLOR = 0xd9485f;
+const BAR_FILL_COLOR = PALETTE.hp;
 const BAR_DEPTH = 9;
 const HIT_FLASH_MS = 90;
 // The effect glow (Status effects 01, REQ-115): a square of the effect's colour this many pixels wider than the sprite on

@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Clans</title>
     <style>
+      /* The pixel font (VT323, SIL Open Font License, public/fonts). size-adjust makes a character 0.6 of the font size wide, like the default
+         monospace, and the overrides give it monospace's line height, so every size in the game fits as before (UI theme 01). */
+      @font-face {
+        font-family: "VT323";
+        src: url("/fonts/vt323.woff2") format("woff2");
+        font-display: block;
+        size-adjust: 150%;
+        ascent-override: 107%;
+        descent-override: 29%;
+        line-gap-override: 0%;
+      }
       html, body {
         margin: 0; height: 100%; background: #0b0d12; overflow: hidden;
         overscroll-behavior: none; /* no pull-to-refresh */
@@ -28,7 +39,7 @@
         position: absolute; box-sizing: border-box; pointer-events: auto; touch-action: none;
         display: flex; align-items: center; justify-content: center;
         border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
-        color: #e8edf5; font: bold 2.6vh monospace; border-radius: 50%;
+        color: #e8edf5; font: bold 2.6vh VT323, monospace; border-radius: 50%;
       }
       /* A list button (touch-rename-delete) draws nothing until a scene shows it. */
       #touch-ui .touch-on-demand { display: none; }
@@ -40,7 +51,7 @@
         top: calc(1vh + env(safe-area-inset-top, 0px)); right: calc(1vh + env(safe-area-inset-right, 0px));
         min-width: 11vh; height: 6vh; padding: 0 1vh; display: flex; align-items: center; justify-content: center;
         border: 2px solid rgba(232, 237, 245, 0.45); background: rgba(232, 237, 245, 0.12);
-        color: #e8edf5; font: bold 2.2vh monospace; border-radius: 1vh;
+        color: #e8edf5; font: bold 2.2vh VT323, monospace; border-radius: 1vh;
       }
       .touch-toggle:active { background: rgba(232, 237, 245, 0.35); }
       .touch-button:active { background: rgba(232, 237, 245, 0.35); }
@@ -49,7 +60,7 @@
       /* Portrait: ask for landscape and keep the controls out of the way (REQ-19). No script, so rotating back needs no reload. */
       #rotate-hint {
         display: none; position: fixed; inset: 0; z-index: 20; align-items: center; justify-content: center;
-        background: #0b0d12; color: #e8edf5; font: 5vw monospace; text-align: center; padding: 1em;
+        background: #0b0d12; color: #e8edf5; font: 5vw VT323, monospace; text-align: center; padding: 1em;
       }
       @media (orientation: portrait) {
         body.touch #rotate-hint { display: flex; }

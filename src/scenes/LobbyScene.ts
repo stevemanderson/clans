@@ -19,6 +19,7 @@ import {
   characterHint, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatListActions, seatText, stepSeat,
 } from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
+import { CHAR_WIDTH_EM, CSS, FONT_FAMILY } from "../config/theme";
 
 // One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
 // or a guest, choosing a clan, or ready (Persistence 03, state/characters.ts).
@@ -80,7 +81,7 @@ export class LobbyScene extends Phaser.Scene {
     this.quietUntil = 0;
     this.lastText = "";
     this.actions = new InputActions(this);
-    this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "center" }).setOrigin(0.5);
+    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "center" }).setOrigin(0.5);
     this.layout(this.scale.width, this.scale.height);
     void this.loadCharacters();
 
@@ -478,7 +479,7 @@ export class LobbyScene extends Phaser.Scene {
     const wrap = Math.max(60, this.width - 32);
     let px = Math.max(14, Math.round(Math.min(this.width, this.height) * 0.045));
     for (; px > 9; px--) {
-      const chars = Math.max(10, Math.floor(wrap / (px * 0.6)));
+      const chars = Math.max(10, Math.floor(wrap / (px * CHAR_WIDTH_EM)));
       const lines = this.lastText.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / chars)), 0);
       if (lines * px * 1.3 <= this.height - 32) {
         break;

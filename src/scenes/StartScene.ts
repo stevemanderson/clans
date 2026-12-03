@@ -7,6 +7,7 @@ import { touchControls } from "../input/TouchControls";
 import { quietUntil, withoutQuiet } from "../state/quiet";
 import { setSaveNotice } from "../state/saveNotice";
 import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart, visibleWindow } from "../state/session";
+import { CHAR_WIDTH_EM, CSS, FONT_FAMILY } from "../config/theme";
 
 // The start screen (Persistence 02, REQ-PER-7, REQ-PER-10): New game, then the saved sessions newest first. Choosing a saved one opens the
 // lobby with its seats waiting. A group that has saved nothing never sees it: it goes straight to the lobby, as before. Any device's
@@ -35,7 +36,7 @@ export class StartScene extends Phaser.Scene {
     this.quietUntil = 0;
     this.lastText = "";
     this.actions = new InputActions(this);
-    this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "left", wordWrap: { width: 100 } }).setOrigin(0.5);
+    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "left", wordWrap: { width: 100 } }).setOrigin(0.5);
     this.layout(this.scale.width, this.scale.height);
     const onResize = (size: Phaser.Structs.Size): void => this.layout(size.width, size.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
@@ -199,7 +200,7 @@ export class StartScene extends Phaser.Scene {
   private layout(width: number, height: number): void {
     const fontPx = Math.max(10, Math.round(Math.min(width, height) * 0.035));
     const wrapWidth = Math.max(60, width - 32);
-    this.charsPerLine = Math.max(10, Math.floor(wrapWidth / (fontPx * 0.6)));
+    this.charsPerLine = Math.max(10, Math.floor(wrapWidth / (fontPx * CHAR_WIDTH_EM)));
     this.lineBudget = Math.max(6, Math.floor((height - 32) / (fontPx * 1.3)));
     this.text.setFontSize(fontPx).setWordWrapWidth(wrapWidth).setPosition(Math.round(width / 2), Math.round(height / 2));
     this.lastText = "";

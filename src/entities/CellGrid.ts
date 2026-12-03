@@ -1,14 +1,15 @@
 import Phaser from "phaser";
 import { BagStack, itemTypeOf } from "../state/inventory";
 import { Rect } from "../state/menu";
+import { PALETTE } from "../config/theme";
 
 // A bag cell grid's look, shared by the inventory page's bag and the chest page's two grids (PRD 16, PRD: Academy
 // and Trials 05, REQ-79), so the two pages draw the same way.
-export const CELL_COLOR = 0x0b0d12;
+export const CELL_COLOR = PALETTE.backdrop;
 export const FILLED_COLOR = 0x1d2540;
-export const EDGE_COLOR = 0x2c3450;
+export const EDGE_COLOR = PALETTE.edge;
 // The cursor and the submenu's edge, the same blue as the pause menu's tab mark.
-export const CURSOR_COLOR = 0x7fd1ff;
+export const CURSOR_COLOR = PALETTE.accent;
 export const CURSOR_PX = 2;
 
 // The rectangles of a `count`-cell grid, `cols` wide, with its top-left cell at (x, y). Row order, left to right.

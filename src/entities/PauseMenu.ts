@@ -2,18 +2,17 @@ import Phaser from "phaser";
 import { MENU_TABS } from "../config/menu-tabs";
 import { MenuPresses, Rect, stepTab, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { drawPanel } from "./drawPanel";
 
-const BACKDROP_COLOR = 0x0b0d12;
+const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
-const PANEL_COLOR = 0x141826;
-const PANEL_EDGE_COLOR = 0x2c3450;
-const TAB_COLOR = 0x0b0d12;
-const TAB_ACTIVE_COLOR = 0x2c3450;
+const TAB_COLOR = PALETTE.backdrop;
+const TAB_ACTIVE_COLOR = PALETTE.edge;
 // Underlines the current tab, so the marked tab is clear without relying on fill colour alone (PRD 10, REQ-28).
-const TAB_MARK_COLOR = 0x7fd1ff;
+const TAB_MARK_COLOR = PALETTE.accent;
 const TAB_MARK_PX = 2;
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
 // Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen.
 const GUTTER_PX = 16;
 // Tab labels shrink to fit the row, but never below this size, in game pixels (PRD 10 edge cases).
@@ -197,10 +196,7 @@ export class PauseMenu {
     const panelX = Math.round((w - panelW) / 2);
     const panelY = Math.round((h - panelH) / 2);
 
-    g.fillStyle(PANEL_EDGE_COLOR, 1);
-    g.fillRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2);
-    g.fillStyle(PANEL_COLOR, 1);
-    g.fillRect(panelX, panelY, panelW, panelH);
+    drawPanel(g, panelX, panelY, panelW, panelH);
 
     // The tab row spans the panel's inner width. Spare width is shared out evenly among the tabs.
     const innerW = panelW - pad * 2;

@@ -1,11 +1,12 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
 import type { TileCoord } from "../state/obstacles";
+import { PALETTE } from "../config/theme";
 
 // Placeholder art: a small gold square with a dark edge. Swap the colour or the shape to change it; nothing else depends on it.
 const SIZE_PX = 6;
 const FILL_COLOR = 0xffd166;
-const EDGE_COLOR = 0x1a1020;
+const EDGE_COLOR = PALETTE.frame;
 // Above the ground and the grid, below the whelps (depth 10), so a whelp standing on it is drawn over it.
 const LOOT_DEPTH = 5;
 

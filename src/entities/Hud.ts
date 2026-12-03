@@ -3,19 +3,19 @@ import { HudModel, HudSlot, hudModel, isCompactSlot } from "../state/hud";
 import { WhelpStats } from "../state/whelpStats";
 import { EFFECT_COLORS } from "../config/effects";
 import type { ActiveEffects } from "../state/effects";
+import { CHAR_WIDTH_EM as THEME_CHAR_WIDTH_EM, CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 
-const STRIP_COLOR = 0x141826;
-const STRIP_EDGE_COLOR = 0x2c3450;
-const TRACK_COLOR = 0x0b0d12;
-const HP_COLOR = 0xd9485f;
-const XP_COLOR = 0x7fd1ff;
+const STRIP_COLOR = PALETTE.panel;
+const STRIP_EDGE_COLOR = PALETTE.edge;
+const TRACK_COLOR = PALETTE.backdrop;
+const HP_COLOR = PALETTE.hp;
+const XP_COLOR = PALETTE.accent;
 // Placeholder portrait: a coloured square in the whelp's body colour, until real art exists. It carries the device slot number.
-const PORTRAIT_FRAME_COLOR = 0x1a1020;
-const TEXT_COLOR = "#e8edf5";
-const SLOT_TEXT_COLOR = "#1a1020";
-const FONT_FAMILY = "monospace";
-// Monospace characters are about 0.6 of the font size wide, so this sizes text to fit its column.
-const CHAR_WIDTH_EM = 0.62;
+const PORTRAIT_FRAME_COLOR = PALETTE.frame;
+const TEXT_COLOR = CSS.text;
+const SLOT_TEXT_COLOR = CSS.ink;
+// A character is 0.6 of the font size wide (config/theme.ts), with a margin, so this sizes text to fit its column.
+const CHAR_WIDTH_EM = THEME_CHAR_WIDTH_EM + 0.02;
 // The ready mark (Academy and Trials 06, REQ-80): a placeholder badge in the strip's corner, the word READY.
 const READY_LABEL = "READY";
 const READY_BG_COLOR = 0x4caf50;
@@ -26,7 +26,7 @@ const SKILL_TEXT_COLOR = "#ffb347";
 const EFFECT_ICON_GAP_PX = 2;
 // The stage notice (Growth stages, REQ-6): shown on the strip for this long, in the colour of the scene's save notice.
 const NOTICE_MS = 4000;
-const NOTICE_TEXT_COLOR = "#ffd479";
+const NOTICE_TEXT_COLOR = CSS.notice;
 
 // One whelp's status strip (PRD 04, REQ-34): device slot number, HP bar and numbers, level and XP bar.
 // Each joined whelp has one. The strips share the bottom band, each in its own slot (`layout`).
@@ -72,7 +72,7 @@ export class HudStrip {
       .setVisible(false);
     this.skillText = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: SKILL_TEXT_COLOR }).setOrigin(1, 1).setDepth(2).setVisible(false);
     this.noticeText = scene.add
-      .text(0, 0, "", { fontFamily: FONT_FAMILY, color: NOTICE_TEXT_COLOR, backgroundColor: "#0b0d12" })
+      .text(0, 0, "", { fontFamily: FONT_FAMILY, color: NOTICE_TEXT_COLOR, backgroundColor: CSS.backdrop })
       .setOrigin(0.5, 0)
       .setDepth(3)
       .setVisible(false);

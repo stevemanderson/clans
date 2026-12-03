@@ -7,12 +7,12 @@ import { sellPrice } from "../state/prices";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
+import { CHAR_WIDTH_EM, CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
-const CELL_COLOR = 0x0b0d12;
+const TEXT_COLOR = CSS.text;
+const CELL_COLOR = PALETTE.backdrop;
 const FILLED_COLOR = 0x1d2540;
-const EDGE_COLOR = 0x2c3450;
+const EDGE_COLOR = PALETTE.edge;
 const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";
 const EMPTY_CELL_TEXT = "Empty bag cell";
@@ -20,7 +20,7 @@ const EMPTY_SLOT_TEXT = "empty";
 const NO_OPTIONS_TEXT = "No options yet";
 
 // Layout in units of the menu's font size, so the page scales with the text (PRD 10, text size).
-const CHAR_EM = 0.62; // Width of one monospace character, in font sizes.
+const CHAR_EM = CHAR_WIDTH_EM + 0.02; // Width of one character with a margin, in font sizes.
 const CELL_EM = 2.2; // The widest a bag cell gets.
 const ROW_EM = 2.8; // The height of one row of the bag, and of the slot boxes.
 const COLUMN_GAP_EM = 0.8; // Between the bag and the whelp's slots.

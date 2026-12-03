@@ -2,9 +2,9 @@ import Phaser from "phaser";
 import { ENEMY_TYPES } from "../config/enemy-types";
 import { bestiaryLines } from "../state/enemy-types";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
+import { CSS, FONT_FAMILY } from "../config/theme";
 
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
+const TEXT_COLOR = CSS.text;
 
 // The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage, speed (roam and chase)
 // and weapon (Status effects 02, REQ-119).

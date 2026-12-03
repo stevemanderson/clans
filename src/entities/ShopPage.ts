@@ -11,13 +11,12 @@ import { buy, sell, Shop, TradeAmount, TradeResult } from "../state/shop";
 import { itemGearLines } from "../state/totals";
 import { cellGridRects, CELL_COLOR, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { drawPanel } from "./drawPanel";
 
-const TEXT_COLOR = "#e8edf5";
-const FONT_FAMILY = "monospace";
-const BACKDROP_COLOR = 0x0b0d12;
+const TEXT_COLOR = CSS.text;
+const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
-const PANEL_COLOR = 0x141826;
-const PANEL_EDGE_COLOR = 0x2c3450;
 const EMPTY_CELL_TEXT = "Empty cell";
 const CURSOR_MARK = "> ";
 const NO_CURSOR_MARK = "  ";
@@ -372,8 +371,7 @@ export class ShopPage {
     const panelX = Math.round((w - panelW) / 2);
     const panelY = Math.round((h - panelH) / 2);
 
-    this.backdrop.fillStyle(PANEL_EDGE_COLOR, 1).fillRect(panelX - 1, panelY - 1, panelW + 2, panelH + 2);
-    this.backdrop.fillStyle(PANEL_COLOR, 1).fillRect(panelX, panelY, panelW, panelH);
+    drawPanel(this.backdrop, panelX, panelY, panelW, panelH);
 
     this.place(panelX + pad, panelY + pad);
     this.setVisible(true);

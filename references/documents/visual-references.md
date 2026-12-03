@@ -14,6 +14,12 @@ The style references for the Academy POC. They are reference screenshots of thir
 - Used for: the later top status area (items and currency). The POC does not build it yet.
 - Why: it keeps the most important readouts in one corner, where the eye already looks.
 
+## Theme and font
+
+- `src/config/theme.ts` holds every colour (`PALETTE` for Graphics, `CSS` for Text), the font (`FONT_FAMILY`), `CHAR_WIDTH_EM` and the panel rectangles (`panelRects`). `src/entities/drawPanel.ts` draws them. No other file defines a font or one of these colours. `tests/theme.test.ts` scans for it.
+- The font is VT323 (SIL Open Font License), bundled in `public/fonts/` with its licence. `index.html` declares it with `size-adjust: 150%` and ascent and descent overrides, so a character is 0.6 of the font size wide and a line is as tall as the default monospace. Every size and fit rule written for monospace therefore holds, and `padEnd` columns still line up. `src/main.ts` waits for the font (one second at most) before the first scene, and `monospace` is the fallback.
+- A dialog panel has a one-pixel edge, a bevel inside the fill (light top and left, dark bottom and right) and a drop shadow. The bevel is inside the fill, so content does not move. The Hud strip is not a dialog and keeps its own shape.
+
 ## Decisions to keep
 
 - Pixel art stays crisp (see the POC overview, PRD 01).
