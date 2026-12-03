@@ -8,6 +8,7 @@ import { layouts } from "../input/layouts";
 import { createPartyMember, PartyMember } from "../state/party";
 import { CLANS } from "../config/clans";
 import { findClan, validateClans } from "../state/clans";
+import { quietUntil, withoutQuiet } from "../state/quiet";
 import { validateSkills } from "../state/skill";
 import { CharacterRecord, SessionRecord } from "../state/save";
 import { touchControls } from "../input/TouchControls";
@@ -37,6 +38,8 @@ export class LobbyScene extends Phaser.Scene {
   private joined: Entry[] = [];
   private text!: Phaser.GameObjects.Text;
   private messageSec = 0;
+  // Confirm and cancel are not taken until this time (performance.now), set when a browser prompt closes (state/quiet.ts).
+  private quietUntil = 0;
   private lastText = "";
   // A saved session being resumed (Persistence 02, REQ-PER-8): its seats wait here for a device each. Null for a new game.
   private resume: SessionRecord | null = null;
@@ -73,6 +76,7 @@ export class LobbyScene extends Phaser.Scene {
     validateClans();
     this.joined = [];
     this.messageSec = 0;
+    this.quietUntil = 0;
     this.lastText = "";
     this.actions = new InputActions(this);
     this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "center" }).setOrigin(0.5);
@@ -120,7 +124,7 @@ export class LobbyScene extends Phaser.Scene {
       }
       const entry = this.joined.find((e) => e.device === device);
       if (entry) {
-        const step = stepSeat(entry.seat, frame.pressed, this.offered(device));
+        const step = stepSeat(entry.seat, withoutQuiet(frame.pressed, performance.now(), this.quietUntil), this.offered(device));
         if (step.seat.stage === "ready" && entry.seat.stage !== "ready") {
           this.message = "";
         }
@@ -392,7 +396,9 @@ export class LobbyScene extends Phaser.Scene {
       this.message = `${find(effect.characterId)?.name ?? "That character"} is already in another seat.`;
     } else if (effect.kind === "askName") {
       // A browser prompt takes the name: it works with a keyboard and on a phone, and the name is checked as a record's name is.
-      const answer = named(entry.seat, window.prompt("Name your character", ""));
+      const typedName = window.prompt("Name your character", "");
+      this.quietUntil = quietUntil(performance.now());
+      const answer = named(entry.seat, typedName);
       entry.seat = answer.seat;
       this.message = answer.message;
     } else if (effect.kind === "create") {
@@ -414,6 +420,7 @@ export class LobbyScene extends Phaser.Scene {
     } else if (effect.kind === "rename") {
       const shown = find(effect.characterId);
       const typed = shown ? window.prompt("New name for this character", shown.name) : null;
+      this.quietUntil = quietUntil(performance.now());
       if (!shown || typed === null) {
         return;
       }
