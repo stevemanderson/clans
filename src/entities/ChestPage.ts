@@ -78,7 +78,7 @@ export class ChestPage {
       this.bagLabels.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1));
       this.bagCounts.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1).setOrigin(1, 1));
     }
-    this.detail = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
+    this.detail = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
     this.objects = [
       this.backdrop,
       this.g,

@@ -3,6 +3,7 @@ import { ENEMY_TYPES, EnemyType } from "../config/enemy-types";
 import { ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef } from "../config/items";
 import { WEAPONS, WeaponDef } from "../config/weapons";
 import { abilityLines, validateReactive } from "./reactive";
+import type { RowSpec } from "./menuRows";
 
 // The type a spawn names. Throws at startup when no entry has that id, so a bad spawn never becomes a creature with missing stats (PRD 12, edge cases).
 export function findEnemyType(id: string, types: readonly EnemyType[] = ENEMY_TYPES): EnemyType {
@@ -113,6 +114,31 @@ export function bestiaryLines(types: readonly EnemyType[], seen: ReadonlySet<str
       ...abilityRows(t, known),
     ];
     return i === 0 ? entry : ["", ...entry];
+  });
+}
+
+// The Bestiary as rows (UI theme 02): each type's name, then its stats as label and value rows, with a rule between types. The same content
+// as `bestiaryLines`. A type not seen shows "???" in muted rows. An ability's lines after the first have no label.
+export function bestiaryRows(types: readonly EnemyType[], seen: ReadonlySet<string>): RowSpec[] {
+  return types.flatMap((t, i) => {
+    const known = seen.has(t.id);
+    const tone = known ? "text" : "muted";
+    const row = (label: string, value: string | number): RowSpec => ({ kind: "row", label, value: known ? String(value) : UNSEEN_TEXT, tone });
+    const abilities = known ? abilityLines(t) : [];
+    const abilityRows: RowSpec[] =
+      !known || abilities.length === 0
+        ? [row("Abilities", "None")]
+        : abilities.map((line, n): RowSpec => ({ kind: "row", label: n === 0 ? "Abilities" : "", value: line, tone }));
+    const entry: RowSpec[] = [
+      { kind: "line", text: known ? t.name : UNSEEN_TEXT, tone: known ? "accent" : "muted" },
+      row("Max HP", t.maxHp),
+      row("Contact damage", t.weapon === undefined ? t.contactDamage : "None"),
+      row("Speed", `${t.roamSpeed} roam / ${t.chaseSpeed} chase`),
+      row("Weapon", weaponName(t)),
+      row("Armour", armourNames(t)),
+      ...abilityRows,
+    ];
+    return i === 0 ? entry : [{ kind: "rule" }, ...entry];
   });
 }
 

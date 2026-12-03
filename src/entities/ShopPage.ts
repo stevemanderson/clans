@@ -9,7 +9,7 @@ import type { PartyMember } from "../state/party";
 import { buyPrice, sellPrice } from "../state/prices";
 import { buy, sell, Shop, TradeAmount, TradeResult } from "../state/shop";
 import { itemGearLines } from "../state/totals";
-import { cellGridRects, CELL_COLOR, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
+import { cellGridRects, CELL_COLOR, CURSOR_COLOR, CURSOR_PX, drawCellGrid, drawOptionHighlight, positionCellLabels } from "./CellGrid";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { drawPanel } from "./drawPanel";
@@ -18,8 +18,6 @@ const TEXT_COLOR = CSS.text;
 const BACKDROP_COLOR = PALETTE.backdrop;
 const BACKDROP_ALPHA = 0.7;
 const EMPTY_CELL_TEXT = "Empty cell";
-const CURSOR_MARK = "> ";
-const NO_CURSOR_MARK = "  ";
 
 // Layout in units of the font size, as on the chest page, whose size rules this page shares (state/chestLayout.ts).
 const COLUMN_GAP_EM = 0.8; // Between the shopkeeper's grid and the bag.
@@ -68,6 +66,7 @@ export class ShopPage {
   private readonly bagCounts: Phaser.GameObjects.Text[] = [];
   private readonly goldLine: Phaser.GameObjects.Text;
   private readonly detail: Phaser.GameObjects.Text;
+  private readonly note: Phaser.GameObjects.Text;
   private readonly submenuG: Phaser.GameObjects.Graphics;
   private readonly submenu: Phaser.GameObjects.Text;
   private isOpen = false;
@@ -99,8 +98,10 @@ export class ShopPage {
       this.bagLabels.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1));
       this.bagCounts.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1).setOrigin(1, 1));
     }
-    this.goldLine = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
+    this.goldLine = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
     this.detail = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
+    // The third line (the price, or why the last trade was refused) is its own text, so a refusal can be in the bad colour.
+    this.note = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
     this.submenuG = scene.add.graphics().setDepth(MENU_TEXT_DEPTH + 2);
     this.submenu = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 3);
     this.objects = [
@@ -112,6 +113,7 @@ export class ShopPage {
       ...this.bagCounts,
       this.goldLine,
       this.detail,
+      this.note,
       this.submenuG,
       this.submenu,
     ];
@@ -288,12 +290,12 @@ export class ShopPage {
       t.setFontSize(fontPx);
     }
     this.goldLine.setFontSize(fontPx).setText(this.goldText());
-    this.detail.setFontSize(fontPx).setText(this.detailText());
+    this.setDetail(fontPx);
 
     const shopW = SHOP_COLS * this.cell + (SHOP_COLS - 1) * CELL_GAP_PX;
     const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
     const width = shopW + this.colGap() + bagW;
-    const height = this.goldLine.height + this.detailGap() + GRID_ROWS * this.rowH + this.detailGap() + this.detail.height;
+    const height = this.goldLine.height + this.detailGap() + GRID_ROWS * this.rowH + this.detailGap() + this.detail.height + this.note.height;
     return { width, height };
   }
 
@@ -304,6 +306,7 @@ export class ShopPage {
     const bagX = x + SHOP_COLS * this.cell + (SHOP_COLS - 1) * CELL_GAP_PX + this.colGap();
     this.bagRects = cellGridRects(bagX, gridY, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     this.detail.setPosition(x, gridY + GRID_ROWS * this.rowH + this.detailGap());
+    this.note.setPosition(x, this.detail.y + this.detail.height);
 
     positionCellLabels(this.shopRects, this.shopLabels, this.shopCounts);
     positionCellLabels(this.bagRects, this.bagLabels, this.bagCounts);
@@ -318,7 +321,7 @@ export class ShopPage {
     const cursorRect = this.cursor < SHOP_CELLS ? this.shopRects[this.cursor] : this.bagRects[this.cursor - SHOP_CELLS];
     this.g.lineStyle(CURSOR_PX, CURSOR_COLOR, 1).strokeRect(cursorRect.x, cursorRect.y, cursorRect.width, cursorRect.height);
     this.goldLine.setText(this.goldText());
-    this.detail.setText(this.detailText());
+    this.setDetail();
 
     this.optionRects = [];
     this.submenuG.clear();
@@ -334,7 +337,7 @@ export class ShopPage {
   // edge). Each option is a row, and the picked row is marked.
   private drawSubmenu(anchor: Rect): void {
     const options = this.optionsHere();
-    this.submenu.setText(options.map((o, i) => (i === this.optionRow ? CURSOR_MARK : NO_CURSOR_MARK) + o.label).join("\n"));
+    this.submenu.setText(options.map((o) => o.label).join("\n"));
 
     const pad = Math.round(this.fontPx * SUBMENU_PAD_EM);
     const boxW = this.submenu.width + pad * 2;
@@ -348,6 +351,9 @@ export class ShopPage {
 
     const lineH = this.submenu.height / options.length;
     this.optionRects = options.map((_, i) => ({ x: boxX, y: boxY + pad + i * lineH, width: boxW, height: lineH }));
+    if (this.optionRects[this.optionRow]) {
+      drawOptionHighlight(this.submenuG, this.optionRects[this.optionRow]);
+    }
   }
 
   private redraw(): void {
@@ -380,7 +386,7 @@ export class ShopPage {
   private setVisible(visible: boolean): void {
     this.backdrop.setVisible(visible);
     this.g.setVisible(visible);
-    for (const t of [...this.shopLabels, ...this.shopCounts, ...this.bagLabels, ...this.bagCounts, this.goldLine, this.detail]) {
+    for (const t of [...this.shopLabels, ...this.shopCounts, ...this.bagLabels, ...this.bagCounts, this.goldLine, this.detail, this.note]) {
       t.setVisible(visible);
     }
     if (!visible) {
@@ -405,6 +411,19 @@ export class ShopPage {
     const stackable = itemTypeOf(stack.item).stackMax > 1;
     const name = stackable ? `${stack.item.name} x${stack.count}` : stack.item.name;
     return `${name}\n${itemGearLines(stack.item, this.context.clan).join(", ")}\n${last}`;
+  }
+
+  // The detail's first two lines (the item's name and attributes) in one text, and the third (its price, or why the last trade was refused) in
+  // another under it. A refusal is in the bad colour, and its words say what went wrong, so the colour is not the only sign (UI theme 02, REQ-3).
+  private setDetail(fontPx?: number): void {
+    const [name = "", attributes = "", note = ""] = this.detailText().split("\n");
+    if (fontPx !== undefined) {
+      this.detail.setFontSize(fontPx);
+      this.note.setFontSize(fontPx);
+    }
+    this.detail.setText(`${name}\n${attributes}`);
+    this.note.setColor(this.refusal ? CSS.bad : CSS.muted).setText(note);
+    this.note.setPosition(this.detail.x, this.detail.y + this.detail.height);
   }
 
   private colGap(): number {

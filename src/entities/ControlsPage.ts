@@ -17,13 +17,9 @@ import {
 } from "../state/layout";
 import { stepRow } from "../state/menu";
 import type { Band } from "../state/menuPanel";
-import { lineBand } from "./textBand";
-import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
-import { CSS, FONT_FAMILY } from "../config/theme";
-
-const TEXT_COLOR = CSS.text;
-// Lines above the first row: the title and a blank line.
-const HEADER_LINES = 2;
+import { RowList } from "./RowList";
+import { MenuContext, MenuPage, MenuSize, PageScroller } from "./MenuPage";
+import { RowSpec, selectableOrdinal } from "../state/menuRows";
 
 type Row = { kind: "action"; action: KeyAction | PadAction } | { kind: "reset" } | { kind: "done" };
 
@@ -33,20 +29,18 @@ export class ControlsPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
   // Driven by the device's default navigation as well as its current one, so a bad layout never traps the player (REQ-REMAP-5).
   readonly fixedNavigation = true;
-  private readonly text: Phaser.GameObjects.Text;
+  private readonly list: RowList;
   private readonly context: MenuContext;
   private row = 0;
   private listening = false;
   private message = "";
   private closeAsked = false;
-  private lineCount = 1;
-  private lastLines: string[] = [];
-  private top = 0;
+  private lastSpecs: RowSpec[] = [];
 
   constructor(scene: Phaser.Scene, context: MenuContext) {
     this.context = context;
-    this.text = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_TEXT_DEPTH).setVisible(false);
-    this.objects = [this.text];
+    this.list = new RowList(scene);
+    this.objects = this.list.objects;
   }
 
   private get touch(): boolean {
@@ -82,30 +76,30 @@ export class ControlsPage implements MenuPage {
     return padText(padId, layouts.padLayout(padId)[action as PadAction]);
   }
 
-  private lines(): string[] {
+  // What the page shows, as rows: a title, then each action with its binding (the picked one waits for a key), Reset and Done.
+  private specs(): RowSpec[] {
     if (this.readOnly && !this.touch) {
-      return ["Controls: Gamepad (not connected)"];
+      return [{ kind: "line", text: "Controls: Gamepad (not connected)", tone: "accent" }];
     }
     if (this.touch) {
       return [
-        "Controls: Touch (fixed)",
-        "",
-        ...CONTROLS.filter((c) => c.touch !== null).map((c) => `${c.label}: ${c.touch}`),
+        { kind: "line", text: "Controls: Touch (fixed)", tone: "accent" },
+        { kind: "gap" },
+        ...CONTROLS.filter((c) => c.touch !== null).map((c): RowSpec => ({ kind: "row", label: c.label, value: c.touch ?? "" })),
       ];
     }
     const padId = this.padId;
-    const out = [padId === null ? "Controls: Keyboard" : `Controls: Gamepad (${padId.split(" (")[0]})`, ""];
+    const out: RowSpec[] = [{ kind: "line", text: padId === null ? "Controls: Keyboard" : `Controls: Gamepad (${padId.split(" (")[0]})`, tone: "accent" }, { kind: "gap" }];
     this.rows().forEach((row, i) => {
-      const mark = i === this.row ? "> " : "  ";
       if (row.kind === "action") {
-        const value = this.listening && i === this.row ? "press a key or button..." : this.bindingText(row.action);
-        out.push(`${mark}${this.actionLabel(row.action).padEnd(14)} ${value}`);
+        const waiting = this.listening && i === this.row;
+        out.push({ kind: "row", label: this.actionLabel(row.action), value: waiting ? "press a key or button..." : this.bindingText(row.action), selectable: true, tone: waiting ? "accent" : "text" });
       } else {
-        out.push(`${mark}${row.kind === "reset" ? "Reset to defaults" : "Done"}`);
+        out.push({ kind: "row", label: row.kind === "reset" ? "Reset to defaults" : "Done", value: "", selectable: true });
       }
     });
     if (this.message) {
-      out.push("", this.message);
+      out.push({ kind: "gap" }, { kind: "line", text: this.message, tone: "muted" });
     }
     return out;
   }
@@ -118,26 +112,22 @@ export class ControlsPage implements MenuPage {
   }
 
   measure(maxWidth: number, fontPx: number): MenuSize {
-    const lines = this.lines();
-    this.lineCount = lines.length;
-    this.lastLines = lines;
-    this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines.join("\n"));
-    return { width: this.text.width, height: this.text.height };
+    this.lastSpecs = this.specs();
+    return this.list.set(this.lastSpecs, this.row, maxWidth, fontPx);
   }
 
-  // The page is one block of text, so the menu scrolls it when it is taller than the panel, keeping the cursor row in view.
-  get scrollText(): Phaser.GameObjects.Text {
-    return this.text;
+  // The page is rows, which the menu scrolls when they are taller than the panel, keeping the cursor row in view.
+  get scroller(): PageScroller {
+    return this.list;
   }
 
   cursorBand(): Band | null {
-    // The rows follow the title and its blank line. A read-only or touch page has no cursor.
-    return this.readOnly || this.touch ? null : lineBand(this.text, this.lastLines, HEADER_LINES + this.row);
+    // A read-only or touch page has no cursor.
+    return this.readOnly || this.touch ? null : this.list.band();
   }
 
   place(x: number, y: number): void {
-    this.top = y;
-    this.text.setPosition(x, y);
+    this.list.place(x, y);
   }
 
   setVisible(visible: boolean): void {
@@ -145,7 +135,7 @@ export class ControlsPage implements MenuPage {
     if (!visible) {
       this.listening = false;
     }
-    this.text.setVisible(visible);
+    this.list.setVisible(visible);
   }
 
   // Reads this frame's raw presses. While waiting, the first key or button of the opener's own device becomes the binding.
@@ -247,13 +237,8 @@ export class ControlsPage implements MenuPage {
 
   // A click on a row selects it, and stops any wait for a key (REQ-REMAP-5).
   click(_x: number, y: number): boolean {
-    const rows = this.rows().length;
-    if (rows === 0 || this.lineCount <= 0) {
-      return false;
-    }
-    const lineHeight = this.text.height / this.lineCount;
-    const index = Math.floor((y - this.top) / lineHeight) - HEADER_LINES;
-    if (index < 0 || index >= rows) {
+    const index = selectableOrdinal(this.lastSpecs, this.list.rowAt(y));
+    if (index < 0) {
       return false;
     }
     this.row = index;

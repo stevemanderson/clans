@@ -5,7 +5,7 @@ import { itemGearLines } from "../state/totals";
 import { equipFromBag, itemTypeOf } from "../state/inventory";
 import { sellPrice } from "../state/prices";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
-import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
+import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, drawOptionHighlight, positionCellLabels } from "./CellGrid";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
 import { CHAR_WIDTH_EM, CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 
@@ -13,8 +13,6 @@ const TEXT_COLOR = CSS.text;
 const CELL_COLOR = PALETTE.backdrop;
 const FILLED_COLOR = 0x1d2540;
 const EDGE_COLOR = PALETTE.edge;
-const CURSOR_MARK = "> ";
-const NO_CURSOR_MARK = "  ";
 const EMPTY_CELL_TEXT = "Empty bag cell";
 const EMPTY_SLOT_TEXT = "empty";
 const NO_OPTIONS_TEXT = "No options yet";
@@ -87,7 +85,7 @@ export class InventoryPage implements MenuPage {
     for (let i = 0; i < EQUIPMENT_SLOTS.length; i++) {
       this.slotLabels.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1));
     }
-    this.detail = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
+    this.detail = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
     this.submenuG = scene.add.graphics().setDepth(MENU_TEXT_DEPTH + 2);
     this.submenu = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 3);
     this.objects = [this.g, ...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.detail, this.submenuG, this.submenu];
@@ -281,10 +279,8 @@ export class InventoryPage implements MenuPage {
     // The item's gear lines (Attack, Range) come first. They are shown, not picked, so they take no cursor mark (PRD 17, REQ-71).
     const stack = this.context.inventory.bag[this.cursor];
     const gear = stack ? itemGearLines(stack.item, this.context.clan) : [];
-    const optionLines = options.length
-      ? options.map((o, i) => (i === this.optionRow ? CURSOR_MARK : NO_CURSOR_MARK) + ITEM_OPTION_LABELS[o])
-      : [NO_OPTIONS_TEXT];
-    const lines = [...gear.map((g) => NO_CURSOR_MARK + g), ...optionLines];
+    const optionLines = options.length ? options.map((o) => ITEM_OPTION_LABELS[o]) : [NO_OPTIONS_TEXT];
+    const lines = [...gear, ...optionLines];
     this.submenu.setText(lines.join("\n"));
 
     const pad = Math.round(this.fontPx * SUBMENU_PAD_EM);
@@ -298,6 +294,9 @@ export class InventoryPage implements MenuPage {
 
     const lineH = this.submenu.height / lines.length;
     this.optionRects = options.map((_, i) => ({ x: boxX, y: boxY + pad + (gear.length + i) * lineH, width: boxW, height: lineH }));
+    if (this.optionRects[this.optionRow]) {
+      drawOptionHighlight(this.submenuG, this.optionRects[this.optionRow]);
+    }
   }
 
   private applyVisibility(): void {

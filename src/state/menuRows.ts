@@ -97,3 +97,18 @@ export function cursorBand(specs: readonly RowSpec[], tops: readonly number[], h
   }
   return { top, height: bottom - top };
 }
+
+// Which selectable row (counting from 0) the row at `index` is, or -1 when it is not selectable. The reverse of `selectableIndex`.
+export function selectableOrdinal(specs: readonly RowSpec[], index: number): number {
+  let n = 0;
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    if (spec.kind === "row" && spec.selectable) {
+      if (i === index) {
+        return n;
+      }
+      n++;
+    }
+  }
+  return -1;
+}

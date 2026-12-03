@@ -49,3 +49,10 @@ export function drawCellGrid(
     counts[i].setText(stack && stackable ? `x${stack.count}` : "");
   });
 }
+
+// The picked option of a submenu (UI theme 02, REQ-1): a filled bar in the accent colour with a marker on its left edge, in place of a `> `
+// glyph. `rect` is the option's row inside the submenu's box.
+export function drawOptionHighlight(g: Phaser.GameObjects.Graphics, rect: Rect): void {
+  g.fillStyle(PALETTE.accent, 0.18).fillRect(rect.x, rect.y, rect.width, rect.height);
+  g.fillStyle(PALETTE.accent, 1).fillRect(rect.x, rect.y, 2, rect.height);
+}

@@ -1,10 +1,8 @@
 import Phaser from "phaser";
 import { ENEMY_TYPES } from "../config/enemy-types";
-import { bestiaryLines } from "../state/enemy-types";
-import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
-import { CSS, FONT_FAMILY } from "../config/theme";
-
-const TEXT_COLOR = CSS.text;
+import { bestiaryRows } from "../state/enemy-types";
+import { MenuContext, MenuPage, MenuSize, PageScroller } from "./MenuPage";
+import { RowList } from "./RowList";
 
 // The bestiary tab (PRD 12, REQ-39). Lists each enemy type with its name, Max HP, contact damage, speed (roam and chase)
 // and weapon (Status effects 02, REQ-119).
@@ -13,33 +11,32 @@ const TEXT_COLOR = CSS.text;
 // here, so cancel closes the menu.
 export class BestiaryPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
-  private readonly text: Phaser.GameObjects.Text;
+  private readonly rows: RowList;
   private readonly context: MenuContext;
 
   constructor(scene: Phaser.Scene, context: MenuContext) {
     this.context = context;
-    this.text = scene.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: TEXT_COLOR }).setDepth(MENU_TEXT_DEPTH).setVisible(false);
-    this.objects = [this.text];
+    // Room for every type's rows (a name, its stats, its abilities and a rule).
+    this.rows = new RowList(scene, ENEMY_TYPES.length * 14);
+    this.objects = this.rows.objects;
   }
 
-  // The page is one block of text, so the menu scrolls it when it is taller than the panel. It has no cursor, so up and down scroll.
-  get scrollText(): Phaser.GameObjects.Text {
-    return this.text;
+  // The page is rows, which the menu scrolls when they are taller than the panel. It has no cursor, so up and down scroll.
+  get scroller(): PageScroller {
+    return this.rows;
   }
 
   measure(maxWidth: number, fontPx: number): MenuSize {
     // Built on each measure, so a type seen since the menu last opened shows (the menu measures again on open).
-    const lines = bestiaryLines(ENEMY_TYPES, this.context.seen).join("\n");
-    this.text.setFontSize(fontPx).setWordWrapWidth(maxWidth).setText(lines);
-    return { width: this.text.width, height: this.text.height };
+    return this.rows.set(bestiaryRows(ENEMY_TYPES, this.context.seen), -1, maxWidth, fontPx);
   }
 
   place(x: number, y: number): void {
-    this.text.setPosition(x, y);
+    this.rows.place(x, y);
   }
 
   setVisible(visible: boolean): void {
-    this.text.setVisible(visible);
+    this.rows.setVisible(visible);
   }
 
   up(): void {}
