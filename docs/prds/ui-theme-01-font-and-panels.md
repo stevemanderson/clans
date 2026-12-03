@@ -25,7 +25,7 @@ None change. Every screen looks different and works as before.
 - Every file that defines its own font or palette constants imports them from the theme instead. Colours keep their current values, so the only visible change is the font and the panel.
 - The pause menu, results screen, Hud strip, the trial select and the start and lobby text use the font. The dialog panels (pause menu, results screen, Trial select, shop, chest and goal panel) use `drawPanel`.
 - The touch buttons in `index.html` use the same font for their labels.
-- The start screen and lobby draw in a panel whose size and text size depend only on the viewport, with what does not fit scrolling inside it (moved here from [UI theme 02](ui-theme-02-rows-and-screens.md) after a play test: the menu jumped in size and left the viewport).
+- The start screen, the lobby and the pause menu (the menu the Start button opens) draw in a panel whose size depends only on the viewport. In the start screen and lobby a list too long for it scrolls inside, and in the pause menu a page too big for it is scaled down to fit (moved here from [UI theme 02](ui-theme-02-rows-and-screens.md) after a play test: the menu jumped in size from tab to tab and left the viewport).
 
 **Out of scope**
 - Row highlights, label and value columns, colour hierarchy and the start and lobby panels (all [UI theme 02](ui-theme-02-rows-and-screens.md)).
@@ -41,7 +41,7 @@ None change. Every screen looks different and works as before.
 - **REQ-5 Every Phaser text uses the font.** All text objects in the scenes and entities take `FONT_FAMILY` from the theme, and the touch labels in `index.html` use the same font.
 - **REQ-6 Alignment survives.** Pages that pad columns with `padEnd` still line up, and the lobby's and start screen's fit estimate uses `CHAR_WIDTH_EM` in place of the fixed `0.6`, so text still fits the screen at every size they used to.
 - **REQ-7 Crisp.** Text is drawn at whole-pixel sizes at or above the font's native grid, so it never blurs. The menus keep their current minimum sizes unless the font needs larger ones, in which case the theme sets the floor.
-- **REQ-8 Steady start and lobby panel.** The start screen and lobby draw in a panel whose size, and whose text size, come from the viewport alone (`menuPanel`). Moving the cursor, picking a saved game, the delete prompt, a message or a seat joining never changes either, and the panel never extends past the viewport. A list longer than the panel scrolls inside it with the cursor row always in view and a line each for the rows above and below, and the lobby cuts its lines after the seats from the end, with a line saying how many are below. The text is never shrunk to fit.
+- **REQ-8 Steady panels.** The pause menu has one panel size for every tab, from the viewport alone (`menuPanel` with `PAUSE_SHAPE`). Changing tab, spending a point, or any change in a page never changes the panel's size or position, and the panel never extends past the viewport. A page whose content is taller or wider than the panel has its text scaled down, a pixel at a time, until it fits, to a floor of 8 px. The start screen and lobby draw in a panel whose size, and whose text size, come from the viewport alone (`menuPanel`). Moving the cursor, picking a saved game, the delete prompt, a message or a seat joining never changes either, and the panel never extends past the viewport. A list longer than the panel scrolls inside it with the cursor row always in view and a line each for the rows above and below, and the lobby cuts its lines after the seats from the end, with a line saying how many are below. The text is never shrunk to fit.
 - **REQ-9 Docs.** `references/documents/visual-references.md` names the theme module and the font with its licence, and its index line is current.
 
 ### Edge Cases & Constraints
@@ -59,7 +59,7 @@ None change. Every screen looks different and works as before.
 - **REQ-5:** The scan in REQ-2 also finds no `monospace` string outside the theme and its fallback.
 - **REQ-6:** Manual: the Stats, Inventory and Shop pages' columns line up, and the lobby and start screen fit at 320, 640 and 1280 pixels wide. A pure test of the fit estimate with `CHAR_WIDTH_EM`.
 - **REQ-7:** Manual: no blur at 1x and at a high-DPI scale.
-- **REQ-8:** Pure tests (`tests/menu-panel.test.ts`): the panel and text size are the same every time for a viewport and lie inside it at six sizes from 320x180 to 1920x1080, and the scroll window keeps the cursor row, the title and the hint at every cursor position. A manual check of the start list with many saved games.
+- **REQ-8:** Pure tests (`tests/menu-panel.test.ts`): the pause menu's panel is the same and inside the viewport at six sizes. For the start screen and lobby, the panel and text size are the same every time for a viewport and lie inside it at six sizes from 320x180 to 1920x1080, and the scroll window keeps the cursor row, the title and the hint at every cursor position. A manual check of the start list with many saved games.
 - **REQ-9:** `npm run build` and `npm test` pass, and the stale-doc test passes.
 
 ### Open Questions

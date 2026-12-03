@@ -3,6 +3,7 @@ import { MENU_TABS } from "../config/menu-tabs";
 import { MenuPresses, Rect, stepTab, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage } from "./MenuPage";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { menuPanel, PAUSE_SHAPE } from "../state/menuPanel";
 import { drawPanel } from "./drawPanel";
 
 const BACKDROP_COLOR = PALETTE.backdrop;
@@ -13,10 +14,10 @@ const TAB_ACTIVE_COLOR = PALETTE.edge;
 const TAB_MARK_COLOR = PALETTE.accent;
 const TAB_MARK_PX = 2;
 const TEXT_COLOR = CSS.text;
-// Minimum side gutter, in screen pixels, so the panel never runs to the edge of a small phone screen.
-const GUTTER_PX = 16;
 // Tab labels shrink to fit the row, but never below this size, in game pixels (PRD 10 edge cases).
 const TAB_MIN_FONT_PX = 9;
+// A page too big for the panel is scaled down, to this floor at most.
+const CONTENT_MIN_FONT_PX = 8;
 
 const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null };
 
@@ -179,27 +180,31 @@ export class PauseMenu {
     g.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA);
     g.fillRect(0, 0, w, h);
 
-    // Text size scales with the shorter side, with a floor so it stays readable on a small phone.
-    const fontPx = Math.max(12, Math.round(Math.min(w, h) * 0.04));
-    const pad = Math.round(fontPx * 1.2);
-    const gap = Math.round(fontPx * 0.8);
-    const maxPanelW = w - GUTTER_PX * 2;
-    const innerMaxW = maxPanelW - pad * 2;
+    // The panel is one size for every tab, from the viewport alone, so the menu never jumps when the tab changes (UI theme 01, REQ-8).
+    const shape = menuPanel(w, h, PAUSE_SHAPE);
+    const baseFontPx = shape.fontPx;
+    const pad = shape.pad;
+    const gap = Math.round(baseFontPx * 0.8);
+    const { x: panelX, y: panelY, width: panelW, height: panelH } = shape.panel;
+    const innerW = shape.inner.width;
+    const innerH = shape.inner.height;
 
-    // The page is measured first, since its size sets the panel's, and the tab row must fit beside it.
+    // A page that does not fit the panel is scaled down, a pixel at a time, until it does (or to the floor). The tab row fits the width itself.
     const page = this.pages[this.tabIndex];
-    const pageSize = page.measure(innerMaxW, fontPx);
-    const row = this.fitTabRow(innerMaxW, fontPx);
-
-    const panelW = Math.min(maxPanelW, Math.max(pageSize.width, row.total) + pad * 2);
-    const panelH = pad + row.height + gap + pageSize.height + pad;
-    const panelX = Math.round((w - panelW) / 2);
-    const panelY = Math.round((h - panelH) / 2);
+    let fontPx = baseFontPx;
+    let row = this.fitTabRow(innerW, fontPx);
+    for (;;) {
+      const size = page.measure(innerW, fontPx);
+      row = this.fitTabRow(innerW, fontPx);
+      if ((row.height + gap + size.height <= innerH && size.width <= innerW) || fontPx <= CONTENT_MIN_FONT_PX) {
+        break;
+      }
+      fontPx -= 1;
+    }
 
     drawPanel(g, panelX, panelY, panelW, panelH);
 
     // The tab row spans the panel's inner width. Spare width is shared out evenly among the tabs.
-    const innerW = panelW - pad * 2;
     const spare = Math.max(0, innerW - row.total) / this.tabTexts.length;
     const tabY = panelY + pad;
     let x = panelX + pad;

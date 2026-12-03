@@ -11,18 +11,31 @@ export interface MenuPanel {
   inner: Rect;
 }
 
-// The gap kept between the panel and the viewport's edge, in screen pixels.
-const MARGIN_PX = 16;
-// The panel is as wide as this many characters and as tall as this many lines, or the viewport allows.
-const PANEL_CHARS = 60;
-const PANEL_LINES = 16;
+// The gap kept between a panel and the viewport's edge, in screen pixels.
+export const PANEL_MARGIN_PX = 16;
 const LINE_HEIGHT = 1.3;
 
-export function menuPanel(width: number, height: number): MenuPanel {
-  const fontPx = Math.max(10, Math.round(Math.min(width, height) * 0.035));
-  const pad = Math.round(fontPx * 0.8);
-  const panelW = Math.max(60, Math.min(width - MARGIN_PX * 2, Math.round(PANEL_CHARS * fontPx * CHAR_WIDTH_EM) + pad * 2));
-  const panelH = Math.max(60, Math.min(height - MARGIN_PX * 2, Math.round(PANEL_LINES * fontPx * LINE_HEIGHT) + pad * 2));
+export interface PanelShape {
+  // The text size is this fraction of the viewport's shorter side, but never below `minFont`.
+  fontFactor: number;
+  minFont: number;
+  // The padding is this many font sizes.
+  padFactor: number;
+  // The panel is as wide as this many characters and as tall as this many lines at that size, or the viewport allows.
+  chars: number;
+  lines: number;
+}
+
+// The start screen's and the lobby's panel: a smaller text size than the pause menu's, so four seats and their hints fit.
+export const MENU_SHAPE: PanelShape = { fontFactor: 0.032, minFont: 10, padFactor: 0.8, chars: 60, lines: 20 };
+// The pause menu's panel (every tab shares it, and a page too big for it is scaled down).
+export const PAUSE_SHAPE: PanelShape = { fontFactor: 0.04, minFont: 12, padFactor: 1.2, chars: 56, lines: 16 };
+
+export function menuPanel(width: number, height: number, shape: PanelShape = MENU_SHAPE): MenuPanel {
+  const fontPx = Math.max(shape.minFont, Math.round(Math.min(width, height) * shape.fontFactor));
+  const pad = Math.round(fontPx * shape.padFactor);
+  const panelW = Math.max(60, Math.min(width - PANEL_MARGIN_PX * 2, Math.round(shape.chars * fontPx * CHAR_WIDTH_EM) + pad * 2));
+  const panelH = Math.max(60, Math.min(height - PANEL_MARGIN_PX * 2, Math.round(shape.lines * fontPx * LINE_HEIGHT) + pad * 2));
   const x = Math.round((width - panelW) / 2);
   const y = Math.round((height - panelH) / 2);
   return {

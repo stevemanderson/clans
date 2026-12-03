@@ -1,6 +1,6 @@
 // Pins the start and lobby panel (UI theme 01, REQ-10): its size depends on the viewport only, it stays inside it, and a long list
 // scrolls with the focus line always in view. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { menuPanel, windowLines } from "../src/state/menuPanel";
+import { PAUSE_SHAPE, menuPanel, windowLines } from "../src/state/menuPanel";
 
 let failures = 0;
 
@@ -19,6 +19,10 @@ for (const [w, h] of VIEWPORTS) {
   check(`inner area at ${w}x${h} lies inside the panel`, innerOk);
   const again = menuPanel(w, h);
   check(`panel at ${w}x${h} is the same every time`, JSON.stringify(again) === JSON.stringify(p));
+}
+for (const [w, h] of VIEWPORTS) {
+  const p = menuPanel(w, h, PAUSE_SHAPE);
+  check(`pause menu panel at ${w}x${h} lies inside the viewport and does not depend on a page`, p.panel.x >= 0 && p.panel.y >= 0 && p.panel.x + p.panel.width <= w && p.panel.y + p.panel.height <= h && JSON.stringify(menuPanel(w, h, PAUSE_SHAPE)) === JSON.stringify(p), JSON.stringify(p.panel));
 }
 check("a bigger viewport gives a panel and text at least as big", menuPanel(1280, 720).fontPx >= menuPanel(568, 320).fontPx && menuPanel(1280, 720).panel.width >= menuPanel(568, 320).panel.width);
 
