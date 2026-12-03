@@ -35,7 +35,7 @@ const noop = (): { x: number; y: number } => ({ x: 0, y: 0 });
 
 // The table holds the blob, with its current values (REQ-37), then the boss (Academy and Trials 10, REQ-85).
 {
-  check("the enemy type table holds two entries", ENEMY_TYPES.length === 2, `count ${ENEMY_TYPES.length}`);
+  check("the enemy type table holds ten entries", ENEMY_TYPES.length === 10, `count ${ENEMY_TYPES.length}`);
   const boss = ENEMY_TYPES[1];
   check("the second entry is the Brute boss", boss.id === "brute" && boss.name === "Brute", `${boss.id} / ${boss.name}`);
   check("the boss has its own colour", boss.color !== undefined && boss.color !== ENEMY_TYPES[0].color);

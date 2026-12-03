@@ -127,6 +127,8 @@ function wallRow(row: number, cols: number, gapCols: readonly number[]): Obstacl
 }
 
 const blobs = (tiles: ReadonlyArray<readonly [number, number]>): MapCreatureSpawn[] => tiles.map(([col, row]) => ({ col, row, type: "blob" }));
+// A spawn of any type, for the Trials that mix the designer's monsters in with blobs (Monster abilities 02, REQ-MA-12).
+const of = (type: string, col: number, row: number): MapCreatureSpawn => ({ col, row, type });
 const brutes = (tiles: ReadonlyArray<readonly [number, number]>): MapCreatureSpawn[] => tiles.map(([col, row]) => ({ col, row, type: "brute" }));
 
 // 1. An open yard with trees and rocks scattered through it, and six blobs.
@@ -157,14 +159,14 @@ export const BLOB_SWARM: MapDef = {
   safe: false,
 };
 
-// 3. A wall with two gaps splits the field. Two brutes and four blobs wait behind it.
+// 3. A wall with two gaps splits the field. Two brutes, two blobs, a Drupal and a Chack wait behind it.
 export const TWIN_BRUTES: MapDef = {
   name: "twin brutes",
   cols: 50,
   rows: 30,
   obstacles: [...wallColumn(22, 30, [6, 7, 22, 23]), { kind: "rock", col: 10, row: 14 }, { kind: "tree", col: 12, row: 22 }, { kind: "tree", col: 36, row: 12 }],
   start: { col: 4, row: 15 },
-  creatureSpawns: [...blobs([[28, 5], [28, 25], [40, 8], [40, 22]]), ...brutes([[34, 10], [34, 20]])],
+  creatureSpawns: [...blobs([[28, 25], [40, 8]]), of("drupal", 28, 5), of("chack", 40, 22), ...brutes([[34, 10], [34, 20]])],
   safe: false,
 };
 
@@ -175,18 +177,18 @@ export const WINDING_PATH: MapDef = {
   rows: 40,
   obstacles: [...wallRow(10, 40, [36, 37, 38]), ...wallRow(20, 40, [1, 2, 3]), ...wallRow(30, 40, [36, 37, 38])],
   start: { col: 3, row: 4 },
-  creatureSpawns: blobs([[20, 5], [12, 15], [28, 25], [20, 35]]),
+  creatureSpawns: [...blobs([[20, 5], [20, 35]]), of("vazeen", 12, 15), of("tolpead", 28, 25)],
   safe: false,
 };
 
-// 5. Two walls, three rooms: blobs in the first, a brute in the second, and the boss in the last.
+// 5. Two walls, three rooms: blobs and four of the designer's monsters, a brute in the second, and the boss in the last.
 export const BRUTE_GAUNTLET: MapDef = {
   name: "brute's gauntlet",
   cols: 60,
   rows: 30,
   obstacles: [...wallColumn(18, 30, [14, 15, 16]), ...wallColumn(38, 30, [5, 6, 7]), { kind: "rock", col: 28, row: 15 }, { kind: "tree", col: 48, row: 20 }],
   start: { col: 3, row: 15 },
-  creatureSpawns: [...blobs([[9, 6], [9, 24], [14, 15], [26, 8], [26, 22], [32, 15]]), ...brutes([[30, 12]])],
+  creatureSpawns: [...blobs([[9, 6], [32, 15]]), of("floss", 9, 24), of("dexin", 14, 15), of("crackle", 26, 8), of("gaul", 26, 22), ...brutes([[30, 12]])],
   safe: false,
 };
 
@@ -246,7 +248,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: "twin-brutes",
     name: "Twin brutes",
-    description: "Slip through the wall and defeat two brutes and their blobs.",
+    description: "Slip through the wall and defeat two brutes and the monsters with them.",
     map: TWIN_BRUTES,
     goals: ["defeat-all-monsters"],
     rewardItems: [{ item: "pike", count: 1 }, { item: "whelp-scale", count: 10 }, { item: "leather-leggings", count: 1 }],
@@ -255,7 +257,7 @@ export const TRIALS: readonly TrialDef[] = [
   {
     id: "winding-path",
     name: "Winding path",
-    description: "Follow the winding path past the blobs and defeat the Brute at its end.",
+    description: "Follow the winding path past the monsters and defeat the Brute at its end.",
     map: WINDING_PATH,
     boss: { col: 34, row: 35, type: "brute" },
     goals: ["defeat-the-boss"],

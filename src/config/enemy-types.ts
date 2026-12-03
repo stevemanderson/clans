@@ -36,4 +36,23 @@ export const ENEMY_TYPES: readonly EnemyType[] = [
   // contact damage); only its stats and colour differ. Placeholder stats, to be tuned in playtesting.
   // It wields a pike (Status effects 02, placeholder), so it swings from up to the pike's Range instead of bumping.
   { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, attack: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8, weapon: "pike", armour: ["leather-vest"] },
+  // The designer's eight monsters (Monster abilities 02, REQ-MA-10 to REQ-MA-13). All are unarmed, so they use contact damage and the existing
+  // creature behaviour. Stats, colours and ability numbers are placeholders, to be tuned in playtesting; each colour is told apart from the others,
+  // the whelp colours, the effect tints and the clans' (tests/monsters.test.ts).
+  // Drupal: a common enemy that freezes whoever hits it.
+  { id: "drupal", name: "Drupal", maxHp: 8, contactDamage: 1, attack: 1, roamSpeed: 20, chaseSpeed: 40, color: 0x00f0f0, reactive: [{ kind: "prismatic", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 6, effect: "freeze" }] },
+  // Chack: a mid enemy that strikes back.
+  { id: "chack", name: "Chack", maxHp: 10, contactDamage: 2, attack: 2, roamSpeed: 25, chaseSpeed: 45, color: 0xc00050, reactive: [{ kind: "counteract", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 5 }] },
+  // Gaul: a slow, tough enemy with no ability yet.
+  { id: "gaul", name: "Gaul", maxHp: 12, contactDamage: 2, attack: 2, roamSpeed: 15, chaseSpeed: 35, color: 0x409000 },
+  // Floss: a fast, fragile enemy with no ability yet.
+  { id: "floss", name: "Floss", maxHp: 5, contactDamage: 1, attack: 1, roamSpeed: 35, chaseSpeed: 60, color: 0xf000b0 },
+  // Crackle: a tough enemy that guards itself when hit.
+  { id: "crackle", name: "Crackle", maxHp: 14, contactDamage: 1, attack: 1, roamSpeed: 15, chaseSpeed: 30, color: 0xb0f000, reactive: [{ kind: "recoil", triggers: ["physical", "magic", "status"], chance: 0.4, cooldownSec: 8 }] },
+  // Vazeen: a hard-hitting enemy that strikes back.
+  { id: "vazeen", name: "Vazeen", maxHp: 10, contactDamage: 2, attack: 3, roamSpeed: 20, chaseSpeed: 40, color: 0x0000f0, reactive: [{ kind: "counteract", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 5 }] },
+  // Dexin: a quick enemy with no ability yet.
+  { id: "dexin", name: "Dexin", maxHp: 7, contactDamage: 2, attack: 2, roamSpeed: 30, chaseSpeed: 55, color: 0x00f070 },
+  // Tolpead: the toughest of the eight, which guards itself when hit.
+  { id: "tolpead", name: "Tolpead", maxHp: 20, contactDamage: 2, attack: 2, roamSpeed: 15, chaseSpeed: 30, color: 0x00f000, reactive: [{ kind: "recoil", triggers: ["physical", "magic", "status"], chance: 0.4, cooldownSec: 8 }] },
 ];
