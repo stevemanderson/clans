@@ -16,6 +16,7 @@ Each series is built one slice at a time, in the order listed.
 - [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
+- [Growth stages](growth-stages.md) — a whelp grows Welp, Fledgling, Integrum by level, with a stat bonus and a new look per stage, and a character gets a sex · draft
 
 ## Completed
 
