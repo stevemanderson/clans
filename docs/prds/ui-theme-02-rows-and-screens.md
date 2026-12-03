@@ -6,7 +6,9 @@ Status: draft. 2026-12-03
 After [UI theme 01](ui-theme-01-font-and-panels.md) the menus share a font and a theme, but they are still one block of white text per page. The selected row is marked only by a `> ` glyph, labels and values are padded with spaces, nearly everything is the same colour, and the start screen and lobby have no panel at all, though they are the first thing a player sees.
 
 ### Goal
-A menu reads as a list of rows with a clear selection, labels and values in their own columns, and a small colour hierarchy. The start screen and lobby sit in the same panels as the pause menu.
+A menu keeps one size and stays inside the screen, and reads as a list of rows with a clear selection, labels and values in their own columns, and a small colour hierarchy. The start screen and lobby sit in the same panels as the pause menu.
+
+Today the start screen is one text block whose font size is re-fitted to its content (`StartScene` and `LobbyScene` `fit`), so the menu changes size whenever the content changes, for example when a saved game is picked or a delete prompt shows, and a long list can run outside the viewport.
 
 ### Users & Roles
 - **Every player**, on keyboard, pad, mouse and touch. The mouse and touch get a visible pressed state for the first time.
@@ -22,6 +24,7 @@ No journey changes. The start screen, the lobby (join, clan and character seats)
 - A row component the pages share: a filled highlight bar behind the selected row in the accent colour at low alpha, with a two-pixel marker on its left edge. It replaces the `> ` glyph.
 - Label and value columns on the Stats, Inventory, Shop, Chest and Controls pages: labels left in the muted colour, values aligned at the right edge in the text colour, and a thin divider between sections.
 - The colour hierarchy: accent for the selected row and tab, muted for labels and hints, the text colour for values, and good and bad colours only for numbers that are good or bad (a stat above its base, a price the player cannot pay).
+- The start screen and lobby in a centred panel of one size, set by the viewport alone and not by what is inside. Its text size does not change with its content. Content that does not fit scrolls inside the panel, with the cursor row always in view, and short content leaves the panel the same size.
 - The start screen and lobby in a centred panel with a title, the same rows, and the hint line in the muted colour. Whelp setup in the lobby shows the whelp's drawing in a framed box.
 - A pressed state for mouse and touch on rows and tabs, using the row component's highlight.
 
@@ -38,13 +41,15 @@ No journey changes. The start screen, the lobby (join, clan and character seats)
 - **REQ-4 Start and lobby panels.** The start screen and lobby draw in a centred `drawPanel` with a title row. Their rows (New game, saved games, the four seats) use the row component and keep their texts and input rules.
 - **REQ-5 Whelp preview.** In the lobby, a seat that has chosen a clan shows that clan's whelp drawing in a framed box beside its row, from the same drawing the game uses. A seat with no choice yet shows an empty frame.
 - **REQ-6 Press state.** A click or touch on a row or tab shows the pressed highlight for the frame it lands on, and the page's existing click handling still decides what it does.
-- **REQ-7 Fits.** Every page, the start screen and the lobby fit at 320, 640 and 1280 pixels wide, with the existing shrink-to-fit rules, and the list screens scroll as they do now.
+- **REQ-7 Fits.** Every page, the start screen and the lobby fit at 320, 640 and 1280 pixels wide, and the list screens scroll as they do now.
+- **REQ-10 Steady size.** The start screen and lobby panels have a size that depends only on the viewport. Pressing a key, moving the cursor, picking a saved game, showing the delete prompt or a message, or a seat joining or leaving never changes the panel's size or its text size, and the panel never extends past the viewport on any side (inside the safe area on a phone). Content taller than the panel scrolls within it, the cursor row stays visible, and a line above or below says there is more. The text size is chosen from the viewport once, on create and on resize, and not fitted to the content.
 - **REQ-8 No logic change.** Pure menu and lobby state, and the tests that cover them, pass unchanged.
 - **REQ-9 Docs.** `visual-references.md` describes the row component, the columns and the colour roles in a short section, and `controls.md` is unchanged.
 
 ### Edge Cases & Constraints
 - **Long names and saved-game rows:** a row's value wraps or truncates in its column, and the start list keeps showing the rows around the cursor with a line for what is above and below.
 - **Colour blindness:** good and bad never rely on colour alone (REQ-3), and the selection has a marker as well as a fill.
+- **Content taller than the panel:** it scrolls, and the text is not shrunk to fit it. A viewport too small for the panel's minimum text size shrinks the text once for that viewport, never per frame.
 - **Many players in the lobby:** four seats and their previews fit at the smallest size by shrinking the preview first, then the text.
 - **Touch lists:** the rename and delete buttons for the start list keep their places and do not cover a row's value.
 - **Device with no touch or mouse:** the press state simply never shows.
@@ -58,6 +63,7 @@ No journey changes. The start screen, the lobby (join, clan and character seats)
 - **REQ-5:** A manual check that each clan's whelp shows in the lobby, and an empty frame with no choice.
 - **REQ-6:** A pure test of the press state: down marks a row, up or a move clears it.
 - **REQ-7:** Manual at the three widths, with a long saved-game list.
+- **REQ-10:** A pure test that the panel rectangle and text size are the same for a short list, a long list, the delete prompt and a message at one viewport size, and that they stay inside it at 320x180 and 1280x720. A pure test of the scroll window: the cursor row is inside it for every cursor position. A manual check on a phone in landscape.
 - **REQ-8:** `npm test` passes with no existing test changed.
 - **REQ-9:** The stale-doc test passes and `visual-references.md` is current.
 
@@ -69,6 +75,6 @@ No journey changes. The start screen, the lobby (join, clan and character seats)
 - `src/entities/MenuPage.ts:50-82`: the `MenuPage` interface. A page's `measure` and `place` are where one text becomes rows. Add the shared row component beside it (for example `src/entities/MenuRows.ts`) and keep the rectangle maths pure in `src/state/` so it can be tested.
 - `src/entities/StatsPage.ts:56-80`: the `padEnd` columns and `CURSOR_MARK`, the first page to convert and the model for the rest. Then `InventoryPage` (`:108-110`), `ShopPage`, `ChestPage`, `ControlsPage` (`:120`) and `BestiaryPage` (`:28`).
 - `src/entities/PauseMenu.ts:206-225`: the tab loop, where the pressed state and accent go. `click` is already passed to the page at `MenuPage.ts:70`.
-- `src/scenes/StartScene.ts:156-190`: `redraw` builds `head`, `rows` and `foot` as strings. Draw `rows` through the row component and keep the text builders. `src/scenes/LobbyScene.ts:308-335` is its `redraw`, and `:470-495` is `layout` and `fit`, which move into the panel.
+- `src/scenes/StartScene.ts:156-190`: `redraw` builds `head`, `rows` and `foot` as strings. Draw `rows` through the row component and keep the text builders. `src/scenes/LobbyScene.ts:308-335` is its `redraw`, and `:470-495` is `layout` and `fit`, which move into the panel. `fit` re-fits the font size to the text on every change, which is what makes the menu jump (`StartScene` has the same estimate at `:203`). Replace it with a size from the viewport and a scroll window over the rows (the start list already shows the rows around the cursor, `:177`).
 - `src/config/whelp-art.ts` and `src/entities/Whelp.ts`: the whelp drawings the preview reuses.
 - The theme module and `drawPanel` come from [UI theme 01](ui-theme-01-font-and-panels.md), which must be merged first.
