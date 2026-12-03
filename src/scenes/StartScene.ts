@@ -4,6 +4,7 @@ import { gameStore } from "../storage/gameStore";
 import { SessionRecord } from "../state/save";
 import { listSessionsIn, loadSessionFrom, removeFrom, saveSessionTo } from "../state/saveStore";
 import { touchControls } from "../input/TouchControls";
+import { quietUntil, withoutQuiet } from "../state/quiet";
 import { setSaveNotice } from "../state/saveNotice";
 import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart, visibleWindow } from "../state/session";
 
@@ -18,6 +19,8 @@ export class StartScene extends Phaser.Scene {
   private state: StartState = START_STATE;
   private message = "";
   private busy = false;
+  // Confirm and cancel are not taken until this time (performance.now), set when a browser prompt closes (state/quiet.ts).
+  private quietUntil = 0;
   private lastText = "";
 
   constructor() {
@@ -29,6 +32,7 @@ export class StartScene extends Phaser.Scene {
     this.state = START_STATE;
     this.message = "";
     this.busy = false;
+    this.quietUntil = 0;
     this.lastText = "";
     this.actions = new InputActions(this);
     this.text = this.add.text(0, 0, "", { fontFamily: "monospace", color: "#e8edf5", align: "left", wordWrap: { width: 100 } }).setOrigin(0.5);
@@ -74,10 +78,11 @@ export class StartScene extends Phaser.Scene {
   update(): void {
     this.actions.update();
     if (this.saved && !this.busy) {
-      const pressed = new Set<string>();
+      const all = new Set<string>();
       for (const device of this.actions.devices()) {
-        this.actions.frame(device)?.pressed.forEach((a) => pressed.add(a));
+        this.actions.frame(device)?.pressed.forEach((a) => all.add(a));
       }
+      const pressed = withoutQuiet(all, performance.now(), this.quietUntil);
       const step = stepStart(this.state, pressed, this.saved.length);
       this.state = step.state;
       const action = step.action;
@@ -113,6 +118,7 @@ export class StartScene extends Phaser.Scene {
   private async rename(record: SessionRecord): Promise<void> {
     this.busy = true;
     const typed = window.prompt("Name for this saved game", record.name);
+    this.quietUntil = quietUntil(performance.now());
     if (typed !== null) {
       // The stored record is renamed, not the list's copy, so a save made since the list loaded is not overwritten.
       const current = await loadSessionFrom(gameStore(), record.id);
