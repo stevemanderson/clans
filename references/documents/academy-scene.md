@@ -23,7 +23,7 @@ A map of `src/scenes/AcademyScene.ts`, the one scene that runs the Academy and e
 | Pause menu, chest, shop | `updateMenu`, `openMenu`, `closeMenu`, `applySkillChoice`, `updateChest`, `openChest`, `closeChest`, `updateShop`, `openShop`, `closeShop`, `pageOpen` |
 | Trial flow | `computeReady`, `openTrialSelect`, `updateTrialSelect`, `openCountdown`, `updateCountdown`, `startTrial`, `goals`, `checkTrialEnd`, `completeTrial`, `failTrial`, `showResults`, `updateResults`, `returnToAcademy` |
 | Saving (Persistence 02) | `saveGroup` (at `returnToAcademy`, and on `pagehide` or a hidden tab while in the Academy), `showSaveNotice`. The session rides through scene data as `session` |
-| Whelp's attack | `swing` (melee arc or `fireProjectile`), `stepProjectiles`, `clearProjectilesOf`, `hitCreature`, `applyHitEffects` |
+| Whelp's attack | `swing` (melee arc or `fireProjectile`), `stepProjectiles`, `clearProjectilesOf`, `hitCreature` (takes a hit source and the attacker), `react`, `applyHitEffects` |
 | Skills | `stepPlayerSkill`, `showSkillCharge`, `interruptSkills`, `useSkill` (one branch per skill kind), `useSweep`, `throwFireball`, `stepFireballs`, `burst`, `strikeBolt`, `raiseDead`, `stepMinions`, `clearMinionsOf` |
 | Creatures | `stepCreatures`, `enemyStrike`, `hitWhelp`, `stepEnemyProjectiles`, `respawnCreatures` |
 | Defeats and what they leave | `settleDefeats`, `leaveBody`, `stepBodyTimes`, `dropLoot`, `pickUpLoot`, `respawnWhelp`, `freeTileNear` |

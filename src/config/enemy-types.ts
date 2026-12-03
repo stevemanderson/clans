@@ -1,6 +1,7 @@
 // Enemy type table (PRD 12, REQ-37). One entry per enemy kind, with the stats every creature of that kind takes.
 // The Bestiary tab lists this table in order. Adding a type means adding one entry here. No Phaser import.
 // Values are the blob's current numbers, which are placeholders to be tuned in playtesting.
+import type { ReactiveAbility } from "./reactive";
 
 export interface EnemyType {
   // The key a creature spawn names (config/creature.ts). Unique.
@@ -19,6 +20,8 @@ export interface EnemyType {
   // The shields and armour the type wears, by item id (Status effects 03, REQ-122). They give it Defence, which whelp hits
   // pass through, and resistances, which cut the effects that land on it. Each must fill its own slots.
   armour?: readonly string[];
+  // The abilities that fire when a whelp's hit lands on it (Monster abilities 01, REQ-MA-1). They react in this order.
+  reactive?: readonly ReactiveAbility[];
   // Speed in pixels per second while roaming, and while chasing the whelp.
   roamSpeed: number;
   chaseSpeed: number;

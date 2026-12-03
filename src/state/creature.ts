@@ -13,6 +13,7 @@ import { findEnemyType } from "./enemy-types";
 import { boxHitsBlockedTile, GridSize, segmentHitsBlockedTile, TileCoord } from "./obstacles";
 import { Blocked, Bounds, nextPosition, Vec2, length } from "./movement";
 import { ActiveEffects, NO_EFFECTS } from "./effects";
+import { createReactiveState, ReactiveState } from "./reactive";
 
 // A target closer than this counts as reached, so the creature picks the next one.
 const REACHED_PX = 2;
@@ -21,7 +22,7 @@ const PROGRESS_PX = 0.01;
 
 export type CreatureMode = "roam" | "engage";
 
-export interface CreatureState {
+export interface CreatureState extends ReactiveState {
   // The enemy type this creature was spawned as. Its stats (HP, contact damage, speeds) come from here (PRD 12, REQ-38).
   type: EnemyType;
   position: Vec2;
@@ -125,6 +126,7 @@ export function createCreatureState(spawn: Vec2, type: EnemyType, pickTarget: ()
     hp: type.maxHp,
     defeated: false,
     effects: NO_EFFECTS,
+    ...createReactiveState(type),
   };
 }
 
@@ -215,6 +217,8 @@ export function stepCreature(
           defeated: c.defeated,
           effects: c.effects,
           attackCooldownSec: c.attackCooldownSec,
+          guardSec: c.guardSec,
+          abilityCooldownSec: c.abilityCooldownSec,
         }
       : {
           type: c.type,
@@ -229,6 +233,8 @@ export function stepCreature(
           defeated: c.defeated,
           effects: c.effects,
           attackCooldownSec: c.attackCooldownSec,
+          guardSec: c.guardSec,
+          abilityCooldownSec: c.abilityCooldownSec,
         },
     hit,
   };

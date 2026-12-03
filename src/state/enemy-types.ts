@@ -2,6 +2,7 @@
 import { ENEMY_TYPES, EnemyType } from "../config/enemy-types";
 import { ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef } from "../config/items";
 import { WEAPONS, WeaponDef } from "../config/weapons";
+import { abilityLines, validateReactive } from "./reactive";
 
 // The type a spawn names. Throws at startup when no entry has that id, so a bad spawn never becomes a creature with missing stats (PRD 12, edge cases).
 export function findEnemyType(id: string, types: readonly EnemyType[] = ENEMY_TYPES): EnemyType {
@@ -31,6 +32,7 @@ export function validateEnemyTypes(
       throw new Error(`Enemy type "${t.id}" needs an Attack of 0 or more. Set it in config/enemy-types.ts.`);
     }
     validateEnemyArmour(t, items, itemTypes);
+    validateReactive(t);
     if (t.weapon === undefined) {
       continue;
     }
@@ -107,9 +109,20 @@ export function bestiaryLines(types: readonly EnemyType[], seen: ReadonlySet<str
       `  ${"Weapon".padEnd(LABEL_WIDTH)}${known ? weaponName(t) : UNSEEN_TEXT}`,
       // What it wears, by item name, or None (Status effects 03, REQ-122).
       `  ${"Armour".padEnd(LABEL_WIDTH)}${known ? armourNames(t) : UNSEEN_TEXT}`,
+      // Its reactive abilities, one line each with what it does (Monster abilities 01, REQ-MA-8). A type with none reads None.
+      ...abilityRows(t, known),
     ];
     return i === 0 ? entry : ["", ...entry];
   });
+}
+
+function abilityRows(t: EnemyType, known: boolean): string[] {
+  const label = "Abilities".padEnd(LABEL_WIDTH);
+  if (!known) {
+    return [`  ${label}${UNSEEN_TEXT}`];
+  }
+  const lines = abilityLines(t);
+  return lines.length === 0 ? [`  ${label}None`] : lines.map((line, i) => `  ${i === 0 ? label : " ".repeat(LABEL_WIDTH)}${line}`);
 }
 
 function armourNames(t: EnemyType): string {

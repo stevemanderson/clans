@@ -14,6 +14,8 @@ export interface SweepSkill {
   reachTiles: number;
   // Half the arc's width, in degrees, centred on the aim. 90 is a half circle.
   halfAngleDeg: number;
+  // Where its hits come from for a creature's reactive abilities (Monster abilities 01, REQ-MA-2). Left out, physical.
+  source?: "physical" | "magic";
 }
 
 // Throws a ball along the aim that bursts where it ends, hurting every living creature within the burst radius (Clan skills 02, REQ-148).
@@ -115,7 +117,7 @@ export const SKILLS: readonly SkillDef[] = [
   // Shadow's skill: an instant bolt down a line that stalls everything it strikes (Clan skills 03, REQ-157).
   { id: "lightning", name: "Lightning", chargeSec: 2, cooldownSec: 5, kind: "bolt", multiplier: 1.5, reachTiles: 8, widthTiles: 1, effect: lightning(1) },
   // Mystic's skill: a full-circle burst that hurts every creature around the whelp (Mystic and Summoner clans 01, REQ-MS-4).
-  { id: "arcane-nova", name: "Arcane Nova", chargeSec: 1.5, cooldownSec: 6, kind: "sweep", multiplier: 1.5, reachTiles: 3, halfAngleDeg: 180 },
+  { id: "arcane-nova", name: "Arcane Nova", chargeSec: 1.5, cooldownSec: 6, kind: "sweep", multiplier: 1.5, reachTiles: 3, halfAngleDeg: 180, source: "magic" },
   // Summoner's skill: calls two slimes beside the whelp, and its minions live longer than any other clan's (Mystic and Summoner clans 02, REQ-MS-7).
   { id: "summon", name: "Summon", chargeSec: 2, cooldownSec: 8, kind: "summon", types: ["blob"], count: 2, minionLimit: 4, minionLifeSec: 20, hpFraction: 1 },
   // Cursed's second skill: raise the bodies in a ring ahead as minions (Raise Dead 03, REQ-176).
