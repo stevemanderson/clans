@@ -89,6 +89,7 @@ import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickT
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
 import { stageNotice, validateStageTable } from "../state/stage";
+import { validateArt } from "../state/whelpArt";
 import { contactDamageTaken, createWhelpStats, heal, maxHpTotal, restoreFullHp, takeDamage, validateMoveSpeed, validateStatTable } from "../state/whelpStats";
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 
@@ -365,6 +366,7 @@ export class AcademyScene extends Phaser.Scene {
     // Checked before anything is placed, so a bad layout fails at startup (PRD 05 edge cases).
     validateXpTable();
     validateStageTable();
+    validateArt();
     validateStatTable();
     validateMoveSpeed();
     validateEnemyTypes();
@@ -1723,7 +1725,7 @@ export class AcademyScene extends Phaser.Scene {
     // strip's portrait keeps the join colour (same-screen-multiplayer-04), so players stay told apart.
     const clan = findClan(member.clan);
     const colors = { body: clan.color, marking: clan.marking, outline: member.color };
-    const whelp = new Whelp(this, tile, colors, member.stats, member.inventory, member.chest, this.gridSize);
+    const whelp = new Whelp(this, tile, colors, member.stats, member.inventory, member.chest, this.gridSize, member.sex);
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
@@ -1764,6 +1766,8 @@ export class AcademyScene extends Phaser.Scene {
       touchControls()?.setCooling("skill", touchPlayer.skill.cooldownSec > 0);
     }
     this.hudStrips.forEach((strip, i) => {
+      // A whelp that has grown into a new stage is drawn in its new look (Growth stages, REQ-11).
+      this.whelps[i].syncLook();
       strip.update(this.whelps[i].stats, this.readyFlags[i] ?? false, this.players[i]?.effects, this.players[i]?.skill.cooldownSec ?? 0);
     });
   }

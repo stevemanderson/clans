@@ -1,15 +1,18 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE } from "../config/whelp";
+import type { Sex } from "../config/sex";
+import { drawingFor, drawSizeFor, partRects } from "../state/whelpArt";
+import { stageForLevel } from "../state/stage";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { BagStack, Inventory } from "../state/inventory";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
-// Placeholder sprite: a small body in the clan's colour with a band of the clan's markings, an outline in the player's
-// join colour, and two eyes (Clans 01, REQ-126). Swap this drawing (or the colours) to change the art; nothing else depends on it.
+// Placeholder sprite: the drawing for the whelp's sex and stage (config/whelp-art.ts), in the clan's colour with its markings, an outline in the
+// player's join colour, and two eyes (Clans 01, REQ-126; Growth stages, REQ-10, REQ-11). Swap the drawings (or the colours) to change the art.
+// It is drawn larger as the whelp grows, but the hitbox stays WHELP_SIZE.
 const SPRITE_KEY_PREFIX = "whelp-placeholder-";
-const SPRITE_SIZE = WHELP_SIZE;
 const EYE_COLOR = 0xffffff;
 
 // The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
@@ -41,6 +44,10 @@ export class Whelp {
   // The effect glow behind the sprite (Status effects 02). Map-space, like the sprite.
   readonly glow: Phaser.GameObjects.Graphics;
   private glowColor: number | null = null;
+  // The texture the sprite shows now, so a change of stage swaps it once.
+  private looks: { key: string; size: number };
+  private readonly sex: Sex;
+  private readonly colors: WhelpColors;
   private flashTimer: Phaser.Time.TimerEvent | null = null;
   // Centre of the sprite in world pixels. Kept as a float so slow speeds never stall; drawn at whole pixels.
   position: Vec2;
@@ -55,6 +62,7 @@ export class Whelp {
     inventory: Inventory,
     chest: (BagStack | null)[],
     grid: GridSize,
+    sex: Sex = "male",
   ) {
     if (tile.col < 0 || tile.col >= grid.cols || tile.row < 0 || tile.row >= grid.rows) {
       throw new Error(`Whelp spawn (${tile.col}, ${tile.row}) is outside the ${grid.cols}x${grid.rows} map.`);
@@ -64,14 +72,16 @@ export class Whelp {
     this.inventory = inventory;
     this.chest = chest;
     this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
-    const spriteKey = ensureSpriteTexture(scene, colors);
+    this.sex = sex;
+    this.colors = colors;
+    this.looks = ensureSpriteTexture(scene, colors, sex, stats.level);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
     this.position = {
       x: tile.col * TILE_SIZE + TILE_SIZE / 2,
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
-    this.sprite = scene.add.image(this.position.x, this.position.y, spriteKey).setDepth(WHELP_DEPTH);
+    this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key).setDepth(WHELP_DEPTH);
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -85,10 +95,21 @@ export class Whelp {
     this.glow.setPosition(Math.round(this.position.x), Math.round(this.position.y));
     if (color !== this.glowColor) {
       this.glowColor = color;
-      const half = SPRITE_SIZE / 2 + GLOW_PX;
+      const half = this.looks.size / 2 + GLOW_PX;
       this.glow.clear();
       this.glow.fillStyle(color, 1);
       this.glow.fillRect(-half, -half, half * 2, half * 2);
+    }
+  }
+
+  // Swaps the sprite when the level has taken the whelp into a new stage, so it grows in play (REQ-11). Cheap enough to call every frame.
+  syncLook(): void {
+    const next = ensureSpriteTexture(this.sprite.scene, this.colors, this.sex, this.stats.level);
+    if (next.key !== this.looks.key) {
+      this.looks = next;
+      this.sprite.setTexture(next.key);
+      // The glow is drawn at the old size, so it is redrawn at the new one.
+      this.glowColor = null;
     }
   }
 
@@ -124,28 +145,31 @@ export class Whelp {
   }
 }
 
-// One texture per set of colours, made the first time a whelp in those colours is added. Returns the texture key.
-function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors): string {
-  const key = `${SPRITE_KEY_PREFIX}${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
+// One texture per drawing, size and set of colours, made the first time a whelp is drawn so. Returns the texture key and its side.
+function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number): { key: string; size: number } {
+  const stageId = stageForLevel(level).id;
+  const drawing = drawingFor(sex, stageId);
+  const size = drawSizeFor(stageId);
+  const key = `${SPRITE_KEY_PREFIX}${drawing.id}-${size}-${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
   if (scene.textures.exists(key)) {
-    return key;
+    return { key, size };
   }
 
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  const s = SPRITE_SIZE;
+  const parts = partRects(drawing, size);
+  const fill: Record<string, number> = { body: colors.body, marking: colors.marking, eye: EYE_COLOR };
 
-  // Outline first, then the body inset by one pixel, then a band of markings across the lower body, then two eyes.
+  // The outline first, one pixel outside every part, then the parts in the order the drawing lists them.
   g.fillStyle(colors.outline, 1);
-  g.fillRect(0, 0, s, s);
-  g.fillStyle(colors.body, 1);
-  g.fillRect(1, 1, s - 2, s - 2);
-  g.fillStyle(colors.marking, 1);
-  g.fillRect(2, 8, s - 4, 2);
-  g.fillStyle(EYE_COLOR, 1);
-  g.fillRect(3, 4, 2, 2);
-  g.fillRect(7, 4, 2, 2);
+  for (const p of parts) {
+    g.fillRect(p.x - 1, p.y - 1, p.w + 2, p.h + 2);
+  }
+  for (const p of parts) {
+    g.fillStyle(fill[p.role], 1);
+    g.fillRect(p.x, p.y, p.w, p.h);
+  }
 
-  g.generateTexture(key, s, s);
+  g.generateTexture(key, size, size);
   g.destroy();
-  return key;
+  return { key, size };
 }
