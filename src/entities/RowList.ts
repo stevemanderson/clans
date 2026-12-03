@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { cropFor } from "../state/menuPanel";
-import { GAP_EM, RULE_EM, RowSpec, Tone, highlight, rowTops, selectableIndex, valueWidth } from "../state/menuRows";
+import { GAP_EM, RULE_EM, RowSpec, Tone, cursorBand, highlight, rowTops, selectableIndex, valueWidth } from "../state/menuRows";
 import type { Band } from "../state/menuPanel";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuSize } from "./MenuPage";
 
@@ -30,6 +30,8 @@ export class RowList {
   private y = 0;
   private shown = false;
   private pressed = -1;
+  // Texts the last clip hid because they are outside the view. Showing the list again must not bring them back.
+  private outside = new Set<Phaser.GameObjects.Text>();
 
   constructor(scene: Phaser.Scene, capacity = 40) {
     this.g = scene.add.graphics().setDepth(MENU_DEPTH + 0.5).setVisible(false);
@@ -120,6 +122,7 @@ export class RowList {
   // `scrolling` false shows everything whole.
   clip(viewTop: number, viewHeight: number, scrolling: boolean): void {
     this.draw(scrolling ? viewTop : -1e9, scrolling ? viewHeight : 2e9);
+    this.outside.clear();
     this.specs.forEach((_spec, i) => {
       for (const text of [this.labels[i], this.values[i]]) {
         if (!scrolling) {
@@ -130,6 +133,7 @@ export class RowList {
         if (crop && text.text !== "") {
           text.setCrop(0, crop.y, text.width, crop.height).setVisible(this.shown);
         } else {
+          this.outside.add(text);
           text.setVisible(false);
         }
       }
@@ -137,8 +141,9 @@ export class RowList {
   }
 
   // The selected row's top and height in the list's own pixels, so scrolling keeps it in view.
+  // The selected row's band, widened at the first and last selectable rows (see cursorBand).
   band(): Band | null {
-    return this.selected >= 0 && this.selected < this.specs.length ? { top: this.tops[this.selected], height: this.heights[this.selected] } : null;
+    return cursorBand(this.specs, this.tops, this.heights, this.selected);
   }
 
   // The row under a screen y, as an index into the rows, or -1.
@@ -161,8 +166,8 @@ export class RowList {
     this.shown = visible;
     this.g.setVisible(visible);
     this.specs.forEach((_spec, i) => {
-      this.labels[i].setVisible(visible && this.labels[i].text !== "");
-      this.values[i].setVisible(visible && this.values[i].text !== "");
+      this.labels[i].setVisible(visible && this.labels[i].text !== "" && !this.outside.has(this.labels[i]));
+      this.values[i].setVisible(visible && this.values[i].text !== "" && !this.outside.has(this.values[i]));
     });
     for (let i = this.specs.length; i < this.labels.length; i++) {
       this.labels[i].setVisible(false);

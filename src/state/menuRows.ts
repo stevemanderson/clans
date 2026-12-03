@@ -68,3 +68,32 @@ export function pressedRow(rowTops_: readonly number[], rowHeights: readonly num
   }
   return -1;
 }
+
+// The index in `specs` of the last selectable row, or -1.
+export function lastSelectableIndex(specs: readonly RowSpec[]): number {
+  for (let i = specs.length - 1; i >= 0; i--) {
+    const spec = specs[i];
+    if (spec.kind === "row" && spec.selectable) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// The band a page reports for its cursor row so scrolling keeps it in view. The first selectable row's band reaches up to the top of the
+// list and the last one's down to its end, so the heading above and the plain lines below the cursor's reach scroll into view when the
+// cursor gets there. Without that, content past the last selectable row could never be reached.
+export function cursorBand(specs: readonly RowSpec[], tops: readonly number[], heights: readonly number[], selected: number): { top: number; height: number } | null {
+  if (selected < 0 || selected >= specs.length) {
+    return null;
+  }
+  let top = tops[selected];
+  let bottom = top + heights[selected];
+  if (selected === selectableIndex(specs, 0)) {
+    top = 0;
+  }
+  if (selected === lastSelectableIndex(specs)) {
+    bottom = tops[tops.length - 1] + heights[heights.length - 1];
+  }
+  return { top, height: bottom - top };
+}

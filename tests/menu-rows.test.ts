@@ -1,6 +1,6 @@
 // Pins the pure layout of menu rows (UI theme 02): row tops, the n-th selectable row, the value's width beside its label, the highlight cut
 // to the view, and the row under a press. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { RowSpec, highlight, pressedRow, rowTops, selectableIndex, valueWidth } from "../src/state/menuRows";
+import { RowSpec, cursorBand, highlight, pressedRow, rowTops, selectableIndex, valueWidth } from "../src/state/menuRows";
 
 let failures = 0;
 
@@ -39,6 +39,28 @@ function check(name: string, ok: boolean, detail = ""): void {
   const { tops } = rowTops(heights);
   check("a press lands on the row under it", pressedRow(tops, heights, 112, 100) === 1 && pressedRow(tops, heights, 100, 100) === 0 && pressedRow(tops, heights, 134, 100) === 2);
   check("a press outside the rows lands on none", pressedRow(tops, heights, 99, 100) === -1 && pressedRow(tops, heights, 135, 100) === -1);
+}
+
+{
+  const specs: RowSpec[] = [
+    { kind: "line", text: "Heading" },
+    { kind: "row", label: "A", value: "1", selectable: true },
+    { kind: "row", label: "B", value: "2", selectable: true },
+    { kind: "row", label: "C", value: "3", selectable: true },
+    { kind: "line", text: "tail 1" },
+    { kind: "line", text: "tail 2" },
+  ];
+  const heights = [10, 10, 10, 10, 10, 10];
+  const { tops } = rowTops(heights);
+  const first = cursorBand(specs, tops, heights, 1);
+  const middle = cursorBand(specs, tops, heights, 2);
+  const last = cursorBand(specs, tops, heights, 3);
+  check("the first selectable row's band reaches the top, so the heading scrolls into view", first?.top === 0 && first.height === 20);
+  check("a middle row's band is just its own row", middle?.top === 20 && middle.height === 10);
+  check("the last selectable row's band reaches the end, so the lines below it scroll into view", last?.top === 30 && last.height === 30);
+  check("no selection has no band", cursorBand(specs, tops, heights, -1) === null);
+  // With a view of 40 over 60 pixels of content, the last row's band puts the whole tail in view.
+  check("the view can reach the end of the content from the last row", last !== null && last.top + last.height === 60);
 }
 
 process.exit(failures > 0 ? 1 : 0);
