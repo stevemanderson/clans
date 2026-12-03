@@ -6,8 +6,10 @@ import { listSessionsIn, loadSessionFrom, removeFrom, saveSessionTo } from "../s
 import { touchControls } from "../input/TouchControls";
 import { quietUntil, withoutQuiet } from "../state/quiet";
 import { setSaveNotice } from "../state/saveNotice";
-import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart, visibleWindow } from "../state/session";
-import { CHAR_WIDTH_EM, CSS, FONT_FAMILY } from "../config/theme";
+import { newestFirst, renamed, sessionRowText, START_STATE, StartState, startListActions, startListHint, stepStart } from "../state/session";
+import { menuPanel, windowLines } from "../state/menuPanel";
+import { drawPanel } from "../entities/drawPanel";
+import { CSS, FONT_FAMILY } from "../config/theme";
 
 // The start screen (Persistence 02, REQ-PER-7, REQ-PER-10): New game, then the saved sessions newest first. Choosing a saved one opens the
 // lobby with its seats waiting. A group that has saved nothing never sees it: it goes straight to the lobby, as before. Any device's
@@ -15,6 +17,8 @@ import { CHAR_WIDTH_EM, CSS, FONT_FAMILY } from "../config/theme";
 export class StartScene extends Phaser.Scene {
   private actions!: InputActions;
   private text!: Phaser.GameObjects.Text;
+  private backdrop!: Phaser.GameObjects.Graphics;
+  private inner = { width: 100, height: 100 };
   // Null while the list is loading.
   private saved: SessionRecord[] | null = null;
   private state: StartState = START_STATE;
@@ -36,7 +40,8 @@ export class StartScene extends Phaser.Scene {
     this.quietUntil = 0;
     this.lastText = "";
     this.actions = new InputActions(this);
-    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "left", wordWrap: { width: 100 } }).setOrigin(0.5);
+    this.backdrop = this.add.graphics();
+    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "left", wordWrap: { width: 100 } }).setOrigin(0, 0).setDepth(1);
     this.layout(this.scale.width, this.scale.height);
     const onResize = (size: Phaser.Structs.Size): void => this.layout(size.width, size.height);
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
@@ -145,15 +150,6 @@ export class StartScene extends Phaser.Scene {
     this.busy = false;
   }
 
-  // How many screen lines the text can hold, and how many characters fit on one, from the screen size (set in layout).
-  private lineBudget = 20;
-  private charsPerLine = 40;
-
-  // Screen lines a string takes once wrapped.
-  private wrapped(text: string): number {
-    return text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / this.charsPerLine)), 0);
-  }
-
   private redraw(): void {
     const head = ["CLANS: THE ACADEMY", ""];
     const foot: string[] = [];
@@ -175,34 +171,25 @@ export class StartScene extends Phaser.Scene {
     if (this.message) {
       foot.push("", this.message);
     }
-    // A list longer than the screen shows the rows around the cursor, with a line each for what is above and below.
-    const rowLines = Math.max(1, ...rows.map((r) => this.wrapped(`> ${r}`)));
-    const room = this.lineBudget - this.wrapped([...head, ...foot].join("\n")) - 2;
-    const size = Math.max(1, Math.floor(room / rowLines));
-    const view = visibleWindow(this.state.cursor, rows.length, size);
-    const lines = [...head];
-    if (view.start > 0) {
-      lines.push(`  ... ${view.start} more above`);
+    // The panel is one size, so a list longer than it scrolls inside it: the rows around the cursor, with a line each for what is above and below.
+    const full = [...head, ...rows.map((row, i) => `${i === this.state.cursor ? ">" : " "} ${row}`), ...foot];
+    const key = `${full.join("\n")}\u0000${this.state.cursor}`;
+    if (key === this.lastText) {
+      return;
     }
-    rows.slice(view.start, view.end).forEach((row, i) => lines.push(`${view.start + i === this.state.cursor ? ">" : " "} ${row}`));
-    if (view.end < rows.length) {
-      lines.push(`  ... ${rows.length - view.end} more below`);
-    }
-    lines.push(...foot);
-    const next = lines.join("\n");
-    if (next !== this.lastText) {
-      this.lastText = next;
-      this.text.setText(next);
-    }
+    this.lastText = key;
+    const fits = (shown: string[]): boolean => this.text.setText(shown.join("\n")).height <= this.inner.height;
+    const lines = windowLines(full, { pinHead: head.length, pinTail: foot.length, focus: head.length + this.state.cursor, fits });
+    this.text.setText(lines.join("\n"));
   }
 
-  // The text is wrapped to the screen's width and its list is cut to the screen's height, so it never runs outside the viewport.
+  // The panel and the text size come from the viewport alone, so the menu keeps one size whatever it shows (UI theme 01, REQ-10).
   private layout(width: number, height: number): void {
-    const fontPx = Math.max(10, Math.round(Math.min(width, height) * 0.035));
-    const wrapWidth = Math.max(60, width - 32);
-    this.charsPerLine = Math.max(10, Math.floor(wrapWidth / (fontPx * CHAR_WIDTH_EM)));
-    this.lineBudget = Math.max(6, Math.floor((height - 32) / (fontPx * 1.3)));
-    this.text.setFontSize(fontPx).setWordWrapWidth(wrapWidth).setPosition(Math.round(width / 2), Math.round(height / 2));
+    const p = menuPanel(width, height);
+    this.inner = p.inner;
+    this.backdrop.clear();
+    drawPanel(this.backdrop, p.panel.x, p.panel.y, p.panel.width, p.panel.height);
+    this.text.setFontSize(p.fontPx).setWordWrapWidth(p.inner.width).setPosition(p.inner.x, p.inner.y);
     this.lastText = "";
   }
 }

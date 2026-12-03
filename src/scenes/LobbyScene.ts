@@ -19,7 +19,9 @@ import {
   characterHint, createCharacter, deleteRefusal, joinSeat, memberFromCharacter, named, newCharacterId, Offered, renameCharacter, SeatEffect, SeatState, seatListActions, seatText, stepSeat,
 } from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
-import { CHAR_WIDTH_EM, CSS, FONT_FAMILY } from "../config/theme";
+import { CSS, FONT_FAMILY } from "../config/theme";
+import { menuPanel, windowLines } from "../state/menuPanel";
+import { drawPanel } from "../entities/drawPanel";
 
 // One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
 // or a guest, choosing a clan, or ready (Persistence 03, state/characters.ts).
@@ -80,8 +82,10 @@ export class LobbyScene extends Phaser.Scene {
     this.messageSec = 0;
     this.quietUntil = 0;
     this.lastText = "";
+    this.shownLines = null;
     this.actions = new InputActions(this);
-    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "center" }).setOrigin(0.5);
+    this.backdrop = this.add.graphics();
+    this.text = this.add.text(0, 0, "", { fontFamily: FONT_FAMILY, color: CSS.text, align: "center" }).setOrigin(0.5, 0).setDepth(1);
     this.layout(this.scale.width, this.scale.height);
     void this.loadCharacters();
 
@@ -239,12 +243,7 @@ export class LobbyScene extends Phaser.Scene {
       lines.push(`${i + 1}  ${findClan(seat.clan).name}  Lv ${seat.member?.stats.level ?? "?"}  ${holder ? `${labelFor(holder)} (ready)` : looking.length > 0 ? `< ${looking.join(", ")} >` : "-- waiting --"}`);
     });
     lines.push("", "Join: confirm. Left and right to pick a seat, confirm to take it, cancel to give it up (cancel again: back to the list)", "The game starts when every seat has a device", this.resumeMessage);
-    const next = lines.join("\n");
-    if (next !== this.lastText) {
-      this.lastText = next;
-      this.text.setText(next);
-      this.fit();
-    }
+    this.show(lines);
   }
 
   private startResumed(resumed: Extract<ReturnType<typeof resumeSession>, { ok: true }>, party: PartyMember[]): void {
@@ -284,12 +283,7 @@ export class LobbyScene extends Phaser.Scene {
       lines.push(`${seatIndex + 1}  ${findClan(record.seats[seatIndex].clan).name} seat  ${entry.label}  ${seatText(entry.seat, this.characters ?? [], this.takenIds())}`);
     }
     lines.push("", `Left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}`, this.resumeMessage, this.message);
-    const next = lines.join("\n");
-    if (next !== this.lastText) {
-      this.lastText = next;
-      this.text.setText(next);
-      this.fit();
-    }
+    this.show(lines);
   }
 
   // A prompt names a button by the layout of the pads that are connected, and a key by the keyboard's (controls-remap REQ-REMAP-9).
@@ -325,12 +319,7 @@ export class LobbyScene extends Phaser.Scene {
       this.messageSec > 0 ? JOIN_REFUSED_TEXT : "",
       this.message,
     ];
-    const next = lines.join("\n");
-    if (next !== this.lastText) {
-      this.lastText = next;
-      this.text.setText(next);
-      this.fit();
-    }
+    this.show(lines);
   }
 
   private lockedCount(): number {
@@ -463,29 +452,35 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  private width = 0;
-  private height = 0;
+  private inner = { width: 100, height: 100 };
+  private shownLines: string[] | null = null;
+  private backdrop!: Phaser.GameObjects.Graphics;
 
-  // Wrapped to the screen's width, so a long line never runs outside the viewport, and the type shrinks (to 9 px) until the wrapped text
-  // fits the screen's height, as four seats with a long hint need more room than a small or phone screen has.
+  // The panel and the text size come from the viewport alone, so the lobby keeps one size whatever it shows, and what does not fit
+  // scrolls inside it (UI theme 01, REQ-10). `show` lays the lines out, and a resize lays out the last lines again.
   private layout(width: number, height: number): void {
-    this.width = width;
-    this.height = height;
-    this.text.setWordWrapWidth(Math.max(60, width - 32)).setPosition(Math.round(width / 2), Math.round(height / 2));
-    this.fit();
+    const p = menuPanel(width, height);
+    this.inner = p.inner;
+    this.backdrop.clear();
+    drawPanel(this.backdrop, p.panel.x, p.panel.y, p.panel.width, p.panel.height);
+    this.text.setFontSize(p.fontPx).setWordWrapWidth(p.inner.width).setPosition(p.inner.x + p.inner.width / 2, p.inner.y);
+    this.lastText = "";
+    if (this.shownLines) {
+      this.show(this.shownLines);
+    }
   }
 
-  private fit(): void {
-    const wrap = Math.max(60, this.width - 32);
-    let px = Math.max(14, Math.round(Math.min(this.width, this.height) * 0.045));
-    for (; px > 9; px--) {
-      const chars = Math.max(10, Math.floor(wrap / (px * CHAR_WIDTH_EM)));
-      const lines = this.lastText.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / chars)), 0);
-      if (lines * px * 1.3 <= this.height - 32) {
-        break;
-      }
+  // Sets the text from the lines. The first three (the title and its heading) stay, and the lines after them are cut from the end when they do
+  // not fit the panel, with a line saying how many are below.
+  private show(lines: string[]): void {
+    const next = lines.join("\n");
+    if (next === this.lastText) {
+      return;
     }
-    this.text.setFontSize(px);
+    this.lastText = next;
+    this.shownLines = lines;
+    const fits = (shown: string[]): boolean => this.text.setText(shown.join("\n")).height <= this.inner.height;
+    this.text.setText(windowLines(lines, { pinHead: Math.min(3, lines.length), pinTail: 0, focus: 3, fits }).join("\n"));
   }
 }
 
