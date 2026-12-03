@@ -16,6 +16,8 @@ Each series is built one slice at a time, in the order listed.
 - [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
+- [UI theme 01: Pixel font, shared theme and panels](ui-theme-01-font-and-panels.md) — one bundled pixel font, one theme module and bevelled panels for every menu and screen, with no change to content · draft
+- [UI theme 02: Rows, columns and the start and lobby screens](ui-theme-02-rows-and-screens.md) — row highlights, label and value columns, a colour hierarchy, and panels for the start screen and lobby · draft
 
 ## Completed
 
