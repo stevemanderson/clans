@@ -11,7 +11,7 @@ Every menu and screen uses one bundled pixel font and one shared theme, and pane
 - **Every player**, on every device. The font must read at phone sizes as well as desktop.
 
 ### Product Fit
-[Visual and HUD references](../../../references/documents/visual-references.md) say pixel art stays crisp and the HUD is fixed to the screen. A pixel font and a shared palette follow both. This is slice 1 of 2. [UI theme 02](../ui-theme-02-rows-and-screens.md) builds the row highlights, columns and the start and lobby screens on this slice's theme module.
+[Visual and HUD references](../../../references/documents/visual-references.md) say pixel art stays crisp and the HUD is fixed to the screen. A pixel font and a shared palette follow both. This is slice 1 of 2. [UI theme 02](ui-theme-02-rows-and-screens.md) builds the row highlights, columns and the start and lobby screens on this slice's theme module.
 
 ### User Journeys Affected
 None change. Every screen looks different and works as before.
@@ -24,10 +24,10 @@ None change. Every screen looks different and works as before.
 - Every file that defines its own font or palette constants imports them from the theme instead. Colours keep their current values, so the only visible change is the font and the panel.
 - The pause menu, results screen, Hud strip, the trial select and the start and lobby text use the font. The dialog panels (pause menu, results screen, Trial select, shop, chest and goal panel) use `drawPanel`.
 - The touch buttons in `index.html` use the same font for their labels.
-- The start screen, the lobby and the pause menu (the menu the Start button opens) draw in a panel whose size depends only on the viewport. In the start screen and lobby a list too long for it scrolls inside, and in the pause menu a text page too big for it scrolls (a page that is not text is scaled down to fit) (moved here from [UI theme 02](../ui-theme-02-rows-and-screens.md) after a play test: the menu jumped in size from tab to tab and left the viewport).
+- The start screen, the lobby and the pause menu (the menu the Start button opens) draw in a panel whose size depends only on the viewport. In the start screen and lobby a list too long for it scrolls inside, and in the pause menu a text page too big for it scrolls (a page that is not text is scaled down to fit) (moved here from [UI theme 02](ui-theme-02-rows-and-screens.md) after a play test: the menu jumped in size from tab to tab and left the viewport).
 
 **Out of scope**
-- Row highlights, label and value columns, colour hierarchy and the start and lobby panels (all [UI theme 02](../ui-theme-02-rows-and-screens.md)).
+- Row highlights, label and value columns, colour hierarchy and the start and lobby panels (all [UI theme 02](ui-theme-02-rows-and-screens.md)).
 - Menu transitions and animation.
 - Real art: icons, portraits, a logo.
 - Changing any text, any layout rule or any input.

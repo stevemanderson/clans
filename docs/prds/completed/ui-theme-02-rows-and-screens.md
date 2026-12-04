@@ -1,9 +1,8 @@
 # PRD: UI theme 02: Rows, columns and the start and lobby screens
 
-Status: draft. 2026-12-03
-
+Status: completed. 2026-12-03
 ### Problem
-After [UI theme 01](completed/ui-theme-01-font-and-panels.md) the menus share a font and a theme, but they are still one block of white text per page. The selected row is marked only by a `> ` glyph, labels and values are padded with spaces, nearly everything is the same colour, and the start screen and lobby have no panel at all, though they are the first thing a player sees.
+After [UI theme 01](ui-theme-01-font-and-panels.md) the menus share a font and a theme, but they are still one block of white text per page. The selected row is marked only by a `> ` glyph, labels and values are padded with spaces, nearly everything is the same colour, and the start screen and lobby have no panel at all, though they are the first thing a player sees.
 
 ### Goal
 A menu reads as a list of rows with a clear selection, labels and values in their own columns, and a small colour hierarchy. The start screen and lobby sit in the same panels as the pause menu.
@@ -14,7 +13,7 @@ Today the start screen is one text block whose font size is re-fitted to its con
 - **Every player**, on keyboard, pad, mouse and touch. The mouse and touch get a visible pressed state for the first time.
 
 ### Product Fit
-Builds on the theme and `drawPanel` of [UI theme 01](completed/ui-theme-01-font-and-panels.md). It changes how pages are drawn and not what they do, so the pure menu state in `src/state/menu.ts` and each page's input rules stay as they are. [Visual and HUD references](../../references/documents/visual-references.md) ask for readouts that read at a glance.
+Builds on the theme and `drawPanel` of [UI theme 01](ui-theme-01-font-and-panels.md). It changes how pages are drawn and not what they do, so the pure menu state in `src/state/menu.ts` and each page's input rules stay as they are. [Visual and HUD references](../../../references/documents/visual-references.md) ask for readouts that read at a glance.
 
 ### User Journeys Affected
 No journey changes. The start screen, the lobby (join, clan and character seats), and each pause-menu page look different.
@@ -76,4 +75,4 @@ No journey changes. The start screen, the lobby (join, clan and character seats)
 - `src/entities/PauseMenu.ts:206-225`: the tab loop, where the pressed state and accent go. `click` is already passed to the page at `MenuPage.ts:70`.
 - `src/scenes/StartScene.ts:156-190`: `redraw` builds `head`, `rows` and `foot` as strings. Draw `rows` through the row component and keep the text builders. `src/scenes/LobbyScene.ts:308-335` is its `redraw`, and `:470-495` is `layout` and `fit`, which move into the panel. `fit` re-fits the font size to the text on every change, which is what makes the menu jump (`StartScene` has the same estimate at `:203`). Replace it with a size from the viewport and a scroll window over the rows (the start list already shows the rows around the cursor, `:177`).
 - `src/config/whelp-art.ts` and `src/entities/Whelp.ts`: the whelp drawings the preview reuses.
-- The theme module and `drawPanel` come from [UI theme 01](completed/ui-theme-01-font-and-panels.md), which must be merged first.
+- The theme module and `drawPanel` come from [UI theme 01](ui-theme-01-font-and-panels.md), which must be merged first.

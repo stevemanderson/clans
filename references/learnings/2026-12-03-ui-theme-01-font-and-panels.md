@@ -15,4 +15,4 @@
 
 **Not done / watch:** the shop, chest, Trial select and results panels still size themselves from their own content. A long saved-game row wraps back to the left margin until UI theme 02 builds rows and columns. A headless browser hangs once the Academy starts (also on `main`), so the pause menu was checked by hand.
 
-**Links:** [PRD](../../docs/prds/completed/ui-theme-01-font-and-panels.md), [UI theme 02](../../docs/prds/ui-theme-02-rows-and-screens.md), [Visual and HUD references](../documents/visual-references.md).
+**Links:** [PRD](../../docs/prds/completed/ui-theme-01-font-and-panels.md), [UI theme 02](../../docs/prds/completed/ui-theme-02-rows-and-screens.md), [Visual and HUD references](../documents/visual-references.md).
