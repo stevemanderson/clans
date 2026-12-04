@@ -23,7 +23,7 @@ const EMPTY_CELL_TEXT = "Empty cell";
 const COLUMN_GAP_EM = 0.8; // Between the shopkeeper's grid and the bag.
 const SUBMENU_PAD_EM = 0.5;
 const GRID_ROWS = chestPageRows(SHOP_ROWS, BAG_ROWS);
-// The text lines the panel holds besides the grids: the gold line above them, with its gap, and three detail lines below.
+// The text lines the panel holds besides the grids: the headers above them, with their gap, and three detail lines below.
 const TEXT_LINES = 5;
 const CELL_GAP_PX = 2;
 const MIN_CELL_PX = 16;
@@ -51,7 +51,7 @@ export interface ShopContext {
 }
 
 // The shop page (Shop 02, REQ-105, REQ-106): the shopkeeper's grid on the left and the opener's bag on the right, with
-// one cursor across both, as on the chest page. The gold line sits above the grids. Confirm on a filled cell opens a
+// one cursor across both, as on the chest page. A header over each grid names its owner and shows their gold. Confirm on a filled cell opens a
 // submenu like the inventory page's: Buy one and Buy stack on the left, Sell one and Sell stack on the right. A refused
 // trade changes nothing and shows why on the detail line. Cancel closes the submenu first, then the page.
 export class ShopPage {
@@ -65,6 +65,7 @@ export class ShopPage {
   private readonly bagLabels: Phaser.GameObjects.Text[] = [];
   private readonly bagCounts: Phaser.GameObjects.Text[] = [];
   private readonly goldLine: Phaser.GameObjects.Text;
+  private readonly bagHeader: Phaser.GameObjects.Text;
   private readonly detail: Phaser.GameObjects.Text;
   private readonly note: Phaser.GameObjects.Text;
   private readonly submenuG: Phaser.GameObjects.Graphics;
@@ -99,6 +100,7 @@ export class ShopPage {
       this.bagCounts.push(scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1).setOrigin(1, 1));
     }
     this.goldLine = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
+    this.bagHeader = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
     this.detail = scene.add.text(0, 0, "", style).setDepth(MENU_TEXT_DEPTH + 1);
     // The third line (the price, or why the last trade was refused) is its own text, so a refusal can be in the bad colour.
     this.note = scene.add.text(0, 0, "", style).setColor(CSS.muted).setDepth(MENU_TEXT_DEPTH + 1);
@@ -112,6 +114,7 @@ export class ShopPage {
       ...this.bagLabels,
       ...this.bagCounts,
       this.goldLine,
+      this.bagHeader,
       this.detail,
       this.note,
       this.submenuG,
@@ -289,7 +292,8 @@ export class ShopPage {
     for (const t of [...this.shopLabels, ...this.shopCounts, ...this.bagLabels, ...this.bagCounts, this.submenu]) {
       t.setFontSize(fontPx);
     }
-    this.goldLine.setFontSize(fontPx).setText(this.goldText());
+    this.goldLine.setFontSize(fontPx).setText(this.shopHeaderText());
+    this.bagHeader.setFontSize(fontPx).setText(this.bagHeaderText());
     this.setDetail(fontPx);
 
     const shopW = SHOP_COLS * this.cell + (SHOP_COLS - 1) * CELL_GAP_PX;
@@ -301,6 +305,7 @@ export class ShopPage {
 
   private place(x: number, y: number): void {
     this.goldLine.setPosition(x, y);
+    this.bagHeader.setPosition(x + SHOP_COLS * this.cell + (SHOP_COLS - 1) * CELL_GAP_PX + this.colGap(), y);
     const gridY = y + this.goldLine.height + this.detailGap();
     this.shopRects = cellGridRects(x, gridY, SHOP_COLS, SHOP_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     const bagX = x + SHOP_COLS * this.cell + (SHOP_COLS - 1) * CELL_GAP_PX + this.colGap();
@@ -320,7 +325,8 @@ export class ShopPage {
 
     const cursorRect = this.cursor < SHOP_CELLS ? this.shopRects[this.cursor] : this.bagRects[this.cursor - SHOP_CELLS];
     this.g.lineStyle(CURSOR_PX, CURSOR_COLOR, 1).strokeRect(cursorRect.x, cursorRect.y, cursorRect.width, cursorRect.height);
-    this.goldLine.setText(this.goldText());
+    this.goldLine.setText(this.shopHeaderText());
+    this.bagHeader.setText(this.bagHeaderText());
     this.setDetail();
 
     this.optionRects = [];
@@ -386,7 +392,7 @@ export class ShopPage {
   private setVisible(visible: boolean): void {
     this.backdrop.setVisible(visible);
     this.g.setVisible(visible);
-    for (const t of [...this.shopLabels, ...this.shopCounts, ...this.bagLabels, ...this.bagCounts, this.goldLine, this.detail, this.note]) {
+    for (const t of [...this.shopLabels, ...this.shopCounts, ...this.bagLabels, ...this.bagCounts, this.goldLine, this.bagHeader, this.detail, this.note]) {
       t.setVisible(visible);
     }
     if (!visible) {
@@ -395,9 +401,14 @@ export class ShopPage {
     }
   }
 
-  // The line above the grids: both sides' gold (REQ-105).
-  private goldText(): string {
-    return `Your gold: ${this.context.member?.gold ?? 0}   Shopkeeper: ${this.context.shop.gold}`;
+  // The headers above the grids: each names whose items are below it and shows that side's gold, so the shopkeeper's
+  // stock and gold are over the left grid and the player's bag and gold over the right (REQ-105).
+  private shopHeaderText(): string {
+    return `SHOPKEEPER - ${this.context.shop.gold} gold`;
+  }
+
+  private bagHeaderText(): string {
+    return `YOUR BAG - ${this.context.member?.gold ?? 0} gold`;
   }
 
   // The three lines under the grids (REQ-105): the item's name, its attributes, and its price, or the reason the last
