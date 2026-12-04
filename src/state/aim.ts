@@ -8,7 +8,19 @@ import { length, Vec2 } from "./movement";
 export interface AimState {
   // Unit vector the attack goes along.
   dir: Vec2;
+  // Set only under the `stay` rule, once a manual aim has been made: nothing but the next manual aim turns the whelp (aim-settings REQ-2).
+  held?: true;
 }
+
+// How a player's manual aim behaves (aim-settings REQ-2, REQ-3). `while used` is the shared rule; `stay` keeps the last manual aim.
+export type ManualAimMode = "while used" | "stay";
+export interface AimRule {
+  mode: ManualAimMode;
+  // Whether a creature in reach turns the aim. Off drops that step.
+  autoTurn: boolean;
+}
+// The defaults reproduce shared-one-button-combat exactly (REQ-8).
+export const DEFAULT_AIM_RULE: AimRule = { mode: "while used", autoTurn: true };
 
 // The whelp starts facing down (REQ-43). Y grows downward on the screen.
 const START_DIR: Vec2 = { x: 0, y: 1 };
@@ -66,11 +78,17 @@ export function nearestCreatureDir(
 // Advances the aim one frame, for every device (touch-one-button-combat REQ-2 to REQ-4, REQ-9; shared-one-button-combat REQ-1). It names no
 // device: a manual aim (a drag past the dead zone, or a stick) wins, then the direction to a close creature, then the way the whelp
 // is moving. With none of them the aim holds. Every argument is a unit vector or null, except moveDir, which is the movement input.
-export function stepAutoAim(a: AimState, manualDir: Vec2 | null, targetDir: Vec2 | null, moveDir: Vec2): AimState {
+// The rule (aim-settings REQ-2, REQ-3) defaults to the shared one: under `stay` a manual aim is held until the next manual aim, and
+// with auto-turn off the creature step is dropped.
+export function stepAutoAim(a: AimState, manualDir: Vec2 | null, targetDir: Vec2 | null, moveDir: Vec2, rule: AimRule = DEFAULT_AIM_RULE): AimState {
+  const stay = rule.mode === "stay";
   if (manualDir) {
-    return { dir: manualDir };
+    return stay ? { dir: manualDir, held: true } : { dir: manualDir };
   }
-  if (targetDir) {
+  if (stay && a.held) {
+    return a;
+  }
+  if (rule.autoTurn && targetDir) {
     return { dir: targetDir };
   }
   const moving = unitOrNull(moveDir);
@@ -80,7 +98,9 @@ export function stepAutoAim(a: AimState, manualDir: Vec2 | null, targetDir: Vec2
 // The aim while a skill charges (Clan skills 01, REQ-139): a manual aim wins, then the movement input, and with neither the aim
 // holds. The auto-turn to a close creature and the follow-movement rule are off for the whole charge, since the player is steering.
 export function steerAim(a: AimState, manualDir: Vec2 | null, moveDir: Vec2): AimState {
-  return stepAutoAim(a, manualDir, null, moveDir);
+  const next = stepAutoAim(a, manualDir, null, moveDir);
+  // A held manual aim (the `stay` rule) is still held after the charge steers.
+  return a.held && !next.held ? { ...next, held: true } : next;
 }
 
 // True when the creature's centre lies inside the cone centred on `aim` (REQ-42). The cone's half-angle is one config value.

@@ -48,6 +48,8 @@ import {
   isInContact,
   stepCreature,
 } from "../state/creature";
+import { aimSettings } from "../input/aimSettings";
+import { aimKind } from "../state/aimSettings";
 import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
 import { refundCooldown, skillMarkerTiles, skillRingTiles, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
 import { SkillDef } from "../config/skills";
@@ -931,7 +933,7 @@ export class AcademyScene extends Phaser.Scene {
       // The frame the skill is used still steers, so it goes where the marker pointed and not to a close creature.
       p.aim = rooted || skillUsed
         ? steerAim(p.aim, manual, frame.move)
-        : stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move);
+        : stepAutoAim(p.aim, manual, nearestCreatureDir(p.whelp.position, this.creatureStates, reach), frame.move, aimSettings.get(aimKind(p.device, this.actions.padId(p.device))));
       if (skillUsed && p.skillDef && !this.useSkill(p, p.skillDef)) {
         // A use that did nothing starts no cooldown (Raise Dead 03, REQ-179). The charge was still spent.
         p.skill = refundCooldown(p.skill);

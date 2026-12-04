@@ -2,7 +2,7 @@
 // and its link to the control table (REQ-12), and the touch column of the table. Pure config and state, so no Phaser or DOM.
 import { CONTROLS, STICK_DEAD_ZONE } from "../src/config/input";
 import { TOUCH_LAYOUT, TouchControl, touchEnabled, validateTouchLayout } from "../src/config/touch";
-import { clampStick, pushedDirections, rescaleDeadZone, stickAimDirection, stickFromDrag } from "../src/state/stick";
+import { clampStick, dpadFromAxes, pushedDirections, rescaleDeadZone, stickAimDirection, stickFromDrag } from "../src/state/stick";
 
 let failures = 0;
 
@@ -82,6 +82,19 @@ const throws = (fn: () => void): boolean => {
   }
   check("tab switching is a tap in the menu, and the only tab buttons are the on-demand list buttons", CONTROLS.find((r) => r.id === "tabNext")?.touch?.startsWith("Tap a tab") === true && TOUCH_LAYOUT.filter((c) => c.kind === "button" && (c.action === "tabNext" || c.action === "tabPrev")).every((c) => c.kind === "button" && c.onDemand === true));
   check("the table gives a touch label for every row", CONTROLS.every((r) => r.touch !== null));
+}
+
+// A D-pad reported as axes (an 8BitDo in D-input mode) reads like the buttons do.
+{
+  const hat = (v: number): number[] => [0, 0, 0, 0, 0, 0, 0, 0, 0, v];
+  const at = (v: number) => dpadFromAxes(hat(v));
+  check("a hat at rest is zero", at(1.2857).x === 0 && at(1.2857).y === 0);
+  check("hat -1 is up and 0.1429 is down", at(-1).y === -1 && at(-1).x === 0 && at(0.1429).y === 1);
+  check("hat -0.4286 is right and 0.7143 is left", at(-0.4286).x === 1 && at(0.7143).x === -1);
+  check("hat 1 is up-left", at(1).x === -1 && at(1).y === -1);
+  const pair = [0, 0, 0, 0, 0, 0, 1, -1];
+  check("an 8-axis pad's axes 6 and 7 are x and y", dpadFromAxes(pair).x === 1 && dpadFromAxes(pair).y === -1);
+  check("a pad with only sticks gives zero", dpadFromAxes([0, 0, 0, 0]).x === 0 && dpadFromAxes([1, 1, 1, 1]).y === 0);
 }
 
 if (failures > 0) {

@@ -165,7 +165,7 @@ export function padStoreKey(padId: string): string {
   return `clans.controls.pad.${padId}`;
 }
 
-function read(store: LayoutStore | null, key: string): unknown {
+export function storeRead(store: LayoutStore | null, key: string): unknown {
   try {
     const raw = store?.getItem(key);
     return raw ? JSON.parse(raw) : null;
@@ -174,7 +174,7 @@ function read(store: LayoutStore | null, key: string): unknown {
   }
 }
 
-function write(store: LayoutStore | null, key: string, value: unknown): boolean {
+export function storeWrite(store: LayoutStore | null, key: string, value: unknown): boolean {
   try {
     if (!store) {
       return false;
@@ -186,7 +186,7 @@ function write(store: LayoutStore | null, key: string, value: unknown): boolean 
   }
 }
 
-function remove(store: LayoutStore | null, key: string): void {
+export function storeRemove(store: LayoutStore | null, key: string): void {
   try {
     store?.removeItem(key);
   } catch {
@@ -196,29 +196,29 @@ function remove(store: LayoutStore | null, key: string): void {
 
 // The saved layout, or the default when there is none, it cannot be read, or it is not one we wrote (REQ-REMAP-7). Never throws.
 export function loadKeyLayout(store: LayoutStore | null, isKey: (name: string) => boolean): KeyLayout {
-  return sanitizeKeyLayout(read(store, KEYBOARD_STORE_KEY), isKey) ?? defaultKeyLayout();
+  return sanitizeKeyLayout(storeRead(store, KEYBOARD_STORE_KEY), isKey) ?? defaultKeyLayout();
 }
 
 export function loadPadLayout(store: LayoutStore | null, padId: string): PadLayout {
-  return sanitizePadLayout(read(store, padStoreKey(padId))) ?? defaultPadLayout(padId);
+  return sanitizePadLayout(storeRead(store, padStoreKey(padId))) ?? defaultPadLayout(padId);
 }
 
 // Saves the layout. Returns false when it could not be kept (no store, or a blocked or full one); the game goes on either way.
 export function saveKeyLayout(store: LayoutStore | null, layout: KeyLayout): boolean {
-  return write(store, KEYBOARD_STORE_KEY, layout);
+  return storeWrite(store, KEYBOARD_STORE_KEY, layout);
 }
 
 export function savePadLayout(store: LayoutStore | null, padId: string, layout: PadLayout): boolean {
-  return write(store, padStoreKey(padId), layout);
+  return storeWrite(store, padStoreKey(padId), layout);
 }
 
 // Reset removes the saved layout (REQ-REMAP-10).
 export function clearKeyLayout(store: LayoutStore | null): void {
-  remove(store, KEYBOARD_STORE_KEY);
+  storeRemove(store, KEYBOARD_STORE_KEY);
 }
 
 export function clearPadLayout(store: LayoutStore | null, padId: string): void {
-  remove(store, padStoreKey(padId));
+  storeRemove(store, padStoreKey(padId));
 }
 
 // --- Names a player reads (REQ-REMAP-9) ---

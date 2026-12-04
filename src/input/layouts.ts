@@ -23,7 +23,7 @@ import {
 } from "../state/layout";
 
 // The device's store, or null where reading it throws (a blocked store): layouts then last for the session only.
-function browserStore(): LayoutStore | null {
+export function browserStore(): LayoutStore | null {
   try {
     return window.localStorage;
   } catch {

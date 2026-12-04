@@ -2,6 +2,7 @@
 // To add a page, add one entry here and one page module under src/entities (see MenuPage.ts). The menu code does not change.
 // This file imports the page modules, so it loads Phaser. Only the menu reads it; the pure rules stay in src/state.
 import Phaser from "phaser";
+import { AimPage } from "../entities/AimPage";
 import { BestiaryPage } from "../entities/BestiaryPage";
 import { ControlsPage } from "../entities/ControlsPage";
 import { InventoryPage } from "../entities/InventoryPage";
@@ -20,4 +21,5 @@ export const MENU_TABS: readonly MenuTab[] = [
   { label: "Stats", create: (scene, context) => new StatsPage(scene, context) },
   { label: "Bestiary", create: (scene, context) => new BestiaryPage(scene, context) },
   { label: "Controls", create: (scene, context) => new ControlsPage(scene, context) },
+  { label: "Aim", create: (scene, context) => new AimPage(scene, context) },
 ];

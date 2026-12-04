@@ -47,3 +47,32 @@ export function pushedDirections(move: Vec2): DirectionAction[] {
   if (move.x > 0) out.push("right");
   return out;
 }
+
+// The D-pad as some pads report it when they have no D-pad buttons: a "hat" axis (index 9) that steps through eight positions from
+// -1 (up) clockwise in sevenths, with a value past 1 at rest, or a pair of axes (6 and 7) at -1, 0 or 1. Returns zero when the pad shows
+// neither, or the D-pad is at rest. Pure: it takes the axis values as they are.
+export function dpadFromAxes(axes: readonly number[]): Vec2 {
+  if (axes.length >= 10) {
+    const hat = axes[9];
+    if (Number.isFinite(hat) && hat >= -1.05 && hat <= 1.05) {
+      const step = Math.round((hat + 1) / (2 / 7));
+      const HAT: readonly Vec2[] = [
+        { x: 0, y: -1 },
+        { x: 1, y: -1 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+        { x: -1, y: 1 },
+        { x: -1, y: 0 },
+        { x: -1, y: -1 },
+      ];
+      return HAT[Math.min(7, Math.max(0, step))];
+    }
+    return ZERO;
+  }
+  if (axes.length === 8) {
+    const snap = (v: number): number => (v > 0.5 ? 1 : v < -0.5 ? -1 : 0);
+    return { x: snap(axes[6]), y: snap(axes[7]) };
+  }
+  return ZERO;
+}

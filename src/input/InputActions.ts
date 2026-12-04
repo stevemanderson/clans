@@ -7,7 +7,6 @@ import {
   KEYBOARD_BINDINGS,
   MENU_REPEAT_DELAY_SEC,
   MENU_REPEAT_INTERVAL_SEC,
-  MOUSE_AIM_HOLD_SEC,
   STICK_DEAD_ZONE,
   defaultGamepadButtonIndex,
   gamepadButtonIndex,
@@ -16,10 +15,11 @@ import { KEY_NAV_ACTIONS, PAD_NAV_ACTIONS, RawPress } from "../state/layout";
 import { TOUCH_DEVICE } from "../config/players";
 import { layouts } from "./layouts";
 import { TouchReading, touchControls } from "./TouchControls";
-import { pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
+import { dpadFromAxes, pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
 import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
 import { newPresses, RepeatClocks } from "../state/menu";
 import { stepMouseHold } from "../state/aim";
+import { aimSettings } from "./aimSettings";
 import { length, Vec2 } from "../state/movement";
 
 const DIRECTIONS: readonly DirectionAction[] = ["up", "down", "left", "right"];
@@ -200,7 +200,7 @@ export class InputActions {
     this.lastPointer = { x: pointer.x, y: pointer.y };
     // A click shorter than a frame still aims: this.click holds it until the keyboard source has read it.
     const buttonDown = mouse && (pointer.leftButtonDown() || this.click !== null);
-    this.mouseHoldSec = stepMouseHold(this.mouseHoldSec, MOUSE_AIM_HOLD_SEC, mouse, moved, buttonDown, this.scene.game.loop.delta / 1000);
+    this.mouseHoldSec = stepMouseHold(this.mouseHoldSec, aimSettings.get("keyboard").mouseHoldSec, mouse, moved, buttonDown, this.scene.game.loop.delta / 1000);
     const pointerWorld = this.mouseHoldSec > 0 ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
 
     this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld));
@@ -337,10 +337,14 @@ export class InputActions {
     const stick = rescaleDeadZone({ x: pad.leftStick.x, y: pad.leftStick.y }, STICK_DEAD_ZONE);
 
     const pressed = (action: DirectionAction): boolean => this.padButtonDown(pad, action);
-    const dpad: Vec2 = {
+    let dpad: Vec2 = {
       x: (pressed("right") ? 1 : 0) - (pressed("left") ? 1 : 0),
       y: (pressed("down") ? 1 : 0) - (pressed("up") ? 1 : 0),
     };
+    // A pad with no D-pad buttons (an 8BitDo in D-input mode, say) reports it on a hat axis or a pair of axes.
+    if (dpad.x === 0 && dpad.y === 0) {
+      dpad = dpadFromAxes(pad.axes.map((axis) => axis.getValue()));
+    }
     return length(dpad) > length(stick) ? dpad : stick;
   }
 
