@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, ITEM_OPTION_LABELS, ItemDef, ItemOption } from "../config/items";
 import { itemGearLines } from "../state/totals";
-import { equipFromBag, itemTypeOf } from "../state/inventory";
+import { equipFromBag, itemTypeOf, unequipSlot } from "../state/inventory";
 import { sellPrice } from "../state/prices";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, drawOptionHighlight, positionCellLabels } from "./CellGrid";
@@ -45,7 +45,7 @@ function optionsOf(item: ItemDef): readonly ItemOption[] {
 // The inventory tab (PRD 09, PRD 16). The bag is a 6 by 6 grid on the left, and the whelp's five equipment slots on the right.
 // The cursor moves over the bag and the slots with the arrows, the stick or the mouse. Confirm, or a click, on a bag item opens
 // its submenu, which lists the item type's options (REQ-58). Cancel closes the submenu first, and only then the menu (REQ-60).
-// Equip moves the item into its slot. Confirm on a slot does nothing, since a slot has no options yet.
+// Equip moves the item into its slot. Confirm on a worn item opens a submenu with Unequip, which puts it back in the bag.
 export class InventoryPage implements MenuPage {
   readonly objects: Phaser.GameObjects.GameObject[];
   private readonly context: MenuContext;
@@ -101,6 +101,9 @@ export class InventoryPage implements MenuPage {
     const blockW = 2 * this.handW;
     const roomForBag = maxWidth - blockW - this.colGap() - (BAG_COLS - 1) * CELL_GAP_PX;
     this.cell = Math.max(MIN_CELL_PX, Math.min(Math.round(fontPx * CELL_EM), Math.floor(roomForBag / BAG_COLS)));
+    // The slot boxes take all the width the bag leaves, so they fill the right side of the page.
+    const bagWidth = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
+    this.handW = Math.max(this.handW, Math.floor((maxWidth - bagWidth - this.colGap()) / 2));
 
     for (const t of [...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.submenu]) {
       t.setFontSize(fontPx);
@@ -108,7 +111,7 @@ export class InventoryPage implements MenuPage {
     this.detail.setFontSize(fontPx).setText(this.detailText());
 
     const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
-    const width = bagW + this.colGap() + blockW;
+    const width = bagW + this.colGap() + 2 * this.handW;
     const height = BAG_ROWS * this.rowH + this.detailGap() + this.detail.height;
     return { width, height };
   }
@@ -164,7 +167,7 @@ export class InventoryPage implements MenuPage {
       }
       return;
     }
-    if (this.bagStackAt(this.cursor)) {
+    if (this.bagStackAt(this.cursor) || this.slotItemAt(this.cursor)) {
       this.openSubmenu();
     }
   }
@@ -205,7 +208,11 @@ export class InventoryPage implements MenuPage {
     const slot = tabAt(x, y, this.slotRects);
     if (slot >= 0) {
       this.cursor = BAG_CELLS + slot;
-      this.submenuOpen = false;
+      if (this.slotItemAt(this.cursor)) {
+        this.openSubmenu();
+      } else {
+        this.submenuOpen = false;
+      }
       return true;
     }
     return false;
@@ -230,6 +237,8 @@ export class InventoryPage implements MenuPage {
   private run(option: ItemOption): void {
     if (option === "equip") {
       equipFromBag(this.context.inventory, this.cursor);
+    } else if (option === "unequip") {
+      unequipSlot(this.context.inventory, EQUIPMENT_SLOTS[this.cursor - BAG_CELLS].id);
     }
     this.submenuOpen = false;
   }
@@ -240,8 +249,17 @@ export class InventoryPage implements MenuPage {
 
   // The options of the item under the cursor. Empty when the cursor is not on a bag item.
   private optionsHere(): readonly ItemOption[] {
+    if (this.cursor >= BAG_CELLS) {
+      // Only while the bag has a free cell to take the item, so the option never does nothing.
+      return this.slotItemAt(this.cursor) && this.context.inventory.bag.includes(null) ? ["unequip"] : [];
+    }
     const stack = this.context.inventory.bag[this.cursor];
-    return stack && this.cursor < BAG_CELLS ? optionsOf(stack.item) : [];
+    return stack ? optionsOf(stack.item) : [];
+  }
+
+  // The item worn in the slot the cursor is on, or null when the cursor is not on a slot or the slot is empty.
+  private slotItemAt(cursor: number): ItemDef | null {
+    return cursor >= BAG_CELLS ? this.context.inventory.equipped[EQUIPMENT_SLOTS[cursor - BAG_CELLS].id] : null;
   }
 
   // Draws the grid, the slots, the cursor, the submenu and the detail line for the current state.
@@ -265,7 +283,7 @@ export class InventoryPage implements MenuPage {
 
     this.optionRects = [];
     this.submenuG.clear();
-    this.submenuShown = this.submenuOpen && this.bagStackAt(this.cursor);
+    this.submenuShown = this.submenuOpen && (this.bagStackAt(this.cursor) || this.slotItemAt(this.cursor) !== null);
     if (this.submenuShown) {
       this.drawSubmenu(cursorRect);
     }
@@ -277,16 +295,19 @@ export class InventoryPage implements MenuPage {
   private drawSubmenu(anchor: Rect): void {
     const options = this.optionsHere();
     // The item's gear lines (Attack, Range) come first. They are shown, not picked, so they take no cursor mark (PRD 17, REQ-71).
-    const stack = this.context.inventory.bag[this.cursor];
-    const gear = stack ? itemGearLines(stack.item, this.context.clan) : [];
+    const item = this.cursor < BAG_CELLS ? (this.context.inventory.bag[this.cursor]?.item ?? null) : this.slotItemAt(this.cursor);
+    const gear = item ? itemGearLines(item, this.context.clan) : [];
     const optionLines = options.length ? options.map((o) => ITEM_OPTION_LABELS[o]) : [NO_OPTIONS_TEXT];
     const lines = [...gear, ...optionLines];
     this.submenu.setText(lines.join("\n"));
 
     const pad = Math.round(this.fontPx * SUBMENU_PAD_EM);
-    const boxX = anchor.x + anchor.width + SUBMENU_GAP_PX;
-    const boxY = anchor.y;
     const boxW = this.submenu.width + pad * 2;
+    // To the right of the cell, or to its left when that would pass the slot boxes' right edge (the slots fill the page's right side).
+    const rightEdge = Math.max(...this.slotRects.map((r) => r.x + r.width));
+    const rightX = anchor.x + anchor.width + SUBMENU_GAP_PX;
+    const boxX = rightX + boxW <= rightEdge ? rightX : anchor.x - SUBMENU_GAP_PX - boxW;
+    const boxY = anchor.y;
     const boxH = this.submenu.height + pad * 2;
     this.submenuG.fillStyle(CELL_COLOR, 1).fillRect(boxX, boxY, boxW, boxH);
     this.submenuG.lineStyle(CURSOR_PX, CURSOR_COLOR, 1).strokeRect(boxX, boxY, boxW, boxH);
@@ -308,10 +329,16 @@ export class InventoryPage implements MenuPage {
     this.submenu.setVisible(this.shown && this.submenuShown);
   }
 
-  // The three lines under the grid: what the cursor is on, its sell price (Shop 01, REQ-102), then the opener's gold
-  // (REQ-103). Always three lines, so the height measured at layout holds, and each line is short enough to fit the page.
+  // The four lines under the grid: what the cursor is on, its stats (Attack, Range, Defence...), its sell price (Shop 01,
+  // REQ-102), then the opener's gold (REQ-103). Always four lines, so the height measured at layout holds.
   private detailText(): string {
-    return `${this.describe()}\n${this.sellLine()}\nGold: ${this.context.gold}`;
+    return `${this.describe()}\n${this.statsLine()}\n${this.sellLine()}\nGold: ${this.context.gold}`;
+  }
+
+  // The stats of the item under the cursor, in the bag or worn, or a blank line when there is none.
+  private statsLine(): string {
+    const item = this.cursor < BAG_CELLS ? (this.context.inventory.bag[this.cursor]?.item ?? null) : this.slotItemAt(this.cursor);
+    return item ? itemGearLines(item, this.context.clan).join(", ") : "";
   }
 
   // What the cursor is on.

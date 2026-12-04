@@ -4,7 +4,7 @@ import { validateArmourItem } from "./armour";
 import { validatePrice } from "./prices";
 import { BAG_CELLS, CHEST_CELLS, ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef, itemDef } from "../config/items";
 import { EQUIPMENT_SLOTS, START_BAG_ITEM_IDS, START_EQUIPPED_ITEM_IDS } from "../config/equipment";
-import { WEAPONS, WeaponDef } from "../config/weapons";
+import { UNARMED, WEAPONS, WeaponDef } from "../config/weapons";
 import { findWeapon } from "./weapons";
 
 // The items in one bag cell: `count` of `item`, up to the item type's limit.
@@ -135,13 +135,11 @@ function displacedBy(inv: Inventory, item: ItemDef): ItemDef[] {
 
 // Equips the item in a bag cell (REQ-59). It leaves its cell, and the item it displaces goes back to the bag in that same cell,
 // so an equip never needs a free cell. Returns false, and changes nothing, when the cell is empty or its item cannot be equipped.
-// An equip that would leave the weapon slot empty is refused too: a shield over a two-hand weapon would take the weapon off,
-// and the whelp always attacks with something (Status effects 03, out of scope). Equip a one-hand weapon first.
 // An equip that takes off two items (a two-hand weapon over a one-hand weapon and a shield) needs a free bag cell for the
 // second; with none it is refused, and nothing changes.
 export function equipFromBag(inv: Inventory, cell: number): boolean {
   const stack = inv.bag[cell];
-  if (!stack || !isEquipable(stack.item) || leavesNoWeapon(inv, stack.item)) {
+  if (!stack || !isEquipable(stack.item)) {
     return false;
   }
   const extra = displacedBy(inv, stack.item).length - 1;
@@ -160,22 +158,28 @@ export function equipFromBag(inv: Inventory, cell: number): boolean {
   return true;
 }
 
-// True when putting this item on would take off the weapon and put none on: it shares a slot with a held weapon (a shield
-// over a two-hand weapon) without filling the weapon slot itself.
-function leavesNoWeapon(inv: Inventory, item: ItemDef): boolean {
-  const slots = itemTypeOf(item).slots;
-  const held = inv.equipped.weapon;
-  if (!held || slots.includes("weapon")) {
+// Takes the item in an equipment slot off and puts it in the first free bag cell. A two-hand item leaves both of its slots.
+// Returns false, and changes nothing, when the slot is empty or the bag is full.
+export function unequipSlot(inv: Inventory, slotId: string): boolean {
+  const item = inv.equipped[slotId];
+  const free = inv.bag.findIndex((c) => c === null);
+  if (!item || free < 0) {
     return false;
   }
-  return slots.some((slot) => inv.equipped[slot] === held);
+  for (const slot of Object.keys(inv.equipped)) {
+    if (inv.equipped[slot]?.id === item.id) {
+      inv.equipped[slot] = null;
+    }
+  }
+  inv.bag[free] = { item, count: 1 };
+  return true;
 }
 
-// The weapon the whelp attacks with: the one in its weapon slot (REQ-62). Throws when that slot is empty, which the starting loadout rules out.
+// The weapon the whelp attacks with: the one in its weapon slot (REQ-62), or bare hands (UNARMED) when that slot is empty.
 export function equippedWeapon(inv: Inventory, table: readonly WeaponDef[] = WEAPONS): WeaponDef {
   const item = inv.equipped.weapon;
   if (!item?.weaponId) {
-    throw new Error("No weapon is equipped. Check START_EQUIPPED_ITEM_IDS in config/equipment.ts.");
+    return UNARMED;
   }
   return findWeapon(item.weaponId, table);
 }

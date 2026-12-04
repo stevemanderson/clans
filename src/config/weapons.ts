@@ -33,5 +33,9 @@ export const WEAPONS: readonly WeaponDef[] = [
   { id: "pike", name: "Pike", kind: "melee", attackBonus: 4, range: 6, cooldownSec: 0.5, effect: freeze(1) },
 ];
 
+// What the whelp attacks with when its weapon slot is empty: bare hands, no Attack bonus (so the Attack total is the base
+// stat), a short reach and no effect. Not in WEAPONS, so no item can name it.
+export const UNARMED: WeaponDef = { id: "unarmed", name: "Unarmed", kind: "melee", attackBonus: 0, range: 1, cooldownSec: 0.5 };
+
 // Radius of a projectile's dot, in pixels. A creature is touched when the projectile comes within its half-size plus this.
 export const PROJECTILE_RADIUS_PX = 2;

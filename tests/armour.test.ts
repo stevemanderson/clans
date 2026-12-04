@@ -42,12 +42,14 @@ const cellOf = (inv: ReturnType<typeof createInventory>, id: string): number => 
 }
 
 // REQ-120, edge cases: a shield fills the off-hand beside a one-hand weapon; a two-hand weapon sends it back to the bag; a
-// shield cannot push a two-hand weapon off and leave no weapon.
+// shield over a two-hand weapon takes it off and leaves bare hands.
 {
   const inv = createStartingInventory();
   check("the whelp starts with the bow in both hands", inv.equipped.weapon?.id === "bow" && inv.equipped.offHand?.id === "bow");
   addItem(inv, itemDef("frost-shield"), 1);
-  check("a shield over the bow is refused", !equipFromBag(inv, cellOf(inv, "frost-shield")) && inv.equipped.weapon?.id === "bow");
+  check("a shield over the bow takes the bow off, leaving bare hands", equipFromBag(inv, cellOf(inv, "frost-shield")) && inv.equipped.weapon === null && equippedWeapon(inv).id === "unarmed");
+  equipFromBag(inv, cellOf(inv, "bow"));
+  check("the bow goes back on and the shield returns to the bag", inv.equipped.weapon?.id === "bow" && cellOf(inv, "frost-shield") >= 0);
   equipFromBag(inv, cellOf(inv, "sword"));
   check("the sword goes in the weapon slot, the bow back to the bag", inv.equipped.weapon?.id === "sword" && cellOf(inv, "bow") >= 0);
   check("the sword leaves the off-hand empty", inv.equipped.offHand === null);

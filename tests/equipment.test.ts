@@ -10,8 +10,11 @@ import {
   createStartingInventory,
   equipFromBag,
   equippedWeapon,
+  unequipSlot,
   validateItems,
 } from "../src/state/inventory";
+import { whelpTotals } from "../src/state/totals";
+import { createWhelpStats } from "../src/state/whelpStats";
 import { nearestInDirection, Point } from "../src/state/menu";
 
 let failures = 0;
@@ -178,6 +181,22 @@ function cellOf(inv: ReturnType<typeof createInventory>, id: string): number {
   check("moving down from the head reaches the hands row", nearestInDirection(headIndex, points, down) === weaponIndex);
   check("moving up at the top edge stays put", nearestInDirection(0, points, up) === 0);
   check("moving down at the bottom edge stays put", nearestInDirection(BAG_CELLS - 1, points, down) === BAG_CELLS - 1);
+}
+// Unequipping: a worn item goes back to the bag; a two-hand weapon leaves both hands; with no weapon the whelp is unarmed
+// and the Attack total is the base Attack stat.
+{
+  const inv = createStartingInventory();
+  check("unequip: the bow comes off", unequipSlot(inv, "weapon") && inv.equipped.weapon === null && inv.equipped.offHand === null);
+  check("unequip: the bow is in the bag", inv.bag.some((c) => c?.item.id === "bow"));
+  check("unequip: the weapon is now unarmed", equippedWeapon(inv).id === "unarmed");
+  check("unequip: an empty slot changes nothing", !unequipSlot(inv, "weapon"));
+  const stats = createWhelpStats();
+  check("unequip: the Attack total is the base stat", whelpTotals(stats, inv).attack === stats.attack + whelpTotals(stats, inv).stage.attack);
+  const full = createStartingInventory();
+  while (addItem(full, itemDef("whelp-scale"), 100) === 0) {
+    // Fill every cell.
+  }
+  check("unequip: a full bag refuses and keeps the bow on", !unequipSlot(full, "weapon") && full.equipped.weapon?.id === "bow");
 }
 
 if (failures > 0) {

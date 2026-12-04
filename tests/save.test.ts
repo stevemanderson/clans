@@ -78,7 +78,13 @@ refuses("a stack over its limit", "character", (r) => (r.inventory.bag[0] = { it
 refuses("an unknown item in the chest", "character", (r) => (r.chest[1] = { item: "nope", count: 1 }), "chest[1].item");
 refuses("an item in the wrong slot", "character", (r) => (r.inventory.equipped.head = "sword"), "inventory.equipped.head");
 refuses("a two-hander in one slot only", "character", (r) => (r.inventory.equipped.offHand = null), "inventory.equipped.offHand");
-refuses("no weapon", "character", (r) => (r.inventory.equipped = { ...r.inventory.equipped, weapon: null, offHand: null }), "inventory.equipped.weapon");
+refuses("a non-weapon in the weapon slot", "character", (r) => (r.inventory.equipped = { ...r.inventory.equipped, weapon: "frost-shield", offHand: null }), "inventory.equipped.weapon");
+{
+  const bare: any = goodCharacter();
+  bare.inventory.equipped = { ...bare.inventory.equipped, weapon: null, offHand: null };
+  const v = validateCharacter(clone(bare));
+  check("character: no weapon is accepted (the whelp is unarmed)", v.ok, v.ok ? "" : v.reason);
+}
 refuses("a wrong bag size", "character", (r) => r.inventory.bag.pop(), "inventory.bag");
 refuses("a level out of range", "character", (r) => (r.stats.level = 0), "stats.level");
 refuses("a fractional level", "character", (r) => (r.stats.level = 1.5), "stats.level");

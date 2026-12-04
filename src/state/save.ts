@@ -273,9 +273,9 @@ function inventory(v: unknown, path: string, t: SaveTables): InventoryRecord {
       }
     }
   }
-  // The attack reads the equipped weapon, so a whelp with none could not be played.
+  // An empty weapon slot is fine (the whelp attacks bare-handed), but whatever is in it must be a weapon.
   const weapon = equipped.weapon ? t.items.find((i) => i.id === equipped.weapon) : undefined;
-  if (!weapon?.weaponId) {
+  if (equipped.weapon && !weapon?.weaponId) {
     throw new Refusal(`${path}.equipped.weapon`, "must hold a weapon");
   }
   return { bag, equipped };

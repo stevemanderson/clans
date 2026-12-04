@@ -20,10 +20,10 @@ export const SELL_RATIO = 0.5;
 export const START_GOLD = 0;
 
 // A submenu option. Each one is a behaviour the inventory page knows (REQ-58).
-export type ItemOption = "equip";
+export type ItemOption = "equip" | "unequip";
 
 // The text shown in the submenu for each option.
-export const ITEM_OPTION_LABELS: Readonly<Record<ItemOption, string>> = { equip: "Equip" };
+export const ITEM_OPTION_LABELS: Readonly<Record<ItemOption, string>> = { equip: "Equip", unequip: "Unequip" };
 
 export interface ItemTypeDef {
   id: string;
