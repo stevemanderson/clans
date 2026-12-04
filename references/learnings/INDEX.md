@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Aim settings](2026-12-04-aim-settings.md) — an Aim tab per device kind: manual aim `while used` or `stay` (a `held` flag on the aim state), auto-turn, keyboard mouse hold; a pure rule argument with shared-rule defaults, saved under `clans.aim.<kind>`, plus a D-pad read from axes for pads with no D-pad buttons · aim, settings, menu, storage, gamepad, dpad
 - [UI theme 02: Rows, columns and the start and lobby screens](2026-12-04-ui-theme-02-rows-and-screens.md) — a pure row layout and a RowList of separate texts with a highlight bar and clipped scrolling, one MenuScreen panel for the start screen and lobby with a whelp preview per seat, grids left alone · rows, menu, scroll, lobby, preview
 - [UI theme 01: Pixel font, shared theme and steady panels](2026-12-03-ui-theme-01-font-and-panels.md) — VT323 scaled with size-adjust to monospace's width so no layout changed, a Phaser-free theme module, and panels sized from the viewport alone with text pages scrolled (setCrop) and not scaled · font, theme, panel, scroll, menu
 - [Growth stages 03: Drawings and sizes](2026-12-02-growth-stages-03-art.md) — drawings are fraction-rect data keyed by sex and stage id with a male fallback per stage, drawn at a per-stage size (the hitbox stays WHELP_SIZE), and the sprite swaps texture when a level crosses a stage · art, sprite, config, stages, test

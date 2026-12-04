@@ -1,9 +1,8 @@
 # PRD: Aim settings
 
-Status: draft. 2026-12-01
-
+Status: completed. 2026-12-01
 ### Problem
-[Shared one-button combat](completed/shared-one-button-combat.md) fixed one aim rule for everyone: a manual aim lasts only while it is used, the mouse for one second, and a nearest creature in reach always pulls the aim. Some players will want the old feel (an aim that stays where they put it), a longer or shorter mouse hold, or no auto-turn at all. Today the only way to change any of it is to edit `src/config/input.ts`.
+[Shared one-button combat](shared-one-button-combat.md) fixed one aim rule for everyone: a manual aim lasts only while it is used, the mouse for one second, and a nearest creature in reach always pulls the aim. Some players will want the old feel (an aim that stays where they put it), a longer or shorter mouse hold, or no auto-turn at all. Today the only way to change any of it is to edit `src/config/input.ts`.
 
 ### Goal
 Each player changes how their own whelp's manual aim behaves from the pause menu, and the choice is still there on the next visit.
@@ -12,7 +11,7 @@ Each player changes how their own whelp's manual aim behaves from the pause menu
 - **Every player**, each setting their own whelp. A player's choice never changes another whelp's aim.
 
 ### Product Fit
-The aim rule is one pure step with a few inputs ([Shared one-button combat](completed/shared-one-button-combat.md)), so a setting is a parameter to that step, and nothing in game logic names a device. Saving per device follows [Control remapping](completed/controls-remap.md), so the two features share one settings store.
+The aim rule is one pure step with a few inputs ([Shared one-button combat](shared-one-button-combat.md)), so a setting is a parameter to that step, and nothing in game logic names a device. Saving per device follows [Control remapping](controls-remap.md), so the two features share one settings store.
 
 ### User Journeys Affected
 The pause menu gains an Aim page. Play itself is unchanged until a setting is changed.
@@ -38,7 +37,7 @@ flowchart TD
 **Out of scope**
 - A per-clan, per-whelp-name or server-side profile.
 - Sensitivity, dead zones and the touch drag distance.
-- Remapping keys and buttons ([Control remapping](completed/controls-remap.md)).
+- Remapping keys and buttons ([Control remapping](controls-remap.md)).
 - A settings screen in the lobby.
 
 ### Requirements
@@ -49,7 +48,7 @@ flowchart TD
 - **REQ-5 Applies at once and per device.** A change takes effect on the next frame. Each device keeps its own values, and a second whelp on another device is unaffected.
 - **REQ-6 Saved.** Settings are saved in the browser per device kind, read at the start of a scene and written on change. A missing, blocked or unreadable store gives the defaults and never throws.
 - **REQ-7 Reset.** A reset returns every setting for that device to its default.
-- **REQ-8 Pure rule.** The aim step takes the mode and the auto-turn flag as arguments and names no device. Defaults reproduce [Shared one-button combat](completed/shared-one-button-combat.md) exactly.
+- **REQ-8 Pure rule.** The aim step takes the mode and the auto-turn flag as arguments and names no device. Defaults reproduce [Shared one-button combat](shared-one-button-combat.md) exactly.
 - **REQ-9 Docs.** `controls.md` names the Aim page and the defaults, and the stale-doc test passes.
 
 ### Edge Cases & Constraints
@@ -71,6 +70,6 @@ flowchart TD
 - **REQ-9:** `npm run controls:doc` output matches and the stale-doc test passes.
 
 ### Open Questions
-- **Where the page lives:** a tab beside the planned Controls tab, or one Settings tab holding both. Decide when the second of the two is built.
-- **Shared store:** the browser store is shared with [Control remapping](completed/controls-remap.md). Whichever is built first defines it.
+- **Where the page lives:** decided. It is its own Aim tab beside the Controls tab.
+- **Shared store:** decided. Aim settings use Control remapping's browser-store helpers (`storeRead`, `storeWrite`, `storeRemove`) under their own `clans.aim.<kind>` keys.
 - **Is `stay` worth keeping:** it is the old behavior. Drop it if nobody asks for it after a play test.
