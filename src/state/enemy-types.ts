@@ -117,29 +117,41 @@ export function bestiaryLines(types: readonly EnemyType[], seen: ReadonlySet<str
   });
 }
 
-// The Bestiary as rows (UI theme 02): each type's name, then its stats as label and value rows, with a rule between types. The same content
-// as `bestiaryLines`. A type not seen shows "???" in muted rows. An ability's lines after the first have no label.
+// One type's Bestiary rows (UI theme 02; Bestiary grid, REQ-BEST-4): its name, then its stats as label and value rows. A type not seen shows
+// "???" in muted rows. Every type has the same rows except Abilities, which has a row for each ability line (a type not seen has one), so
+// the page reserves the tallest entry's height rather than relying on equal counts. An ability's lines after the first have no label.
+export function bestiaryEntryRows(t: EnemyType, seen: ReadonlySet<string>): RowSpec[] {
+  const known = seen.has(t.id);
+  const tone = known ? "text" : "muted";
+  const row = (label: string, value: string | number): RowSpec => ({ kind: "row", label, value: known ? String(value) : UNSEEN_TEXT, tone });
+  const abilities = known ? abilityLines(t) : [];
+  const abilityRows: RowSpec[] =
+    !known || abilities.length === 0
+      ? [row("Abilities", "None")]
+      : abilities.map((line, n): RowSpec => ({ kind: "row", label: n === 0 ? "Abilities" : "", value: line, tone }));
+  return [
+    { kind: "line", text: known ? t.name : UNSEEN_TEXT, tone: known ? "accent" : "muted" },
+    row("Max HP", t.maxHp),
+    row("Contact damage", t.weapon === undefined ? t.contactDamage : "None"),
+    row("Speed", `${t.roamSpeed} roam / ${t.chaseSpeed} chase`),
+    row("Weapon", weaponName(t)),
+    row("Armour", armourNames(t)),
+    ...abilityRows,
+  ];
+}
+
+// The whole Bestiary as rows: every type's entry with a rule between types. The page shows one entry at a time, so it does not use this; it is
+// kept as the whole-list form that tests/bestiary-rows.test.ts compares with `bestiaryLines`, so the two renderings of the table cannot drift.
 export function bestiaryRows(types: readonly EnemyType[], seen: ReadonlySet<string>): RowSpec[] {
   return types.flatMap((t, i) => {
-    const known = seen.has(t.id);
-    const tone = known ? "text" : "muted";
-    const row = (label: string, value: string | number): RowSpec => ({ kind: "row", label, value: known ? String(value) : UNSEEN_TEXT, tone });
-    const abilities = known ? abilityLines(t) : [];
-    const abilityRows: RowSpec[] =
-      !known || abilities.length === 0
-        ? [row("Abilities", "None")]
-        : abilities.map((line, n): RowSpec => ({ kind: "row", label: n === 0 ? "Abilities" : "", value: line, tone }));
-    const entry: RowSpec[] = [
-      { kind: "line", text: known ? t.name : UNSEEN_TEXT, tone: known ? "accent" : "muted" },
-      row("Max HP", t.maxHp),
-      row("Contact damage", t.weapon === undefined ? t.contactDamage : "None"),
-      row("Speed", `${t.roamSpeed} roam / ${t.chaseSpeed} chase`),
-      row("Weapon", weaponName(t)),
-      row("Armour", armourNames(t)),
-      ...abilityRows,
-    ];
+    const entry = bestiaryEntryRows(t, seen);
     return i === 0 ? entry : [{ kind: "rule" }, ...entry];
   });
+}
+
+// How many of the types the group has seen, counting only types in the table (Bestiary grid, REQ-BEST-7).
+export function seenCount(types: readonly EnemyType[], seen: ReadonlySet<string>): number {
+  return types.filter((t) => seen.has(t.id)).length;
 }
 
 function abilityRows(t: EnemyType, known: boolean): string[] {

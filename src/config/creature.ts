@@ -14,6 +14,12 @@ export const CREATURE_SPAWNS: ReadonlyArray<{ col: number; row: number; type: st
 // Sprite size in pixels, square. Same as the whelp, so contact is a box overlap like the whelp's obstacle test.
 export const CREATURE_SIZE = 12;
 
+// The placeholder sprite's colours: the outline, the body (unless the enemy type sets its own colour) and the eyes. The sprite (entities/Creature.ts)
+// and the Bestiary's portraits (state/portrait.ts) both draw from them.
+export const CREATURE_OUTLINE_COLOR = 0x101a1c;
+export const CREATURE_BODY_COLOR = 0x3fb8a0;
+export const CREATURE_EYE_COLOR = 0xffffff;
+
 // Distance in pixels, centre to centre, at which the creature turns to engage the whelp. Placeholder.
 export const CREATURE_ENGAGE_RANGE_PX = 48;
 

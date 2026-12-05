@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { CREATURE_SIZE } from "../config/creature";
+import { CREATURE_BODY_COLOR, CREATURE_EYE_COLOR, CREATURE_OUTLINE_COLOR, CREATURE_SIZE } from "../config/creature";
 import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
@@ -10,9 +10,9 @@ import { PALETTE } from "../config/theme";
 // (Academy and Trials 10: the boss). Swap this drawing (or the colours) to change the art; nothing else depends on it.
 const SPRITE_KEY = "creature-placeholder";
 const SPRITE_SIZE = CREATURE_SIZE;
-const OUTLINE_COLOR = 0x101a1c;
-const BODY_COLOR = 0x3fb8a0;
-const EYE_COLOR = 0xffffff;
+const OUTLINE_COLOR = CREATURE_OUTLINE_COLOR;
+const BODY_COLOR = CREATURE_BODY_COLOR;
+const EYE_COLOR = CREATURE_EYE_COLOR;
 
 // Above the ground and obstacles, below the whelp (10).
 const CREATURE_DEPTH = 9;

@@ -142,6 +142,10 @@ export class PauseMenu {
       }
     }
 
+    if (presses.hover && this.pages[this.tabIndex].hover?.(presses.hover.x, presses.hover.y)) {
+      this.dirty = true;
+    }
+
     const page = this.pages[this.tabIndex];
     // A scrollable page with no cursor of its own is scrolled by up and down, a line at a time.
     const scrollsWithKeys = (page.scrollText !== undefined || page.scroller !== undefined) && (page.cursorBand?.() ?? null) === null && this.scrollMax > 0;

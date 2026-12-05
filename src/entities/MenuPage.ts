@@ -100,6 +100,10 @@ export interface MenuPage {
   // Pages without clickable parts leave it out.
   click?(x: number, y: number): boolean;
 
+  // The mouse moving over a screen point, inside the page, on a frame it moved (MenuPresses.hover). Returns true when the page changed, so the menu
+  // redraws. A page puts its cursor there and never acts on it (Bestiary grid, REQ-BEST-3). Pages without a pointer cursor leave it out.
+  hover?(x: number, y: number): boolean;
+
   // --- Optional, for the Controls tab (controls-remap) ---
 
   // True when the page is driven by the device's default confirm, cancel, direction and tab bindings as well as its current ones (REQ-REMAP-5).
