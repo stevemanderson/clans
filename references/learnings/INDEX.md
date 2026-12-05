@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Art previewer](2026-12-05-art-previewer.md) — a Phaser-free dev page (`npm run art:preview`) outside the build, drawing the game's own whelp (`whelpRects`) and monster (`portraitFor`) and Aseprite sheets, with pure parse, check and subject modules · art, preview, aseprite, sheet, zoom
 - [Bestiary grid](2026-12-05-bestiary-grid.md) — a portrait grid with one `portraitFor` function for real art to replace, a page that keeps its text size and scrolls itself (grid graphics included) instead of shrinking, and a height reserved for the tallest entry · bestiary, menu, portrait, scroll, hover
 - [Chest detail panel](2026-12-05-chest-detail-panel.md) — the detail block sits under the bag at a fixed four lines, and menu hover is a shared `MenuPresses.hover` that only moves a cursor and fires on entering a new cell, never on a resting mouse · chest, menu, hover, input, layout
 - [Aim settings](2026-12-04-aim-settings.md) — an Aim tab per device kind: manual aim `while used` or `stay` (a `held` flag on the aim state), auto-turn, keyboard mouse hold; a pure rule argument with shared-rule defaults, saved under `clans.aim.<kind>`, plus a D-pad read from axes for pads with no D-pad buttons · aim, settings, menu, storage, gamepad, dpad
