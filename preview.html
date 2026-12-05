@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clans art previewer</title>
+    <style>
+      body { margin: 0; background: #0b0d12; color: #e8edf5; font: 14px monospace; display: flex; height: 100vh; }
+      #side { width: 300px; padding: 12px; box-sizing: border-box; overflow-y: auto; border-right: 1px solid #2c3450; }
+      #side h1 { font-size: 16px; margin: 0 0 12px; }
+      #side label { display: block; margin: 8px 0 2px; color: #9aa6c0; }
+      #side select, #side input[type="range"] { width: 100%; }
+      #side .row { display: flex; gap: 6px; margin-top: 6px; }
+      #side .check { display: block; margin: 2px 0; color: #e8edf5; }
+      #side button { background: #141826; color: #e8edf5; border: 1px solid #2c3450; padding: 4px 8px; font: inherit; cursor: pointer; }
+      #view { flex: 1; overflow: auto; padding: 12px; }
+      canvas { display: block; image-rendering: pixelated; }
+      #info { margin-top: 12px; line-height: 1.5; }
+      .warn { color: #f2a541; }
+      .error { color: #d9485f; }
+    </style>
+  </head>
+  <body>
+    <div id="side"></div>
+    <div id="view"><canvas id="stage"></canvas></div>
+    <script type="module" src="/src/preview/main.ts"></script>
+  </body>
+</html>

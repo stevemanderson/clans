@@ -88,3 +88,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Aim settings](aim-settings.md) — a pause-menu page to set how each player's manual aim behaves: stay or while used, auto-turn on or off, mouse hold time · completed
 - [Chest detail panel](chest-detail-panel.md) — the chest page shows an item's name and stats under the bag grid, and follows the mouse as well as the keys · completed
 - [Bestiary grid](bestiary-grid.md) — the Bestiary as a grid of monster portraits, with the selected monster's stats beside it · completed
+- [Art previewer](art-previewer.md) — a dev-only page, `npm run art:preview`, to check whelp stages, monsters and exported animated sheets at whole-number zoom · completed
