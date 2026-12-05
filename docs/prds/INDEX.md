@@ -19,6 +19,7 @@ Each series is built one slice at a time, in the order listed.
 - [Bestiary grid](bestiary-grid.md) — the Bestiary as a grid of monster portraits, with the selected monster's stats beside it · draft
 - [Art previewer](art-previewer.md) — a dev-only page, `npm run art:preview`, to check whelp stages, monsters and exported animated sheets at whole-number zoom · draft
 - [Trials from Tiled](trials-from-tiled.md) — lay out a Trial in Tiled and import it as checked Trial data with `npm run trials:import` · draft
+- [Inventory preview](inventory-preview.md) — the inventory page shows the whelp, in its clan's colours and stage, wearing what it has equipped · draft (future, after the art pipeline)
 
 ## Completed
 
