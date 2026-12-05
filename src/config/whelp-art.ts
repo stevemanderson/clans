@@ -1,83 +1,42 @@
-// The whelp's drawings and sizes (Growth stages PRD, REQ-10, REQ-11). No Phaser import. Placeholders drawn from the proportions of the
-// designer's sheet (growth-stages-male.png) until the real pixel art exists: a big head on a short body for a Welp, taller with a smaller
-// head for a Fledgling, tall and broad with long legs for an Integrum. Replace a drawing, or add a female one, here and nowhere else.
+// The whelp's art: which sheet each sex and stage uses, and the drawn size of each stage (Whelp art 01, REQ-WA-1 to REQ-WA-3). No Phaser import.
+// The art is the designer's: one exported sheet per stage and direction, `public/art/whelp/<stem>-walk-<dir>.png` and `.json` (the sources are the
+// `.aseprite` files in `art/whelp/`). Replace a sheet by overwriting its files, or add a female one in WHELP_DRAWINGS below.
 import type { Sex } from "./sex";
 
-// What a part is, which picks its colour: the clan's body colour, the clan's markings, or the eyes. The outline is drawn behind every part in the
-// player's join colour.
-export type PartRole = "body" | "marking" | "eye";
-
-// One rectangle of a drawing, as fractions (0 to 1) of the drawn box, so a drawing can be drawn at any size.
-export interface DrawnPart {
-  role: PartRole;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
+// A drawing is one stage's set of sheets, named by the stem of its files (`welp` for `welp-walk-down.png`).
 export interface DrawingDef {
   id: string;
-  parts: readonly DrawnPart[];
 }
 
-const body = (x: number, y: number, w: number, h: number): DrawnPart => ({ role: "body", x, y, w, h });
-const marking = (x: number, y: number, w: number, h: number): DrawnPart => ({ role: "marking", x, y, w, h });
-const eye = (x: number, y: number, w: number, h: number): DrawnPart => ({ role: "eye", x, y, w, h });
-
-export const DRAWINGS: readonly DrawingDef[] = [
-  {
-    id: "male-welp",
-    parts: [
-      body(0.2, 0, 0.6, 0.44), // a big head
-      body(0.3, 0.44, 0.4, 0.3), // a short body
-      body(0.1, 0.48, 0.18, 0.26), // stubby arms
-      body(0.72, 0.48, 0.18, 0.26),
-      body(0.3, 0.74, 0.16, 0.26), // short legs
-      body(0.54, 0.74, 0.16, 0.26),
-      marking(0.3, 0.6, 0.4, 0.1),
-      eye(0.3, 0.2, 0.12, 0.1),
-      eye(0.58, 0.2, 0.12, 0.1),
-    ],
-  },
-  {
-    id: "male-fledgling",
-    parts: [
-      body(0.25, 0, 0.5, 0.34),
-      body(0.3, 0.34, 0.4, 0.34),
-      body(0.1, 0.36, 0.18, 0.34),
-      body(0.72, 0.36, 0.18, 0.34),
-      body(0.3, 0.68, 0.16, 0.32),
-      body(0.54, 0.68, 0.16, 0.32),
-      marking(0.3, 0.5, 0.4, 0.08),
-      eye(0.32, 0.14, 0.1, 0.08),
-      eye(0.58, 0.14, 0.1, 0.08),
-    ],
-  },
-  {
-    id: "male-integrum",
-    parts: [
-      body(0.3, 0, 0.4, 0.26),
-      body(0.22, 0.26, 0.56, 0.36), // broad chest
-      body(0.04, 0.28, 0.2, 0.4), // thick arms
-      body(0.76, 0.28, 0.2, 0.4),
-      body(0.26, 0.62, 0.2, 0.38), // long legs
-      body(0.54, 0.62, 0.2, 0.38),
-      marking(0.36, 0.34, 0.28, 0.06), // the abdomen
-      marking(0.36, 0.46, 0.28, 0.06),
-      eye(0.34, 0.09, 0.1, 0.06),
-      eye(0.56, 0.09, 0.1, 0.06),
-    ],
-  },
-];
+export const DRAWINGS: readonly DrawingDef[] = [{ id: "welp" }, { id: "fledgling" }, { id: "integrum" }];
 
 // The drawing each sex uses for each stage, by stage id (config/stages.ts). Only the male drawings exist so far, so the female table is empty and
-// the male drawing stands in (REQ-10). Add a female entry for a stage and it is used at once.
+// the male drawing stands in. Add a female entry for a stage and it is used at once.
 export const WHELP_DRAWINGS: Readonly<Record<Sex, Readonly<Record<string, string>>>> = {
-  male: { welp: "male-welp", fledgling: "male-fledgling", integrum: "male-integrum" },
+  male: { welp: "welp", fledgling: "fledgling", integrum: "integrum" },
   female: {},
 };
 
-// The side of the drawn box, in pixels, by stage id (REQ-11). Welp is smallest and Integrum largest, as on the sheet. This is the drawn size
-// only: the hitbox and movement bound stay WHELP_SIZE (config/whelp.ts).
-export const STAGE_DRAW_SIZE_PX: Readonly<Record<string, number>> = { welp: 12, fledgling: 16, integrum: 20 };
+// The side of a stage's canvas, in pixels, by stage id: the designer's art is 32, 48 and 64 px square, a whelp two, three and four tiles wide. This
+// is the drawn size only: the hitbox and movement bound stay WHELP_SIZE (config/whelp.ts). The pixels are never scaled in the game.
+export const STAGE_DRAW_SIZE_PX: Readonly<Record<string, number>> = { welp: 32, fledgling: 48, integrum: 64 };
+
+// The four directions a sheet is drawn for, and how many frames each walk has. Only `down`, frame 0, is shown until Whelp art 02.
+export const WHELP_DIRECTIONS = ["down", "up", "left", "right"] as const;
+export type WhelpDirection = (typeof WHELP_DIRECTIONS)[number];
+export const WHELP_WALK_FRAMES = 4;
+
+// Where the exported sheets are served from, under the site root.
+export const WHELP_SHEET_DIR = "art/whelp";
+
+// The colours the designer drew with, by role (REQ-WA-4). The recolour finds these and swaps them for the clan's and the player's.
+export const SHEET_COLORS = {
+  outline: 0x00f8fb, // the cyan outline: the player's join colour
+  body: 0xd5c95e, // the brightest yellow: the clan colour
+  bodyShade: 0xada343, // the middle yellow: a darker shade of the clan colour
+  bodyDark: 0x918940, // the darkest yellow
+  marking: 0x543e25, // the brown of the ears: the clan's marking colour
+  markingDark: 0x3c281b,
+} as const;
+// How much of the colour is kept for each darker tone, worked out from the designer's own yellows and browns.
+export const SHADE_KEEP = { bodyShade: 0.81, bodyDark: 0.68, markingDark: 0.71 } as const;

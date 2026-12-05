@@ -9,6 +9,7 @@ import { CLANS } from "../src/config/clans";
 import { WHELP_COLORS } from "../src/config/players";
 import { STAGES } from "../src/config/stages";
 import { drawWhelpPreview, whelpRects } from "../src/entities/WhelpPreview";
+import { loadShippedSheets } from "./whelp-sheets-fixture";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -16,6 +17,7 @@ function check(name: string, ok: boolean, detail = ""): void {
   if (!ok) failures++;
 }
 
+loadShippedSheets();
 const example = readFileSync("art/example-sprite.json", "utf8");
 const parsed = parseSheet(example);
 check("REQ-PREV-9 the example sheet loads", parsed.ok);
@@ -74,10 +76,10 @@ check("with no sheets the placeholders are still listed", listSubjects().length 
 // Zoom.
 check("REQ-PREV-4 zoom accepts 1 to 8 only", [1, 4, 8].every(isZoom) && [0, 9, 2.5, NaN, "3"].every((z) => !isZoom(z)));
 
-// The whelp's rectangles: the outline in the join colour first, then the clan's colours.
+// The whelp's rectangles: the designer's frame recoloured to the clan's colours and the join colour.
 const clan = CLANS[0];
 const rects = whelpRects(clan.id, "female", "fledgling", 16, WHELP_COLORS[1]);
-check("REQ-PREV-3 outline rectangles first in the join colour, then the body in the clan colour", rects[0].color === WHELP_COLORS[1] && rects.some((r) => r.color === clan.color) && rects.length % 2 === 0);
+check("REQ-PREV-3 the sprite has the join colour and the clan colour, and no colour left from the sheet", rects.some((r) => r.color === WHELP_COLORS[1]) && rects.some((r) => r.color === clan.color) && !rects.some((r) => r.color === 0x00f8fb || r.color === 0xd5c95e));
 check("REQ-PREV-3 the female whelp draws the male drawing", JSON.stringify(rects) === JSON.stringify(whelpRects(clan.id, "male", "fledgling", 16, WHELP_COLORS[1])));
 
 // The lobby's preview draws the same rectangles as the previewer: a recording stand-in for Phaser's Graphics.
@@ -86,7 +88,7 @@ check("REQ-PREV-3 the female whelp draws the male drawing", JSON.stringify(rects
   let color = 0;
   const g = { fillStyle(c: number) { color = c; return g; }, fillRect(x: number, y: number, w: number, h: number) { calls.push({ color, x, y, w, h }); return g; } };
   drawWhelpPreview(g as never, 0, 0, 40, { clanId: CLANS[0].id, sex: "male", level: 1, outline: WHELP_COLORS[0] });
-  const body = whelpRects(CLANS[0].id, "male", "welp", 22, WHELP_COLORS[0]); // a 40 px box: inner 36, welp 12 of 20, so 22
+  const body = whelpRects(CLANS[0].id, "male", "welp", 18, WHELP_COLORS[0]); // a 40 px box: inner 36, welp 32 of 64, so 18
   // The first two calls are the frame; the rest are the whelp, offset by the box's padding.
   const drawn = calls.slice(2);
   const dx = drawn[0].x - body[0].x;

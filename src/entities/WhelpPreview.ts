@@ -4,7 +4,9 @@ import { PALETTE } from "../config/theme";
 import type { Sex } from "../config/sex";
 import { findClan } from "../state/clans";
 import { stageForLevel } from "../state/stage";
-import { drawingFor, drawSizeFor, partRects } from "../state/whelpArt";
+import { drawingFor, drawSizeFor } from "../state/whelpArt";
+import { whelpFrame } from "../state/whelp-sheets";
+import { frameRects, recolour } from "../state/whelp-recolour";
 
 export interface WhelpLook {
   clanId: string;
@@ -14,7 +16,6 @@ export interface WhelpLook {
   outline: number;
 }
 
-const EYE_COLOR = 0xffffff;
 const FRAME_PX = 1;
 
 export interface WhelpRect {
@@ -25,17 +26,14 @@ export interface WhelpRect {
   color: number;
 }
 
-// The rectangles of a whelp's drawing in order, for a drawn box `drawn` pixels wide: every part's outline in the join colour first, then the parts
-// in the clan's colours. No Phaser is used, so the lobby preview and the art previewer (preview.html) draw from this one place. A clan that is
-// missing throws.
+// The rectangles of a whelp's drawing for a drawn box `drawn` pixels wide: the walk-down pose (frame 0) of its sheet, recoloured to the clan and the
+// join colour, shrunk or grown to the box (state/whelp-recolour.ts). No Phaser is used, so the lobby preview and the art previewer (preview.html)
+// draw from this one place. A clan that is missing, or a sheet that is not loaded, throws.
 export function whelpRects(clanId: string, sex: Sex, stageId: string, drawn: number, outline: number): WhelpRect[] {
   const clan = findClan(clanId);
-  const parts = partRects(drawingFor(sex, stageId), drawn);
-  const fill: Record<string, number> = { body: clan.color, marking: clan.marking, eye: EYE_COLOR };
-  return [
-    ...parts.map((p) => ({ x: p.x - 1, y: p.y - 1, w: p.w + 2, h: p.h + 2, color: outline })),
-    ...parts.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, color: fill[p.role] })),
-  ];
+  const frame = whelpFrame(drawingFor(sex, stageId).id, "down", 0);
+  const pixels = recolour(frame.rgba, { body: clan.color, marking: clan.marking, outline });
+  return frameRects(pixels, frame.size, drawn);
 }
 
 // A framed box with a whelp in it (UI theme 02, REQ-5), drawn from the same drawing and colours the game uses, at the stage its level gives, scaled to

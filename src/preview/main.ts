@@ -9,6 +9,7 @@ import { WHELP_COLORS } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { drawSizeFor } from "../state/whelpArt";
 import { whelpRects } from "../entities/WhelpPreview";
+import { loadWhelpSheets } from "../art/loadWhelpSheets";
 import { portraitFor } from "../state/portrait";
 import { STAGES } from "../config/stages";
 import { checkSheet, sheetInfo } from "../state/art-check";
@@ -294,7 +295,14 @@ for (const s of subjects) {
     images.set(s.pngUrl, img);
   }
 }
-build();
-draw();
-state.shownAt = performance.now();
-requestAnimationFrame(tick);
+// The whelp is drawn from the game's own sheets (public/art/whelp), so they load before the page draws anything.
+loadWhelpSheets(import.meta.env.BASE_URL)
+  .then(() => {
+    build();
+    draw();
+    state.shownAt = performance.now();
+    requestAnimationFrame(tick);
+  })
+  .catch((error: unknown) => {
+    document.body.textContent = error instanceof Error ? error.message : String(error);
+  });

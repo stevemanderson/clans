@@ -1,5 +1,5 @@
 // Which drawing and size a whelp is drawn with (Growth stages PRD, REQ-10, REQ-11). Pure functions with no Phaser import.
-import { DRAWINGS, DrawingDef, PartRole, STAGE_DRAW_SIZE_PX, WHELP_DRAWINGS } from "../config/whelp-art";
+import { DRAWINGS, DrawingDef, STAGE_DRAW_SIZE_PX, WHELP_DRAWINGS } from "../config/whelp-art";
 import { DEFAULT_SEX, Sex } from "../config/sex";
 import { STAGES, StageDef } from "../config/stages";
 
@@ -47,26 +47,4 @@ export function validateArt(
       }
     }
   }
-}
-
-// A rectangle of a drawing in whole pixels, inside a texture of `size` by `size`.
-export interface PixelPart {
-  role: PartRole;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-// The drawing's parts in whole pixels for a texture `size` wide. A one-pixel margin is left all round for the outline, which is drawn one pixel
-// outside each part. Every part is at least one pixel.
-export function partRects(drawing: DrawingDef, size: number): PixelPart[] {
-  const inner = size - 2;
-  return drawing.parts.map((p) => {
-    const x0 = 1 + Math.round(p.x * inner);
-    const y0 = 1 + Math.round(p.y * inner);
-    const x1 = 1 + Math.round((p.x + p.w) * inner);
-    const y1 = 1 + Math.round((p.y + p.h) * inner);
-    return { role: p.role, x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
-  });
 }

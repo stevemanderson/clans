@@ -4,6 +4,7 @@ import { StartScene } from "./scenes/StartScene";
 import { LobbyScene } from "./scenes/LobbyScene";
 import { startTouchControls } from "./input/TouchControls";
 import { CSS, FONT_FAMILY } from "./config/theme";
+import { loadWhelpSheets } from "./art/loadWhelpSheets";
 
 // The on-screen controls exist before the first scene, so the touch device is there from the lobby on (mobile-touch-controls REQ-2).
 startTouchControls();
@@ -35,4 +36,19 @@ function startGame(): Phaser.Game {
   });
 }
 
-void loadFont().then(startGame);
+// The whelp's sheets load before the first scene (Whelp art 01, REQ-WA-2). A missing or wrong one stops the game and says which.
+async function start(): Promise<void> {
+  await loadFont();
+  try {
+    await loadWhelpSheets(import.meta.env.BASE_URL);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const box = document.getElementById("game") ?? document.body;
+    box.textContent = message;
+    box.style.cssText += "color:#ffb4b4;font:16px monospace;padding:16px;white-space:pre-wrap;";
+    throw error;
+  }
+  startGame();
+}
+
+void start();

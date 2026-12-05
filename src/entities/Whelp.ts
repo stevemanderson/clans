@@ -2,18 +2,19 @@ import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE } from "../config/whelp";
 import type { Sex } from "../config/sex";
-import { drawingFor, drawSizeFor, partRects } from "../state/whelpArt";
+import { drawingFor, drawSizeFor } from "../state/whelpArt";
+import { whelpFrame } from "../state/whelp-sheets";
+import { recolour } from "../state/whelp-recolour";
 import { stageForLevel } from "../state/stage";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { BagStack, Inventory } from "../state/inventory";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
-// Placeholder sprite: the drawing for the whelp's sex and stage (config/whelp-art.ts), in the clan's colour with its markings, an outline in the
-// player's join colour, and two eyes (Clans 01, REQ-126; Growth stages, REQ-10, REQ-11). Swap the drawings (or the colours) to change the art.
-// It is drawn larger as the whelp grows, but the hitbox stays WHELP_SIZE.
-const SPRITE_KEY_PREFIX = "whelp-placeholder-";
-const EYE_COLOR = 0xffffff;
+// The sprite: the designer's sheet for the whelp's sex and stage (config/whelp-art.ts, Whelp art 01), recoloured to the clan's body and markings and
+// the player's join colour. It stands on the hitbox: the sprite's bottom centre is the bottom centre of the WHELP_SIZE box, and the art is drawn at
+// its own size (32, 48 or 64 px) and never scaled. Until Whelp art 02 it shows the walk-down pose, frame 0.
+const SPRITE_KEY_PREFIX = "whelp-sheet-";
 
 // The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
 // whelps of the same clan are still told apart (REQ-126).
@@ -26,9 +27,11 @@ export interface WhelpColors {
 // Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
 const WHELP_DEPTH = 10;
 // The effect glow (Status effects 02, REQ-118): a square of the effect's colour this many pixels wider than the sprite on
-// each side, just behind it, as on creatures (entities/Creature.ts). Above creatures (9), below the whelp.
+// each side of the hitbox (not of the much larger art), just behind the whelp, as on creatures (entities/Creature.ts). Above creatures (9), below it.
 const GLOW_PX = 2;
 const GLOW_DEPTH = WHELP_DEPTH - 0.5;
+// The sprite's feet are the bottom of the hitbox: its origin is its bottom centre, this far below the whelp's position.
+const FEET_OFFSET = WHELP_SIZE / 2;
 // How long a flash lasts, in milliseconds.
 const FLASH_MS = 150;
 
@@ -81,7 +84,7 @@ export class Whelp {
       x: tile.col * TILE_SIZE + TILE_SIZE / 2,
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
-    this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key).setDepth(WHELP_DEPTH);
+    this.sprite = scene.add.image(this.position.x, this.position.y + FEET_OFFSET, this.looks.key).setOrigin(0.5, 1).setDepth(WHELP_DEPTH);
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -95,7 +98,7 @@ export class Whelp {
     this.glow.setPosition(Math.round(this.position.x), Math.round(this.position.y));
     if (color !== this.glowColor) {
       this.glowColor = color;
-      const half = this.looks.size / 2 + GLOW_PX;
+      const half = WHELP_SIZE / 2 + GLOW_PX;
       this.glow.clear();
       this.glow.fillStyle(color, 1);
       this.glow.fillRect(-half, -half, half * 2, half * 2);
@@ -127,7 +130,7 @@ export class Whelp {
   // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.
   respawnAt(point: Vec2): void {
     this.position = { ...point };
-    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
   }
 
   // A downed whelp is off the map until it respawns (REQ-35): its sprite is hidden, and it neither moves nor is drawn.
@@ -141,35 +144,27 @@ export class Whelp {
   move(dir: Vec2, dtSec: number, isBlocked: Blocked, speedFactor = 1): void {
     // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
     this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats) * speedFactor, dtSec, this.bounds, isBlocked);
-    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
   }
 }
 
-// One texture per drawing, size and set of colours, made the first time a whelp is drawn so. Returns the texture key and its side.
+// One texture per drawing and set of colours, made the first time a whelp is drawn so from frame 0 of the walk-down sheet, with the designer's colours
+// swapped for the whelp's. Returns the texture key and its side.
 function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number): { key: string; size: number } {
   const stageId = stageForLevel(level).id;
   const drawing = drawingFor(sex, stageId);
   const size = drawSizeFor(stageId);
-  const key = `${SPRITE_KEY_PREFIX}${drawing.id}-${size}-${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
+  const key = `${SPRITE_KEY_PREFIX}${drawing.id}-down-0-${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
   if (scene.textures.exists(key)) {
     return { key, size };
   }
-
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  const parts = partRects(drawing, size);
-  const fill: Record<string, number> = { body: colors.body, marking: colors.marking, eye: EYE_COLOR };
-
-  // The outline first, one pixel outside every part, then the parts in the order the drawing lists them.
-  g.fillStyle(colors.outline, 1);
-  for (const p of parts) {
-    g.fillRect(p.x - 1, p.y - 1, p.w + 2, p.h + 2);
+  const frame = whelpFrame(drawing.id, "down", 0);
+  const canvas = scene.textures.createCanvas(key, size, size);
+  if (!canvas) {
+    throw new Error(`Could not make the whelp texture ${key}.`);
   }
-  for (const p of parts) {
-    g.fillStyle(fill[p.role], 1);
-    g.fillRect(p.x, p.y, p.w, p.h);
-  }
-
-  g.generateTexture(key, size, size);
-  g.destroy();
+  const pixels = recolour(frame.rgba, colors);
+  canvas.context.putImageData(new ImageData(pixels, size, size), 0, 0);
+  canvas.refresh();
   return { key, size };
 }

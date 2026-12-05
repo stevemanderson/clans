@@ -89,3 +89,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Chest detail panel](chest-detail-panel.md) — the chest page shows an item's name and stats under the bag grid, and follows the mouse as well as the keys · completed
 - [Bestiary grid](bestiary-grid.md) — the Bestiary as a grid of monster portraits, with the selected monster's stats beside it · completed
 - [Art previewer](art-previewer.md) — a dev-only page, `npm run art:preview`, to check whelp stages, monsters and exported animated sheets at whole-number zoom · completed
+- [Whelp art 01: Real sheets, recoloured and sized](whelp-art-01-sheets.md) — the designer's whelp sheets loaded at 32, 48 and 64 px, recoloured to the clan and join colour, standing on the hitbox · completed
