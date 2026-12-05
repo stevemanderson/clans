@@ -20,6 +20,10 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `npm run preview`: serve the production build.
 - `npm test`: `scripts/run-tests.mjs` bundles every `tests/*.test.ts` with esbuild (it comes from Vite) and runs each under Node (pure state only, no Phaser). A new suite is a new file in `tests/`, with nothing to register. It prints only failures and one summary line, and exits 1 on any failure. `npm test -- skill minion` runs only the suites whose file name contains a word, and `npm test -- --verbose` prints every suite's full output.
 
+## Art previewer
+
+`npm run art:preview` starts the dev server and opens `preview.html`, a developer page (not in `vite build` or `dist/`, and nothing the game loads imports it) that shows any whelp stage, any monster and any Aseprite export in `art/` at zoom 1 to 8, with a pixel grid, the 16 px tile, the hitbox and the anchor. The page is `src/preview/main.ts`, plain canvas and DOM. It draws the whelp through `whelpRects` in `src/entities/WhelpPreview.ts` (the lobby's own drawing) and a monster through `portraitFor`. The pure parts are `src/state/art-sheet.ts` (reading a hash- or array-style export and playing a tag), `src/state/art-check.ts` (the warnings: frame sides a multiple of 8, one frame size, `idle` and `walk` tags, tags in range) and `src/state/art-subjects.ts` (the subject list and the zoom). To add a sheet, drop the export's `.json` and `.png` under `art/` and reload. `art/example-sprite.*` is drawn by `node scripts/make-example-sheet.mjs`.
+
 ## Release to the cluster
 
 The game runs at `clans.arbres.home` (home network only) from the `clans` namespace. The arbres repo defines it in `jsonnet/applications/clans/` and `argo-apps/clans/`.
