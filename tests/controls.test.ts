@@ -109,6 +109,9 @@ const ACTIONS: ActionName[] = ["up", "down", "left", "right", "attack", "skill",
   check("a click in the keyboard frame reaches the menu", menuPresses(keyboard).click?.x === 40);
   check("a gamepad frame reaches the menu with no click", menuPresses(gamepad).click === null);
   check("a gamepad frame still reaches the menu with its presses", menuPresses(gamepad).tabNext);
+  // Chest detail panel REQ-CHEST-6: the hover point comes from the frame, and is null without one.
+  check("a hover point in the frame reaches the menu", menuPresses({ ...keyboard, pointerHover: { x: 7, y: 9 } }).hover?.y === 9);
+  check("a frame with no hover gives none", menuPresses(keyboard).hover === null && menuPresses(gamepad).hover === null && menuPresses(null).hover === null);
   check("a lost device presses nothing", !menuPresses(null).tabNext && menuPresses(null).click === null);
 }
 

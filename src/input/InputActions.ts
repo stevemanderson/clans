@@ -41,6 +41,9 @@ export interface DeviceFrame {
   // The screen point of a click this frame: a mouse click on the keyboard device, a tap on the touch device, and nothing
   // for a pad (controls-standard REQ-6, mobile-touch-controls REQ-3, REQ-10).
   pointerPressed: Vec2 | null;
+  // The screen point of the mouse on a frame where it moved over the canvas, on the keyboard device only. Null on every other device
+  // and when the pointer has not moved, so a mouse left resting never overrides the keys in a menu (chest-detail-panel REQ-CHEST-5, -6).
+  pointerHover: Vec2 | null;
   // Presses of this device's default navigation controls (the direction, confirm, cancel and tab bindings in the table) whatever its
   // layout is, so a Controls page that a bad layout has left without a key can still be driven (controls-remap REQ-REMAP-5).
   fixedPressed: ReadonlySet<ActionName>;
@@ -203,7 +206,7 @@ export class InputActions {
     this.mouseHoldSec = stepMouseHold(this.mouseHoldSec, aimSettings.get("keyboard").mouseHoldSec, mouse, moved, buttonDown, this.scene.game.loop.delta / 1000);
     const pointerWorld = this.mouseHoldSec > 0 ? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y) : null;
 
-    this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld));
+    this.record(KEYBOARD_DEVICE, this.keyboardSource(mouse, pointer, pointerWorld, mouse && moved ? { x: pointer.x, y: pointer.y } : null));
     this.click = null;
     this.keyPresses = [];
 
@@ -254,7 +257,7 @@ export class InputActions {
   }
 
   // The keyboard and the mouse (the mouse is the keyboard device's pointer).
-  private keyboardSource(mouse: boolean, pointer: Phaser.Input.Pointer, pointerWorld: Phaser.Math.Vector2 | null): Part {
+  private keyboardSource(mouse: boolean, pointer: Phaser.Input.Pointer, pointerWorld: Phaser.Math.Vector2 | null, hover: Vec2 | null): Part {
     const down = new Set<ActionName>((Object.keys(this.keys) as ActionName[]).filter((name) => this.keyboardHeld(name)));
     if (mouse && pointer.leftButtonDown()) {
       down.add("attack");
@@ -268,6 +271,7 @@ export class InputActions {
       stickAim: null,
       pointer: pointerWorld ? { x: pointerWorld.x, y: pointerWorld.y } : null,
       pointerPressed: this.click,
+      pointerHover: hover,
       down,
       fixedDown: new Set(KEY_NAV_ACTIONS.filter((name) => this.fixedKeys[name]?.some((key) => key.isDown))),
       raw: this.firstFrame ? [] : this.keyPresses.map((name) => ({ kind: "key", name })),
@@ -302,7 +306,7 @@ export class InputActions {
         return index !== null && held.has(index);
       }),
     );
-    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, down, fixedDown, raw };
+    return { move, stickAim: this.stickAim(pad), pointer: null, pointerPressed: null, pointerHover: null, down, fixedDown, raw };
   }
 
   // The on-screen controls: a move stick through the same dead zone as a pad's, buttons (ATTACK also aims by a drag), and a tap on the canvas.
@@ -312,7 +316,7 @@ export class InputActions {
     for (const dir of pushedDirections(move)) {
       down.add(dir);
     }
-    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, down, fixedDown: down, raw: [] };
+    return { move, stickAim: stickAimDirection(reading.aim, STICK_DEAD_ZONE), pointer: null, pointerPressed: this.tap, pointerHover: null, down, fixedDown: down, raw: [] };
   }
 
   private keyboardHeld(action: ActionName): boolean {

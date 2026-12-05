@@ -419,7 +419,7 @@ export class AcademyScene extends Phaser.Scene {
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
     this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0, effects: NO_EFFECTS, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
-    this.chestContext = { chest: [], bag: [] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
+    this.chestContext = { chest: [], bag: [], clan: CLANS[0] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
     this.shopContext = { member: null, shop: this.shop }; // Set to the opener's member and clan when the shop opens (REQ-104).
     this.shopPage = new ShopPage(this, this.shopContext);
@@ -646,6 +646,7 @@ export class AcademyScene extends Phaser.Scene {
     this.chestOwner = owner;
     this.chestContext.chest = owner.whelp.chest;
     this.chestContext.bag = owner.whelp.inventory.bag;
+    this.chestContext.clan = owner.clan;
     this.chest.openChest();
   }
 

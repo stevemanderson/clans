@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, CHEST_CELLS, CHEST_COLS, CHEST_ROWS } from "../config/items";
-import { CELL_EM, chestPageFontPx, chestPageRows, DETAIL_GAP_EM, GUTTER_PX, PAD_EM, ROW_EM } from "../state/chestLayout";
+import { CELL_EM, CHEST_DETAIL_LINES, chestPageFitFontPx, DETAIL_GAP_EM, DETAIL_LINE_EM, GUTTER_PX, PAD_EM, ROW_EM } from "../state/chestLayout";
+import { itemGearLines } from "../state/totals";
+import type { Clan } from "../config/clans";
 import { BagStack, itemTypeOf, moveStack } from "../state/inventory";
 import { MenuPresses, nearestInDirection, Point, Rect, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, positionCellLabels } from "./CellGrid";
@@ -17,8 +19,6 @@ const NO_ROOM_TEXT = "No room";
 // Layout in units of the menu's font size, so the page scales with the text, as the inventory page's does (PRD 16).
 // The sizes that set the panel's height, and the font that makes it fit the screen, are in state/chestLayout.ts.
 const COLUMN_GAP_EM = 0.8; // Between the chest grid and the bag.
-// The taller grid sets the page's height, so a chest shorter than the bag still has room for the bag.
-const GRID_ROWS = chestPageRows(CHEST_ROWS, BAG_ROWS);
 const CELL_GAP_PX = 2;
 const MIN_CELL_PX = 16;
 
@@ -34,6 +34,8 @@ const CURSOR_POINTS: Point[] = [
 export interface ChestContext {
   chest: (BagStack | null)[];
   bag: (BagStack | null)[];
+  // The opener's clan, so a weapon's Attack line includes the clan's bonus, as the inventory page's does (Chest detail panel, REQ-CHEST-2).
+  clan: Clan;
 }
 
 // The chest page (Academy and Trials 05, REQ-79): the owner's 12 by 12 chest grid and 6 by 6 bag side by side,
@@ -55,6 +57,8 @@ export class ChestPage {
   private readonly detail: Phaser.GameObjects.Text;
   private isOpen = false;
   private cursor = 0;
+  // The cell the pointer last hovered, so small jitter inside one cell does not take the cursor back from the keys.
+  private hoverCell = -1;
   private noRoom = false;
   private width = 0;
   private height = 0;
@@ -95,6 +99,7 @@ export class ChestPage {
   openChest(): void {
     this.isOpen = true;
     this.cursor = 0;
+    this.hoverCell = -1;
     this.noRoom = false;
     this.dirty = true;
     this.setVisible(true);
@@ -117,6 +122,10 @@ export class ChestPage {
   frame(presses: MenuPresses): boolean {
     if (!this.isOpen) {
       return false;
+    }
+    // The pointer moving over a cell puts the cursor there and moves nothing (Chest detail panel, REQ-CHEST-5).
+    if (presses.hover) {
+      this.hover(presses.hover.x, presses.hover.y);
     }
     if (presses.click) {
       this.click(presses.click.x, presses.click.y);
@@ -148,6 +157,22 @@ export class ChestPage {
   private move(dir: Point): void {
     this.noRoom = false;
     this.cursor = nearestInDirection(this.cursor, CURSOR_POINTS, dir);
+  }
+
+  private hover(x: number, y: number): void {
+    const chestCell = tabAt(x, y, this.chestRects);
+    const bagCell = chestCell >= 0 ? -1 : tabAt(x, y, this.bagRects);
+    const cell = chestCell >= 0 ? chestCell : bagCell >= 0 ? CHEST_CELLS + bagCell : -1;
+    if (cell !== this.hoverCell) {
+      this.hoverCell = cell;
+    } else {
+      return;
+    }
+    if (cell >= 0 && cell !== this.cursor) {
+      this.cursor = cell;
+      this.noRoom = false;
+      this.dirty = true;
+    }
   }
 
   // A click on a cell moves the cursor there and moves its stack, as a confirm press would (PRD 16's click rule).
@@ -189,12 +214,13 @@ export class ChestPage {
     for (const t of [...this.chestLabels, ...this.chestCounts, ...this.bagLabels, ...this.bagCounts]) {
       t.setFontSize(fontPx);
     }
-    this.detail.setFontSize(fontPx).setText(this.describe());
-
     const chestW = CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX;
     const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
+    // The detail block is the bag grid's width and a fixed number of lines (REQ-CHEST-1, REQ-CHEST-7).
+    this.detail.setFontSize(fontPx).setWordWrapWidth(bagW, true).setMaxLines(CHEST_DETAIL_LINES).setText(this.describe());
     const width = chestW + this.colGap() + bagW;
-    const height = GRID_ROWS * this.rowH + this.detailGap() + this.detail.height;
+    const bagHeight = BAG_ROWS * this.rowH + this.detailGap() + CHEST_DETAIL_LINES * Math.ceil(fontPx * DETAIL_LINE_EM);
+    const height = Math.max(CHEST_ROWS * this.rowH, bagHeight);
     return { width, height };
   }
 
@@ -202,7 +228,7 @@ export class ChestPage {
     this.chestRects = cellGridRects(x, y, CHEST_COLS, CHEST_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     const bagX = x + CHEST_COLS * this.cell + (CHEST_COLS - 1) * CELL_GAP_PX + this.colGap();
     this.bagRects = cellGridRects(bagX, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
-    this.detail.setPosition(x, y + GRID_ROWS * this.rowH + this.detailGap());
+    this.detail.setPosition(bagX, y + BAG_ROWS * this.rowH + this.detailGap());
 
     positionCellLabels(this.chestRects, this.chestLabels, this.chestCounts);
     positionCellLabels(this.bagRects, this.bagLabels, this.bagCounts);
@@ -230,7 +256,7 @@ export class ChestPage {
     this.backdrop.fillStyle(BACKDROP_COLOR, BACKDROP_ALPHA).fillRect(0, 0, w, h);
 
     // Shrinks the font, and every length with it, until the panel fits the screen's height (REQ-79 edge cases).
-    const fontPx = chestPageFontPx(w, h, GRID_ROWS);
+    const fontPx = chestPageFitFontPx(w, h, CHEST_ROWS, BAG_ROWS);
     const pad = Math.round(fontPx * PAD_EM);
     const maxPanelW = w - GUTTER_PX * 2;
     const innerMaxW = maxPanelW - pad * 2;
@@ -255,7 +281,7 @@ export class ChestPage {
     }
   }
 
-  // The line under the grids: what the cursor is on, or "No room" after a move that could not fit anywhere.
+  // The block under the bag grid: what the cursor is on and its stats, or "No room" after a move that could not fit anywhere.
   private describe(): string {
     if (this.noRoom) {
       return NO_ROOM_TEXT;
@@ -268,7 +294,9 @@ export class ChestPage {
       return EMPTY_CELL_TEXT;
     }
     const stackable = itemTypeOf(stack.item).stackMax > 1;
-    return stackable ? `${stack.item.name} x${stack.count}` : stack.item.name;
+    const name = stackable ? `${stack.item.name} x${stack.count}` : stack.item.name;
+    const stats = itemGearLines(stack.item, this.context.clan).join(", ");
+    return stats ? `${name}\n${stats}` : name;
   }
 
   private colGap(): number {

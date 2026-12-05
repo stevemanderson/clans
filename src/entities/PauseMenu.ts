@@ -20,7 +20,7 @@ const TAB_MIN_FONT_PX = 9;
 // A page too big for the panel is scaled down, to this floor at most.
 const CONTENT_MIN_FONT_PX = 8;
 
-const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null };
+const NO_PRESSES: MenuPresses = { tabPrev: false, tabNext: false, up: false, down: false, left: false, right: false, confirm: false, cancel: false, click: null, hover: null };
 
 function mergePresses(a: MenuPresses, b: MenuPresses): MenuPresses {
   return {
@@ -33,6 +33,7 @@ function mergePresses(a: MenuPresses, b: MenuPresses): MenuPresses {
     confirm: a.confirm || b.confirm,
     cancel: a.cancel || b.cancel,
     click: a.click,
+    hover: a.hover ?? b.hover,
   };
 }
 

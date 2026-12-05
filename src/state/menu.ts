@@ -13,10 +13,12 @@ export interface MenuPresses {
   confirm: boolean;
   cancel: boolean;
   click: Point | null;
+  // Where the mouse is, on a frame it moved (keyboard device only), else null. A page may put its cursor there, never act on it.
+  hover: Point | null;
 }
 
 // The menu's presses for one device's frame. A null frame (a device that has gone) presses nothing.
-export function menuPresses(frame: { pressed: ReadonlySet<ActionName>; pointerPressed: Point | null } | null): MenuPresses {
+export function menuPresses(frame: { pressed: ReadonlySet<ActionName>; pointerPressed: Point | null; pointerHover?: Point | null } | null): MenuPresses {
   const has = (action: ActionName): boolean => frame?.pressed.has(action) ?? false;
   return {
     tabPrev: has("tabPrev"),
@@ -28,6 +30,7 @@ export function menuPresses(frame: { pressed: ReadonlySet<ActionName>; pointerPr
     confirm: has("confirm"),
     cancel: has("cancel"),
     click: frame?.pointerPressed ?? null,
+    hover: frame?.pointerHover ?? null,
   };
 }
 
