@@ -15,6 +15,10 @@ Each series is built one slice at a time, in the order listed.
 - [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
+- [Chest detail panel](chest-detail-panel.md) — the chest page shows an item's name and stats under the bag grid, and follows the mouse as well as the keys · draft
+- [Bestiary grid](bestiary-grid.md) — the Bestiary as a grid of monster portraits, with the selected monster's stats beside it · draft
+- [Art previewer](art-previewer.md) — a dev-only page, `npm run art:preview`, to check whelp stages, monsters and exported animated sheets at whole-number zoom · draft
+- [Trials from Tiled](trials-from-tiled.md) — lay out a Trial in Tiled and import it as checked Trial data with `npm run trials:import` · draft
 
 ## Completed
 
