@@ -1,7 +1,6 @@
 # PRD: Bestiary grid
 
-Status: draft. 2026-12-05
-
+Status: completed. 2026-12-05
 ### Problem
 The Bestiary is one long scrolling list of text. Nothing shows what a monster looks like, and finding one means scrolling past every other monster's stats.
 
@@ -13,7 +12,7 @@ The Bestiary is a grid of monster portraits. The player picks one and its stats 
 - **Designer (Steve):** replaces a portrait when real monster art exists, in one place.
 
 ### Product Fit
-Builds on the Bestiary ([PRD 12](completed/academy-poc-12-bestiary-menu.md)) and its unseen rule ([PRD 12b](completed/academy-poc-12b-bestiary-unseen.md)). It uses the cell grid the inventory and chest pages share and the hover input added by [Chest detail panel](completed/chest-detail-panel.md), which must be merged first.
+Builds on the Bestiary ([PRD 12](academy-poc-12-bestiary-menu.md)) and its unseen rule ([PRD 12b](academy-poc-12b-bestiary-unseen.md)). It uses the cell grid the inventory and chest pages share and the hover input added by [Chest detail panel](chest-detail-panel.md), which must be merged first.
 
 ### User Journeys Affected
 Opening the pause menu's Bestiary tab.
