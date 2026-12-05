@@ -519,6 +519,7 @@ export class AcademyScene extends Phaser.Scene {
     // responds only to that device (REQ-36), and only one of them is ever open at once.
     if (this.updateMenu() || this.updateChest() || this.updateShop()) {
       this.interruptSkills();
+      this.whelps.forEach((w) => w.stand());
       this.actions.setMenuOpen(true);
       return;
     }
@@ -917,6 +918,7 @@ export class AcademyScene extends Phaser.Scene {
         // An unplugged joystick leaves its whelp in place (REQ-37), and ends any charge it had (Clan skills 01, REQ-141).
         p.skill = interruptSkill(p.skill);
         p.charge.hide();
+        p.whelp.stand();
         continue;
       }
       // The skill's charge steps first: a whelp that charges or has a ready skill is rooted this frame (Clan skills 01, REQ-136, REQ-138).
@@ -925,6 +927,8 @@ export class AcademyScene extends Phaser.Scene {
       const rooted = isCharging(p.skill);
       if (!fx.stalled && !rooted) {
         p.whelp.move(frame.move, dtSec, this.whelpBlocked, fx.speedFactor);
+      } else {
+        p.whelp.stand();
       }
       // One aim for every device: a manual aim (a stick, a drag on ATTACK, or the mouse while it is in use), else the nearest creature
       // in reach, else the way the whelp moves (shared-one-button-combat REQ-1). While a skill charges the move input steers instead,

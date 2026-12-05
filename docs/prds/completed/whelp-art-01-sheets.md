@@ -5,7 +5,7 @@ Status: completed. 2026-12-05
 The whelp is a stack of coloured rectangles drawn in code (`config/whelp-art.ts`). The designer has now drawn the real whelp: a 4-frame walk in four directions at three stage sizes. Nothing in the game loads it, and the drawing is fixed yellow with a cyan outline, while the game colours every whelp by its clan (body, markings) and its player (outline).
 
 ### Goal
-The whelp is drawn from the designer's sheets at each stage's real canvas (Welp 32 px, Fledgling 48 px, Integrum 64 px), recoloured to its clan and join colour, standing on its hitbox as the rectangles did. This slice shows one still frame, the walk-down pose; [Whelp art 02](../whelp-art-02-walking.md) makes it face and walk.
+The whelp is drawn from the designer's sheets at each stage's real canvas (Welp 32 px, Fledgling 48 px, Integrum 64 px), recoloured to its clan and join colour, standing on its hitbox as the rectangles did. This slice shows one still frame, the walk-down pose; [Whelp art 02](whelp-art-02-walking.md) makes it face and walk.
 
 ### Users & Roles
 - **Player:** sees the real whelp in the game, in their clan's colours and their own outline colour.

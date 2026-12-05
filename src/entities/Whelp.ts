@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE } from "../config/whelp";
+import { WHELP_WALK_FRAMES, WhelpDirection } from "../config/whelp-art";
+import { facingFor, walkFrame, whelpSpriteKey } from "../state/whelpWalk";
 import type { Sex } from "../config/sex";
 import { drawingFor, drawSizeFor } from "../state/whelpArt";
 import { whelpFrame } from "../state/whelp-sheets";
@@ -13,8 +15,7 @@ import type { GridSize, TileCoord } from "../state/obstacles";
 
 // The sprite: the designer's sheet for the whelp's sex and stage (config/whelp-art.ts, Whelp art 01), recoloured to the clan's body and markings and
 // the player's join colour. It stands on the hitbox: the sprite's bottom centre is the bottom centre of the WHELP_SIZE box, and the art is drawn at
-// its own size (32, 48 or 64 px) and never scaled. Until Whelp art 02 it shows the walk-down pose, frame 0.
-const SPRITE_KEY_PREFIX = "whelp-sheet-";
+// its own size (32, 48 or 64 px) and never scaled. It faces the way it last moved and plays its walk by distance walked (Whelp art 02).
 
 // The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
 // whelps of the same clan are still told apart (REQ-126).
@@ -49,6 +50,13 @@ export class Whelp {
   private glowColor: number | null = null;
   // The texture the sprite shows now, so a change of stage swaps it once.
   private looks: { key: string; size: number };
+  // The way the whelp faces (down at the start and after a respawn) and the distance in pixels it has walked since it last stood still.
+  private facing: WhelpDirection = "down";
+  private walked = 0;
+  // What the sprite shows now, so a frame that changes none of it does no work and makes no string.
+  private shownStage = "";
+  private shownFacing: WhelpDirection = "down";
+  private shownFrame = -1;
   private readonly sex: Sex;
   private readonly colors: WhelpColors;
   private flashTimer: Phaser.Time.TimerEvent | null = null;
@@ -77,7 +85,7 @@ export class Whelp {
     this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
     this.sex = sex;
     this.colors = colors;
-    this.looks = ensureSpriteTexture(scene, colors, sex, stats.level);
+    this.looks = ensureSpriteTexture(scene, colors, sex, stats.level, this.facing, 0);
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
     this.position = {
@@ -105,15 +113,28 @@ export class Whelp {
     }
   }
 
-  // Swaps the sprite when the level has taken the whelp into a new stage, so it grows in play (REQ-11). Cheap enough to call every frame.
+  // Shows the right sheet and frame for the stage, the facing and the distance walked, swapping the texture only when it changes. It runs every
+  // frame, so it also grows the whelp into a new stage (Growth stages, REQ-11) and keeps its facing and walk step across the change (REQ-WB-5).
   syncLook(): void {
-    const next = ensureSpriteTexture(this.sprite.scene, this.colors, this.sex, this.stats.level);
+    const stageId = stageForLevel(this.stats.level).id;
+    const frameNo = walkFrame(this.walked);
+    if (stageId === this.shownStage && this.facing === this.shownFacing && frameNo === this.shownFrame) {
+      return;
+    }
+    this.shownStage = stageId;
+    this.shownFacing = this.facing;
+    this.shownFrame = frameNo;
+    const next = ensureSpriteTexture(this.sprite.scene, this.colors, this.sex, this.stats.level, this.facing, frameNo);
     if (next.key !== this.looks.key) {
       this.looks = next;
       this.sprite.setTexture(next.key);
-      // The glow is drawn at the old size, so it is redrawn at the new one.
-      this.glowColor = null;
     }
+  }
+
+  // The whelp is not walking this frame (stalled, rooted, in a menu, down): it shows its idle pose, frame 0, and its step starts again.
+  stand(): void {
+    this.walked = 0;
+    this.syncLook();
   }
 
   // A brief flash in `color` when the whelp is healed (Support magic 01, REQ-SUP-5).
@@ -131,11 +152,14 @@ export class Whelp {
   respawnAt(point: Vec2): void {
     this.position = { ...point };
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
+    this.facing = "down";
+    this.stand();
   }
 
   // A downed whelp is off the map until it respawns (REQ-35): its sprite is hidden, and it neither moves nor is drawn.
   setDown(down: boolean): void {
     this.sprite.setVisible(!down);
+    this.stand();
   }
 
   // Moves the whelp one frame in the direction given (each axis -1 to 1), stopping at the map boundary
@@ -143,28 +167,46 @@ export class Whelp {
   // `speedFactor` slows it while frozen (Status effects 02, REQ-118).
   move(dir: Vec2, dtSec: number, isBlocked: Blocked, speedFactor = 1): void {
     // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
-    this.position = nextPosition(this.position, dir, moveSpeedPx(this.stats) * speedFactor, dtSec, this.bounds, isBlocked);
+    const before = this.position;
+    this.position = nextPosition(before, dir, moveSpeedPx(this.stats) * speedFactor, dtSec, this.bounds, isBlocked);
     this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
+    // The facing and the walk follow where the whelp really went, so a whelp pushing on a wall stands still, and one sliding along it faces the slide
+    // (Whelp art 02, REQ-WB-1, REQ-WB-3).
+    const step = { x: this.position.x - before.x, y: this.position.y - before.y };
+    const distance = Math.hypot(step.x, step.y);
+    if (distance > 0) {
+      this.facing = facingFor(step, this.facing);
+      this.walked += distance;
+    } else {
+      this.walked = 0;
+    }
+    this.syncLook();
   }
 }
 
-// One texture per drawing and set of colours, made the first time a whelp is drawn so from frame 0 of the walk-down sheet, with the designer's colours
-// swapped for the whelp's. Returns the texture key and its side.
-function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number): { key: string; size: number } {
+// One texture per drawing, direction, frame and set of colours, made the first time a whelp is drawn so from the sheet, with the designer's colours
+// swapped for the whelp's. The first ask for a direction makes all of its frames, so a step never makes a texture mid-walk. Returns the texture key
+// and its side.
+function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number, direction: WhelpDirection, frameNo: number): { key: string; size: number } {
   const stageId = stageForLevel(level).id;
   const drawing = drawingFor(sex, stageId);
   const size = drawSizeFor(stageId);
-  const key = `${SPRITE_KEY_PREFIX}${drawing.id}-down-0-${[colors.body, colors.marking, colors.outline].map((c) => c.toString(16)).join("-")}`;
+  const key = whelpSpriteKey(drawing.id, direction, frameNo, colors);
   if (scene.textures.exists(key)) {
     return { key, size };
   }
-  const frame = whelpFrame(drawing.id, "down", 0);
-  const canvas = scene.textures.createCanvas(key, size, size);
-  if (!canvas) {
-    throw new Error(`Could not make the whelp texture ${key}.`);
+  for (let f = 0; f < WHELP_WALK_FRAMES; f++) {
+    const frameKey = whelpSpriteKey(drawing.id, direction, f, colors);
+    if (scene.textures.exists(frameKey)) {
+      continue;
+    }
+    const canvas = scene.textures.createCanvas(frameKey, size, size);
+    if (!canvas) {
+      throw new Error(`Could not make the whelp texture ${frameKey}.`);
+    }
+    const pixels = recolour(whelpFrame(drawing.id, direction, f).rgba, colors);
+    canvas.context.putImageData(new ImageData(pixels, size, size), 0, 0);
+    canvas.refresh();
   }
-  const pixels = recolour(frame.rgba, colors);
-  canvas.context.putImageData(new ImageData(pixels, size, size), 0, 0);
-  canvas.refresh();
   return { key, size };
 }

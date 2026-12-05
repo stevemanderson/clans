@@ -1,9 +1,8 @@
 # PRD: Whelp art 02: Facing and walking
 
-Status: draft. 2026-12-05
-
+Status: completed. 2026-12-05
 ### Problem
-After [Whelp art 01](completed/whelp-art-01-sheets.md) the whelp shows one still pose. The designer drew a four-frame walk for each of four directions, and the game uses none of them.
+After [Whelp art 01](whelp-art-01-sheets.md) the whelp shows one still pose. The designer drew a four-frame walk for each of four directions, and the game uses none of them.
 
 ### Goal
 The whelp faces the way it moves and plays its walk as it goes, standing still on the idle pose when it stops.
@@ -19,12 +18,12 @@ None change.
 
 ### Scope
 In scope: a facing rule, a frame-by-distance rule, drawing the right sheet and frame, and keeping both through a stage change.
-Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (the [Brute](brute-art.md) reuses the frame rule from here).
+Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (the [Brute](../brute-art.md) reuses the frame rule from here).
 
 ### Requirements
 - **REQ-WB-1:** A pure function `facingFor(move, previous)` returns `down`, `up`, `left` or `right` from the frame's movement direction: the larger axis wins, an exact tie keeps `previous`, and no movement keeps `previous`. A new whelp faces `down`, as the aim does (`state/aim.ts`).
 - **REQ-WB-2:** A pure function `walkFrame(distancePx)` returns the frame, 0 to 3, from the distance walked: a new frame every `WALK_FRAME_PX` (a constant in `config/whelp.ts`, placeholder 6 px) cycling through the 4 frames. The whelp keeps the distance it has walked.
-- **REQ-WB-3:** While the whelp is not moving this frame (no input, blocked on every axis, down, or in a menu) it shows frame 0 of its facing, the idle pose, and the distance walked resets. A whelp that is moving but fully blocked by a wall counts as not moving.
+- **REQ-WB-3:** While the whelp is not moving this frame (no input, blocked on every axis, down, stalled or charging a skill, its pad unplugged, or in a menu) it shows frame 0 of its facing, the idle pose, and the distance walked resets. Moving is judged by where the whelp really went after collision, so a whelp pushing on a wall stands still, and one sliding along a wall faces the slide.
 - **REQ-WB-4:** The whelp shows the sheet for its stage and facing at that frame, recoloured as in slice 01 and cached by the same key plus direction and frame. All four directions and four frames of each stage are checked at startup (slice 01 REQ-WA-2).
 - **REQ-WB-5:** A stage change keeps the facing and the frame, so a whelp does not snap to idle on level-up. A respawn faces `down`.
 - **REQ-WB-6:** The facing follows movement only, not the aim or the attack. (See Open Questions.)
@@ -51,7 +50,7 @@ Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (
 - `WALK_FRAME_PX` of 6 px is a guess. The walk speed is 6 px per speed point, so a Welp at base speed steps about every 0.3 to 0.5 s. To tune by eye.
 
 ### Where to start
-- `src/entities/Whelp.ts:131` `move()` is where the direction and the new position are known; keep the facing and distance there. `Whelp.ts:106` `syncLook` already swaps texture on a stage change; extend its key to direction and frame.
+- `src/entities/Whelp.ts` `move()` is where the direction and the new position are known; keep the facing and distance there. `Whelp.ts:106` `syncLook` already swaps texture on a stage change; extend its key to direction and frame.
 - New pure functions in `src/state/` (a `whelpWalk.ts` file) with `tests/whelp-walk.test.ts`. Model: `src/state/aim.ts` (its facing default) and `tests/stage.test.ts`.
 - `src/config/whelp.ts`: add `WALK_FRAME_PX` beside `WHELP_PX_PER_SPEED_POINT`.
 - The texture cache and recolour are from slice 01; add direction and frame to its key.

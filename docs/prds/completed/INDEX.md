@@ -90,3 +90,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Bestiary grid](bestiary-grid.md) — the Bestiary as a grid of monster portraits, with the selected monster's stats beside it · completed
 - [Art previewer](art-previewer.md) — a dev-only page, `npm run art:preview`, to check whelp stages, monsters and exported animated sheets at whole-number zoom · completed
 - [Whelp art 01: Real sheets, recoloured and sized](whelp-art-01-sheets.md) — the designer's whelp sheets loaded at 32, 48 and 64 px, recoloured to the clan and join colour, standing on the hitbox · completed
+- [Whelp art 02: Facing and walking](whelp-art-02-walking.md) — the whelp faces the way it moves and plays its four-frame walk by distance walked · completed

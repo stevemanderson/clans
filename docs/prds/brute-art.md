@@ -12,7 +12,7 @@ The Brute is drawn from that sheet, walks as it moves, and turns to face the way
 - **Player:** meets the real Brute in its Trials. **Designer:** adds art for the next monster by the same steps.
 
 ### Product Fit
-The first monster art and the pattern for the rest, following the pixel rules in `references/documents/stack.md`: one pixel density, a bigger creature gets a bigger canvas, art anchored at the bottom centre, hitbox kept separate. It follows [Whelp art 01](completed/whelp-art-01-sheets.md) and [Whelp art 02](whelp-art-02-walking.md) and reuses 02's frame-by-distance rule.
+The first monster art and the pattern for the rest, following the pixel rules in `references/documents/stack.md`: one pixel density, a bigger creature gets a bigger canvas, art anchored at the bottom centre, hitbox kept separate. It follows [Whelp art 01](completed/whelp-art-01-sheets.md) and [Whelp art 02](completed/whelp-art-02-walking.md) and reuses 02's frame-by-distance rule.
 
 The game already has a separate monster called Drupal (a cyan placeholder that freezes whoever hits it). This art is the Brute's. The `drupal` type is not changed here and keeps its placeholder until it has its own art.
 
