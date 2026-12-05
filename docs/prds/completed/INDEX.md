@@ -86,3 +86,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [UI theme 01: Pixel font, shared theme and panels](ui-theme-01-font-and-panels.md) — one bundled pixel font, one theme module and bevelled panels for every menu and screen, with no change to content · completed
 - [UI theme 02: Rows, columns and the start and lobby screens](ui-theme-02-rows-and-screens.md) — row highlights, label and value columns, a colour hierarchy, and panels for the start screen and lobby · completed
 - [Aim settings](aim-settings.md) — a pause-menu page to set how each player's manual aim behaves: stay or while used, auto-turn on or off, mouse hold time · completed
+- [Chest detail panel](chest-detail-panel.md) — the chest page shows an item's name and stats under the bag grid, and follows the mouse as well as the keys · completed

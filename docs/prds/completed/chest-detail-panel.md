@@ -1,7 +1,6 @@
 # PRD: Chest detail panel
 
-Status: draft. 2026-12-05
-
+Status: completed. 2026-12-05
 ### Problem
 On the chest page the only thing that says what an item is, is one line of text, "Empty cell" or an item name, under the chest grid on the left. It shows no stats, so a player cannot tell a Sword from a Pike before moving it. It also changes only when the cursor moves with keys, so pointing at an item with the mouse tells them nothing.
 
@@ -12,7 +11,7 @@ Whatever the cursor or the mouse is on, in the chest or the bag, the page shows 
 - **Players:** decide what to take from or leave in the chest, on keyboard, pad, touch or mouse.
 
 ### Product Fit
-Finishes the chest ([Academy and Trials 05](completed/academy-and-trials-05-chest.md)). It reuses the inventory page's stats text ([Weapon stats](completed/academy-poc-17-weapon-stats.md), [Status effects 03](completed/status-effects-03-armour-resistances.md)), so one item reads the same everywhere.
+Finishes the chest ([Academy and Trials 05](academy-and-trials-05-chest.md)). It reuses the inventory page's stats text ([Weapon stats](academy-poc-17-weapon-stats.md), [Status effects 03](status-effects-03-armour-resistances.md)), so one item reads the same everywhere.
 
 ### User Journeys Affected
 Opening the chest and moving items between it and the bag. A hover step is added: the cursor follows the mouse, and only a click moves a stack.
