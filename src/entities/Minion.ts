@@ -4,7 +4,7 @@ import { MINION_FADE_SEC, MINION_GLOW_COLOR } from "../config/minion";
 import { bodyOpacity } from "../state/body";
 import type { MinionState } from "../state/minion";
 import type { EnemyArt } from "../config/enemy-types";
-import { creatureTextureKey, FEET_OFFSET } from "./Creature";
+import { creatureTextureKey } from "./Creature";
 import { PALETTE } from "../config/theme";
 
 // A raised minion (Raise Dead 03, REQ-186): its type's sprite with a pale mint glow behind it, so it reads as raised and not wild, and a
@@ -35,10 +35,8 @@ export class MinionView {
     this.scene = scene;
     this.art = state.type.art;
     const key = creatureTextureKey(scene, state.type);
-    // A type with art stands on the bottom of its hitbox, as a creature does (Drupal art, REQ-DR-6).
-    this.sprite = this.art
-      ? scene.add.image(state.position.x, state.position.y + FEET_OFFSET, key).setOrigin(0.5, 1).setDepth(MINION_DEPTH)
-      : scene.add.image(state.position.x, state.position.y, key).setDepth(MINION_DEPTH);
+    // A type with art is centred on its position, as a creature is (Drupal art, REQ-DR-5, REQ-DR-6).
+    this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(MINION_DEPTH);
     const half = CREATURE_SIZE / 2 + GLOW_PX;
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH);
     this.glow.fillStyle(MINION_GLOW_COLOR, 1);
@@ -52,9 +50,9 @@ export class MinionView {
     const x = Math.round(state.position.x);
     const y = Math.round(state.position.y);
     const alpha = bodyOpacity(state, MINION_FADE_SEC);
-    this.sprite.setPosition(x, this.art ? y + FEET_OFFSET : y).setAlpha(alpha);
+    this.sprite.setPosition(x, y).setAlpha(alpha);
     this.glow.setPosition(x, y).setAlpha(alpha);
-    const top = this.art ? y + FEET_OFFSET - this.art.size : y - CREATURE_SIZE / 2;
+    const top = y - (this.art ? this.art.size : CREATURE_SIZE) / 2;
     this.bar.setPosition(x - BAR_WIDTH / 2, top - BAR_GAP - BAR_HEIGHT).setAlpha(alpha);
     this.drawBar(state.hp, state.maxHp);
   }

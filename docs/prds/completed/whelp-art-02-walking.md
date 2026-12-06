@@ -47,7 +47,7 @@ Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (
 
 ### Open Questions
 - Should the whelp face its aim while attacking? Assumed no. It needs a swing pose to look right, and none is drawn.
-- `WALK_FRAME_PX` of 6 px is a guess. The walk speed is 6 px per speed point, so a Welp at base speed steps about every 0.3 to 0.5 s. To tune by eye.
+- `WALK_FRAME_PX` of 6 px: the walk speed is 6 px per speed point, so a Welp at base speed (60 px/s) steps every 100 ms, the frame time of the designer's sheets. Settled after a live check; a faster whelp steps faster, a frozen one slower.
 
 ### Where to start
 - `src/entities/Whelp.ts` `move()` is where the direction and the new position are known; keep the facing and distance there. `Whelp.ts:106` `syncLook` already swaps texture on a stage change; extend its key to direction and frame.

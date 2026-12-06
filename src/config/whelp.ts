@@ -17,5 +17,5 @@ export const WHELP_SIZE = 12;
 export const WHELP_PX_PER_SPEED_POINT = 6;
 
 // The distance in pixels the whelp walks for each frame of its four-frame walk (Whelp art 02, REQ-WB-2). The frame follows distance, not time, so a
-// frozen, hasted or slow whelp steps at its own pace. Placeholder, to be tuned by eye.
+// frozen, hasted or slow whelp steps at its own pace. 6 px is 100 ms a frame at the base speed of 60 px/s, the frame time the designer drew the walk with.
 export const WALK_FRAME_PX = 6;

@@ -36,8 +36,6 @@ const HIT_FLASH_MS = 90;
 // lightning both green, so the colour sits around the sprite instead of over it.
 const GLOW_PX = 2;
 const GLOW_DEPTH = CREATURE_DEPTH - 0.5;
-// A sprite with art has its origin at its bottom centre, this far below the creature's position: the bottom of its hitbox.
-export const FEET_OFFSET = CREATURE_SIZE / 2;
 
 // The creature's drawn position and hit feedback. The rules live in state/creature.ts; this only shows them.
 export class Creature {
@@ -64,7 +62,8 @@ export class Creature {
     const key = creatureTextureKey(scene, state.type);
     if (this.art) {
       this.frameKeys = monsterTextureKeys(scene, this.art);
-      this.sprite = scene.add.image(state.position.x, state.position.y + FEET_OFFSET, key).setOrigin(0.5, 1).setDepth(CREATURE_DEPTH);
+      // The art is centred on the creature's position, so the hitbox is at the centre of the drawing.
+      this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     } else {
       this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     }
@@ -81,16 +80,14 @@ export class Creature {
     const y = Math.round(state.position.y);
     if (this.art) {
       this.stepArt(state);
-      this.sprite.setPosition(x, y + FEET_OFFSET);
-    } else {
-      this.sprite.setPosition(x, y);
     }
+    this.sprite.setPosition(x, y);
     this.sprite.setVisible(!state.defeated);
     this.bar.setVisible(!state.defeated);
     if (!state.defeated) {
       // The bar is positioned with the creature, so it follows every move; only a change in HP redraws it.
       // The bar sits above the drawn art, not above the much smaller hitbox.
-      const top = this.art ? y + FEET_OFFSET - this.art.size : y - CREATURE_SIZE / 2;
+      const top = y - (this.art ? this.art.size : CREATURE_SIZE) / 2;
       this.bar.setPosition(x - BAR_WIDTH / 2, top - BAR_GAP - BAR_HEIGHT);
       this.drawBar(state.hp, state.type.maxHp);
     }

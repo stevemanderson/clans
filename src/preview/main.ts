@@ -159,6 +159,8 @@ interface Figure {
   height: number;
   // Game pixels, where the hitbox is, as a size (0 for none).
   hitbox: number;
+  // True when the hitbox is at the centre of the drawing (a monster with art), not on the ground line.
+  hitboxCentred?: boolean;
   paint: (x: number, y: number) => void; // x, y: the figure's top-left, in game pixels
 }
 
@@ -187,6 +189,7 @@ function figuresFor(s: Subject): Figure[] {
       width: s.type.art?.size ?? CREATURE_SIZE,
       height: s.type.art?.size ?? CREATURE_SIZE,
       hitbox: CREATURE_SIZE,
+      hitboxCentred: s.type.art !== undefined,
       paint: (x, y) => {
         // The Bestiary's own drawing, at its own size in a cell with a two-pixel margin.
         const drawn = s.type.art?.size ?? CREATURE_SIZE;
@@ -243,7 +246,7 @@ function draw(): void {
     }
     if (state.guides.hitbox && f.hitbox > 0) {
       ctx.strokeStyle = "#d9485f";
-      ctx.strokeRect(Math.round((cx - f.hitbox / 2) * z) + 0.5, Math.round((ground - f.hitbox) * z) + 0.5, f.hitbox * z - 1, f.hitbox * z - 1);
+      ctx.strokeRect(Math.round((cx - f.hitbox / 2) * z) + 0.5, Math.round((f.hitboxCentred ? ground - f.height / 2 - f.hitbox / 2 : ground - f.hitbox) * z) + 0.5, f.hitbox * z - 1, f.hitbox * z - 1);
     }
     if (state.guides.anchor) {
       ctx.fillStyle = "#ffffff";

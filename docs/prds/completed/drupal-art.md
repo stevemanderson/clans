@@ -11,7 +11,7 @@ The Drupal is drawn from that sheet, walks as it moves, and turns to face the wa
 - **Player:** meets the real Drupal in its Trials. **Designer:** adds art for the next monster by the same steps.
 
 ### Product Fit
-The first monster art and the pattern for the rest, following the pixel rules in `references/documents/stack.md`: one pixel density, a bigger creature gets a bigger canvas, art anchored at the bottom centre, hitbox kept separate. It follows [Whelp art 01](whelp-art-01-sheets.md) and [Whelp art 02](whelp-art-02-walking.md) and reuses 02's frame-by-distance rule.
+The first monster art and the pattern for the rest, following the pixel rules in `references/documents/stack.md`: one pixel density, a bigger creature gets a bigger canvas, art anchored at the bottom centre for a whelp, hitbox kept separate. A monster's hitbox is at the centre of its drawing (REQ-DR-5). It follows [Whelp art 01](whelp-art-01-sheets.md) and [Whelp art 02](whelp-art-02-walking.md) and reuses 02's frame-by-distance rule.
 
 The Brute, the boss of several Trials, keeps its purple placeholder until it has its own art. This art changes nothing about the Drupal's stats or its freeze ability.
 
@@ -27,7 +27,7 @@ Out of scope: other monsters, attack and hurt animations, and changing the Drupa
 - **REQ-DR-2:** An enemy type may name art: an optional field on `EnemyType` with the sheet key and the frame size. A type with no art keeps its placeholder exactly as now. The drupal names its sheet. The sheet is checked at startup like the whelp's (missing file, wrong frame size or frame count fail with the file named); a type that names a missing sheet fails startup. The drupal keeps its `color`, which other code still uses.
 - **REQ-DR-3:** A creature of a type with art shows that sheet's frame, picked by the whelp's pure frame-by-distance rule (Whelp art 02, `walkFrame`) over the distance the creature has walked, with the monster's own step length in config. A creature that is not moving shows frame 0.
 - **REQ-DR-4:** The drawing faces left, so a creature heading right is drawn flipped; heading left, or any other way, it is drawn as drawn. A creature that stops keeps its last facing. The flip is a horizontal flip of the sprite, not a second sheet.
-- **REQ-DR-5:** The sprite's origin is its bottom centre, placed at the bottom centre of the creature's hitbox. `CREATURE_SIZE` (12 px), the creature's movement, contact and engage ranges, and the health bar's position rule do not change. The health bar sits above the drawn art, not above the hitbox. (Open Questions.)
+- **REQ-DR-5:** The sprite is centred on the creature's position, so the creature's hitbox is at the centre of its drawing (the first build stood the art on the hitbox's bottom; the designer asked for the centre). `CREATURE_SIZE` (12 px), the creature's movement, contact and engage ranges, and the health bar's position rule do not change. The health bar sits above the drawn art, not above the hitbox. (Open Questions.)
 - **REQ-DR-6:** A defeated Drupal's lingering body and a raised Drupal minion use the same art (frame 0, facing left), by the existing body and minion code, so no creature drawn from a type with art falls back to the placeholder.
 - **REQ-DR-7:** In the Bestiary, a seen Drupal's portrait is the real art (frame 0) fitted to the cell, with no smoothing (each target pixel takes the commonest colour of the art pixels it covers, as the whelp's previews do, because a cell is smaller than the 48 px art); an unseen one is the same shape in the silhouette colour, with its `?`. Other types keep their coloured portrait. `portraitFor` stays the single place that decides.
 - **REQ-DR-8:** The effect glow and the hit flash still show on a Drupal, sized to the hitbox plus the glow margin as for the whelp (slice 01 REQ-WA-8).
@@ -45,7 +45,7 @@ Out of scope: other monsters, attack and hurt animations, and changing the Drupa
 - REQ-DR-2: a test of the validation function: the shipped sheet passes; a type naming a missing sheet and a wrong frame size fail naming the type and file; the test that keeps creature code from naming one monster still passes (`tests/monsters.test.ts`).
 - REQ-DR-3: the shared `walkFrame` test covers the creature's step length; manual check that a roaming Drupal animates and a standing one shows frame 0.
 - REQ-DR-4: a test of the pure facing rule (heading right flips, left does not, no move keeps the last); manual check.
-- REQ-DR-5: manual check that contact, engage and reach distances are unchanged and the feet sit on the hitbox bottom.
+- REQ-DR-5: manual check that contact, engage and reach distances are unchanged and the hitbox is at the centre of the drawing.
 - REQ-DR-6: manual check: defeat a Drupal and raise one as a minion.
 - REQ-DR-7: manual check of the Bestiary before and after seeing a Drupal; `tests/bestiary-grid.test.ts` still passes.
 - REQ-DR-8: manual check with a poisoned and a frozen Drupal.

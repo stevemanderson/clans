@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CREATURE_SIZE } from "../config/creature";
 import { Body, bodyOpacity } from "../state/body";
-import { creatureTextureKey, FEET_OFFSET } from "./Creature";
+import { creatureTextureKey } from "./Creature";
 
 // A defeated creature's body (Raise Dead 01, REQ-164): the creature's sprite, dimmed and flattened, with no bar and no glow.
 // Placeholder art; nothing else depends on it.
@@ -20,10 +20,10 @@ export class BodyView {
   constructor(scene: Phaser.Scene, body: Body) {
     const key = creatureTextureKey(scene, body.type);
     // The sprite's centre sits at the creature's centre, then sinks half the height it lost, so the body lies on the ground it fell on. A type with
-    // art (frame 0, facing left) is flattened on its feet, at the bottom of the hitbox.
+    // art (frame 0, facing left) is flattened on its feet, at the bottom of its drawing, which is half its size below the hitbox at the centre.
     const dropPx = (CREATURE_SIZE * (1 - FLAT_SCALE)) / 2;
     const sprite = body.type.art
-      ? scene.add.image(Math.round(body.position.x), Math.round(body.position.y) + FEET_OFFSET, key).setOrigin(0.5, 1)
+      ? scene.add.image(Math.round(body.position.x), Math.round(body.position.y) + body.type.art.size / 2, key).setOrigin(0.5, 1)
       : scene.add.image(Math.round(body.position.x), Math.round(body.position.y + dropPx), key);
     this.sprite = sprite.setDepth(BODY_DEPTH).setScale(1, FLAT_SCALE).setTint(BODY_TINT);
     this.objects = [this.sprite];
