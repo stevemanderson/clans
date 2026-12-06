@@ -7,7 +7,7 @@
 - `WHELP_DRAWINGS` and `drawingFor` keep their shape; a drawing is now only a sheet stem (`welp`, `fledgling`, `integrum`), so the male fallback, `validateArt`, the previewer's subject list and their tests carry over. The generated rectangle drawings and `partRects` are gone.
 - The sprite's origin is its bottom centre, placed at the hitbox's bottom (`FEET_OFFSET`). The effect glow is sized to the hitbox plus `GLOW_PX`, not to the much larger art.
 - `whelpRects` (used by the lobby preview and the previewer) now shrinks or grows the recoloured frame by taking the commonest opaque colour of the source pixels each target pixel covers, so a one-pixel outline survives a shrink. A preview box is smaller than the art, so previews are not a whole-number scale.
-- The exports in `public/art/whelp` were written by a script in Aseprite's JSON array format, because Aseprite was not available. Only the Welp's down walk is the designer's own drawing; the other eleven are stand-ins in its palette and are replaced by overwriting the two files.
+- The exports in `public/art/whelp` were written by a script in Aseprite's JSON array format, because Aseprite was not available. Only the Welp's down walk is the designer's own drawing; the other eleven are stand-ins in its palette and are replaced by overwriting the two files. A second pass redrew the left and right sheets of all three stages as real profiles (a muzzle with a nose, a short tail, a wider body and legs with toes that stride, left mirrored from right); the Welp's up view is still the designer's down drawing with the face removed.
 
 **Patterns introduced:**
 - `recolour`, `shade` and `frameRects` in `src/state/whelp-recolour.ts`, all pure over RGBA bytes.
