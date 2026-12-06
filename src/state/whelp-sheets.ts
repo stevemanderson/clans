@@ -23,8 +23,8 @@ export function sheetUrl(stem: string, extension: "json" | "png", base = ""): st
 
 // What is wrong with one sheet's exported JSON (an Aseprite export in array form), or "" if it is fine: it must be readable, hold at least
 // WHELP_WALK_FRAMES frames, and every frame must be `size` pixels square, laid side by side on one row.
-export function sheetProblem(stem: string, json: unknown, size: number): string {
-  const file = `${WHELP_SHEET_DIR}/${stem}.json`;
+export function sheetProblem(stem: string, json: unknown, size: number, dir: string = WHELP_SHEET_DIR): string {
+  const file = `${dir}/${stem}.json`;
   const frames = (json as { frames?: unknown } | null)?.frames;
   if (!Array.isArray(frames)) {
     return `${file} is not an Aseprite JSON export in array form (no frames list).`;
@@ -50,6 +50,11 @@ export function setWhelpFrames(stem: string, frames: readonly WhelpFrame[]): voi
 
 export function clearWhelpFrames(): void {
   store.clear();
+}
+
+// One frame of any loaded sheet by its stem, or undefined (monster sheets use this too: state/monster-sheets.ts).
+export function storedFrame(stem: string, frame: number): WhelpFrame | undefined {
+  return store.get(stem)?.[frame];
 }
 
 // One frame of a drawing's walk in a direction. A sheet that was not loaded throws, naming it.

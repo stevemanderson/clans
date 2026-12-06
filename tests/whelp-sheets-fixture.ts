@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { requiredSheets, setWhelpFrames, WhelpFrame } from "../src/state/whelp-sheets";
+import { requiredMonsterSheets, setMonsterFrames } from "../src/state/monster-sheets";
 import { WHELP_WALK_FRAMES } from "../src/config/whelp-art";
 
 export interface Png {
@@ -78,4 +79,25 @@ export function loadShippedSheets(root = "public/art/whelp"): string[] {
     stems.push(stem);
   }
   return stems;
+}
+
+// Reads every monster sheet the enemy types name into the store.
+export function loadShippedMonsterSheets(root = "public/art/monsters"): string[] {
+  const sheets: string[] = [];
+  for (const { sheet, size } of requiredMonsterSheets()) {
+    const json = JSON.parse(readFileSync(`${root}/${sheet}.json`, "utf8")) as { frames: { frame: { x: number; y: number } }[] };
+    const png = readPng(`${root}/${sheet}.png`);
+    const frames: WhelpFrame[] = [];
+    for (let i = 0; i < WHELP_WALK_FRAMES; i++) {
+      const { x, y } = json.frames[i].frame;
+      const rgba = new Uint8ClampedArray(size * size * 4);
+      for (let row = 0; row < size; row++) {
+        rgba.set(png.rgba.subarray(((y + row) * png.width + x) * 4, ((y + row) * png.width + x + size) * 4), row * size * 4);
+      }
+      frames.push({ size, rgba });
+    }
+    setMonsterFrames(sheet, frames);
+    sheets.push(sheet);
+  }
+  return sheets;
 }

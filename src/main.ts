@@ -5,6 +5,7 @@ import { LobbyScene } from "./scenes/LobbyScene";
 import { startTouchControls } from "./input/TouchControls";
 import { CSS, FONT_FAMILY } from "./config/theme";
 import { loadWhelpSheets } from "./art/loadWhelpSheets";
+import { loadMonsterSheets } from "./art/loadMonsterSheets";
 
 // The on-screen controls exist before the first scene, so the touch device is there from the lobby on (mobile-touch-controls REQ-2).
 startTouchControls();
@@ -40,7 +41,7 @@ function startGame(): Phaser.Game {
 async function start(): Promise<void> {
   await loadFont();
   try {
-    await loadWhelpSheets(import.meta.env.BASE_URL);
+    await Promise.all([loadWhelpSheets(import.meta.env.BASE_URL), loadMonsterSheets(import.meta.env.BASE_URL)]);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const box = document.getElementById("game") ?? document.body;

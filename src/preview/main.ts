@@ -10,6 +10,7 @@ import { WHELP_SIZE } from "../config/whelp";
 import { drawSizeFor } from "../state/whelpArt";
 import { whelpRects } from "../entities/WhelpPreview";
 import { loadWhelpSheets } from "../art/loadWhelpSheets";
+import { loadMonsterSheets } from "../art/loadMonsterSheets";
 import { portraitFor } from "../state/portrait";
 import { STAGES } from "../config/stages";
 import { checkSheet, sheetInfo } from "../state/art-check";
@@ -130,7 +131,8 @@ function build(): void {
     const drawn = drawSizeFor(s.stageId);
     info.append(el("div", { textContent: `Drawn ${drawn} by ${drawn}. Hitbox ${WHELP_SIZE} by ${WHELP_SIZE}.${s.fallback ? " The male drawing stands in." : ""}` }));
   } else if (s.kind === "monster") {
-    info.append(el("div", { textContent: `Drawn ${CREATURE_SIZE} by ${CREATURE_SIZE}. Hitbox ${CREATURE_SIZE} by ${CREATURE_SIZE}.` }));
+    const drawn = s.type.art?.size ?? CREATURE_SIZE;
+    info.append(el("div", { textContent: `Drawn ${drawn} by ${drawn}. Hitbox ${CREATURE_SIZE} by ${CREATURE_SIZE}.` }));
   }
   side.append(info);
 }
@@ -182,13 +184,14 @@ function figuresFor(s: Subject): Figure[] {
   }
   if (s.kind === "monster") {
     return [{
-      width: CREATURE_SIZE,
-      height: CREATURE_SIZE,
+      width: s.type.art?.size ?? CREATURE_SIZE,
+      height: s.type.art?.size ?? CREATURE_SIZE,
       hitbox: CREATURE_SIZE,
       paint: (x, y) => {
-        // The Bestiary's own drawing, at a scale of 1 in a cell with no margin.
-        const p = portraitFor(s.type, new Set([s.type.id]), { width: CREATURE_SIZE + 4, height: CREATURE_SIZE + 4 });
-        const margin = (CREATURE_SIZE + 4 - CREATURE_SIZE) / 2;
+        // The Bestiary's own drawing, at its own size in a cell with a two-pixel margin.
+        const drawn = s.type.art?.size ?? CREATURE_SIZE;
+        const p = portraitFor(s.type, new Set([s.type.id]), { width: drawn + 4, height: drawn + 4 });
+        const margin = 2;
         for (const r of p.rects) rectPx(x + r.x / p.scale - margin, y + r.y / p.scale - margin, r.width / p.scale, r.height / p.scale, r.color);
       },
     }];
@@ -296,7 +299,7 @@ for (const s of subjects) {
   }
 }
 // The whelp is drawn from the game's own sheets (public/art/whelp), so they load before the page draws anything.
-loadWhelpSheets(import.meta.env.BASE_URL)
+Promise.all([loadWhelpSheets(import.meta.env.BASE_URL), loadMonsterSheets(import.meta.env.BASE_URL)])
   .then(() => {
     build();
     draw();

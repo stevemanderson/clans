@@ -3,6 +3,15 @@
 // Values are the blob's current numbers, which are placeholders to be tuned in playtesting.
 import type { ReactiveAbility } from "./reactive";
 
+// A type's real art (Drupal art, REQ-DR-2): its sheet, `public/art/monsters/<sheet>.png` and `.json` (the source is `art/monsters/<sheet>.aseprite`), the
+// side of its square frames in pixels, and the distance it walks for each of its four walk frames. The drawing faces left and is flipped to face right.
+// A type with no art keeps the placeholder sprite.
+export interface EnemyArt {
+  sheet: string;
+  size: number;
+  walkFramePx: number;
+}
+
 export interface EnemyType {
   // The key a creature spawn names (config/creature.ts). Unique.
   id: string;
@@ -28,6 +37,8 @@ export interface EnemyType {
   // The placeholder sprite's body colour (Academy and Trials 10). Left out, the creature takes the default blob
   // colour (entities/Creature.ts). A stop-gap so a boss is easy to tell apart until it has its own art.
   color?: number;
+  // The type's real art, if it has any (above). The placeholder colour above is still used for the Bestiary's text and by other code.
+  art?: EnemyArt;
 }
 
 export const ENEMY_TYPES: readonly EnemyType[] = [
@@ -40,7 +51,7 @@ export const ENEMY_TYPES: readonly EnemyType[] = [
   // creature behaviour. Stats, colours and ability numbers are placeholders, to be tuned in playtesting; each colour is told apart from the others,
   // the whelp colours, the effect tints and the clans' (tests/monsters.test.ts).
   // Drupal: a common enemy that freezes whoever hits it.
-  { id: "drupal", name: "Drupal", maxHp: 8, contactDamage: 1, attack: 1, roamSpeed: 20, chaseSpeed: 40, color: 0x00f0f0, reactive: [{ kind: "prismatic", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 6, effect: "freeze" }] },
+  { id: "drupal", name: "Drupal", maxHp: 8, contactDamage: 1, attack: 1, roamSpeed: 20, chaseSpeed: 40, color: 0x00f0f0, reactive: [{ kind: "prismatic", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 6, effect: "freeze" }], art: { sheet: "drupal", size: 48, walkFramePx: 6 } },
   // Chack: a mid enemy that strikes back.
   { id: "chack", name: "Chack", maxHp: 10, contactDamage: 2, attack: 2, roamSpeed: 25, chaseSpeed: 45, color: 0xc00050, reactive: [{ kind: "counteract", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 5 }] },
   // Gaul: a slow, tough enemy with no ability yet.

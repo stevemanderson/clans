@@ -18,7 +18,7 @@ None change.
 
 ### Scope
 In scope: a facing rule, a frame-by-distance rule, drawing the right sheet and frame, and keeping both through a stage change.
-Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (the [Brute](../brute-art.md) reuses the frame rule from here).
+Out of scope: attack, hurt and death animations, diagonal sheets, and monsters (the [Drupal](drupal-art.md) reuses the frame rule from here).
 
 ### Requirements
 - **REQ-WB-1:** A pure function `facingFor(move, previous)` returns `down`, `up`, `left` or `right` from the frame's movement direction: the larger axis wins, an exact tie keeps `previous`, and no movement keeps `previous`. A new whelp faces `down`, as the aim does (`state/aim.ts`).

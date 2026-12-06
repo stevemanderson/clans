@@ -4,10 +4,16 @@ import { TILE_SIZE } from "../config/map";
 import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
 import { effectColor } from "../state/effects";
+import type { EnemyArt, EnemyType } from "../config/enemy-types";
+import { storedFrame } from "../state/whelp-sheets";
+import { MONSTER_WALK_FRAMES } from "../state/monster-sheets";
+import { creatureStep, flippedFor, monsterSpriteKey } from "../state/creatureWalk";
+import { walkFrame } from "../state/whelpWalk";
 import { PALETTE } from "../config/theme";
 
-// Placeholder sprite: a blob with a dark outline and two eyes, teal unless the enemy type sets its own colour
-// (Academy and Trials 10: the boss). Swap this drawing (or the colours) to change the art; nothing else depends on it.
+// A type with real art (config/enemy-types.ts `art`, Drupal art) is drawn from its sheet: its bottom centre is the bottom centre of the hitbox, it plays
+// its four-frame walk by distance walked, and it is flipped to face right (the drawing faces left). Any other type is the placeholder: a blob with a dark
+// outline and two eyes, teal unless the enemy type sets its own colour (Academy and Trials 10: the boss).
 const SPRITE_KEY = "creature-placeholder";
 const SPRITE_SIZE = CREATURE_SIZE;
 const OUTLINE_COLOR = CREATURE_OUTLINE_COLOR;
@@ -30,6 +36,8 @@ const HIT_FLASH_MS = 90;
 // lightning both green, so the colour sits around the sprite instead of over it.
 const GLOW_PX = 2;
 const GLOW_DEPTH = CREATURE_DEPTH - 0.5;
+// A sprite with art has its origin at its bottom centre, this far below the creature's position: the bottom of its hitbox.
+export const FEET_OFFSET = CREATURE_SIZE / 2;
 
 // The creature's drawn position and hit feedback. The rules live in state/creature.ts; this only shows them.
 export class Creature {
@@ -42,11 +50,24 @@ export class Creature {
   private glowColor: number | null = null;
   private barHp = -1;
   private barMaxHp = 1;
+  // For a type with art: the textures of its frames, where the creature was last drawn, how far it has walked, which frame and flip show now.
+  private readonly art: EnemyArt | undefined;
+  private readonly frameKeys: string[] = [];
+  private lastPosition: { x: number; y: number } | null = null;
+  private walked = 0;
+  private flipped = false;
+  private shownFrame = 0;
 
   constructor(scene: Phaser.Scene, state: CreatureState) {
     this.scene = scene;
-    const key = creatureTextureKey(scene, state.type.color);
-    this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
+    this.art = state.type.art;
+    const key = creatureTextureKey(scene, state.type);
+    if (this.art) {
+      this.frameKeys = monsterTextureKeys(scene, this.art);
+      this.sprite = scene.add.image(state.position.x, state.position.y + FEET_OFFSET, key).setOrigin(0.5, 1).setDepth(CREATURE_DEPTH);
+    } else {
+      this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
+    }
     this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
     this.objects = [this.sprite, this.bar, this.glow];
@@ -58,12 +79,19 @@ export class Creature {
   show(state: CreatureState, timeSec = 0): void {
     const x = Math.round(state.position.x);
     const y = Math.round(state.position.y);
-    this.sprite.setPosition(x, y);
+    if (this.art) {
+      this.stepArt(state);
+      this.sprite.setPosition(x, y + FEET_OFFSET);
+    } else {
+      this.sprite.setPosition(x, y);
+    }
     this.sprite.setVisible(!state.defeated);
     this.bar.setVisible(!state.defeated);
     if (!state.defeated) {
       // The bar is positioned with the creature, so it follows every move; only a change in HP redraws it.
-      this.bar.setPosition(x - BAR_WIDTH / 2, y - CREATURE_SIZE / 2 - BAR_GAP - BAR_HEIGHT);
+      // The bar sits above the drawn art, not above the much smaller hitbox.
+      const top = this.art ? y + FEET_OFFSET - this.art.size : y - CREATURE_SIZE / 2;
+      this.bar.setPosition(x - BAR_WIDTH / 2, top - BAR_GAP - BAR_HEIGHT);
       this.drawBar(state.hp, state.type.maxHp);
     }
     const color = state.defeated ? null : effectColor(state.effects ?? {}, timeSec);
@@ -72,6 +100,29 @@ export class Creature {
       this.glow.setPosition(x, y);
       this.drawGlow(color);
     }
+  }
+
+  // A creature with art: the frame by distance walked (idle, frame 0, when it did not move) and the flip by the way it last went sideways (REQ-DR-3, REQ-DR-4).
+  private stepArt(state: CreatureState): void {
+    const art = this.art!;
+    if (state.defeated) {
+      this.lastPosition = null;
+      return;
+    }
+    const step = creatureStep(this.lastPosition, state.position);
+    this.lastPosition = { x: state.position.x, y: state.position.y };
+    if (step) {
+      this.walked += Math.hypot(step.x, step.y);
+      this.flipped = flippedFor(step.x, this.flipped);
+    } else {
+      this.walked = 0;
+    }
+    const frame = walkFrame(this.walked, art.walkFramePx);
+    if (frame !== this.shownFrame) {
+      this.shownFrame = frame;
+      this.sprite.setTexture(this.frameKeys[frame]);
+    }
+    this.sprite.setFlipX(this.flipped);
   }
 
   // Redraws the glow only when its colour changes.
@@ -119,9 +170,33 @@ export function creatureSpawnPixels(spawn: { col: number; row: number }): Vec2 {
   };
 }
 
-// The texture key for a creature type's colour, made if it is not there yet. A body is drawn with the same texture (Raise Dead 01).
-export function creatureTextureKey(scene: Phaser.Scene, color: number | undefined): string {
-  return ensureSpriteTexture(scene, color ?? BODY_COLOR);
+// The texture key for a creature type, made if it is not there yet: the placeholder in the type's colour, or frame 0 of its art. A body and a minion are
+// drawn with the same texture (Raise Dead 01 and 03).
+export function creatureTextureKey(scene: Phaser.Scene, type: EnemyType): string {
+  return type.art ? monsterTextureKeys(scene, type.art)[0] : ensureSpriteTexture(scene, type.color ?? BODY_COLOR);
+}
+
+// The textures of a sheet's frames, made once from the loaded frames (art/loadMonsterSheets.ts), as drawn: a monster is not recoloured.
+function monsterTextureKeys(scene: Phaser.Scene, art: EnemyArt): string[] {
+  const keys: string[] = [];
+  for (let f = 0; f < MONSTER_WALK_FRAMES; f++) {
+    const key = monsterSpriteKey(art.sheet, f);
+    keys.push(key);
+    if (scene.textures.exists(key)) {
+      continue;
+    }
+    const frame = storedFrame(art.sheet, f);
+    if (!frame) {
+      throw new Error(`The monster sheet art/monsters/${art.sheet} (frame ${f}) is not loaded.`);
+    }
+    const canvas = scene.textures.createCanvas(key, art.size, art.size);
+    if (!canvas) {
+      throw new Error(`Could not make the monster texture ${key}.`);
+    }
+    canvas.context.putImageData(new ImageData(Uint8ClampedArray.from(frame.rgba), art.size, art.size), 0, 0);
+    canvas.refresh();
+  }
+  return keys;
 }
 
 // One texture per body colour, made the first time a creature of that colour appears. Returns its key.

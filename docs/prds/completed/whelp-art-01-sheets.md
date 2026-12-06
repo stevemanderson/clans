@@ -19,7 +19,7 @@ None change. Every screen that shows a whelp now shows the real one (play, lobby
 
 ### Scope
 In scope: the sheet files and where they live, loading them at startup, the recolour rule, the three stage sizes, the anchor, effects on the new sprite, and the whelp previews.
-Out of scope: facing and walking (slice 02), monsters (the [Brute](../brute-art.md)), a female drawing (the male sheets stand in, as today), attack and hurt animations, and any change to movement, collision or hit rules.
+Out of scope: facing and walking (slice 02), monsters (the [Drupal](drupal-art.md)), a female drawing (the male sheets stand in, as today), attack and hurt animations, and any change to movement, collision or hit rules.
 
 ### Requirements
 - **REQ-WA-1:** The designer's sources are committed under `art/whelp/` as `<stage>-walk-<dir>.aseprite`, with stage `welp`, `fledgling` or `integrum` and dir `down`, `up`, `left` or `right` (12 files, 4 frames each at 100 ms). Their exported sheets (an Aseprite JSON export in array form, with a `.png` beside it, tag `walk_<dir>`) are served from `public/art/whelp/` under the same names. The three Down files and the rest are those delivered as `L_Base_Walk_Down`, `L_Fledgling_Walk_Down` and so on; `Base` is the Welp.

@@ -14,6 +14,24 @@ export function findEnemyType(id: string, types: readonly EnemyType[] = ENEMY_TY
   return found;
 }
 
+// A type's art must name a plain sheet and have a whole, positive frame size and step (Drupal art, REQ-DR-2). The sheet files themselves are checked
+// by the loader (art/loadMonsterSheets.ts), which names the file.
+export function validateEnemyArt(t: EnemyType): void {
+  if (t.art === undefined) {
+    return;
+  }
+  const { sheet, size, walkFramePx } = t.art;
+  if (!/^[a-z0-9-]+$/.test(sheet)) {
+    throw new Error(`Enemy type "${t.id}" names the sheet "${sheet}", which is not a plain file name. Fix its art in config/enemy-types.ts.`);
+  }
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error(`Enemy type "${t.id}" has an art size of ${size}; it must be a whole number of pixels. Fix its art in config/enemy-types.ts.`);
+  }
+  if (!(typeof walkFramePx === "number" && walkFramePx > 0)) {
+    throw new Error(`Enemy type "${t.id}" has a walk step of ${walkFramePx}; it must be more than 0. Fix its art in config/enemy-types.ts.`);
+  }
+}
+
 // Checks the type table at startup: no two entries share an id, so a spawn's name means exactly one type (PRD 12).
 // An armed type's weapon must be an item that is a weapon, and its Attack a number (Status effects 02, REQ-116). Every error
 // names the type.
@@ -32,6 +50,7 @@ export function validateEnemyTypes(
     if (!(typeof t.attack === "number" && Number.isFinite(t.attack) && t.attack >= 0)) {
       throw new Error(`Enemy type "${t.id}" needs an Attack of 0 or more. Set it in config/enemy-types.ts.`);
     }
+    validateEnemyArt(t);
     validateEnemyArmour(t, items, itemTypes);
     validateReactive(t);
     if (t.weapon === undefined) {
