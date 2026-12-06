@@ -5,6 +5,7 @@ import { CreatureState } from "../state/creature";
 import { Vec2 } from "../state/movement";
 import { effectColor } from "../state/effects";
 import type { EnemyArt, EnemyType } from "../config/enemy-types";
+import { hitboxOf } from "../state/enemy-types";
 import { storedFrame } from "../state/whelp-sheets";
 import { MONSTER_WALK_FRAMES } from "../state/monster-sheets";
 import { creatureStep, flippedFor, monsterSpriteKey } from "../state/creatureWalk";
@@ -24,7 +25,7 @@ const EYE_COLOR = CREATURE_EYE_COLOR;
 const CREATURE_DEPTH = 9;
 
 // HP bar above the creature: a thin bar, drawn only while the creature is alive (PRD 07 feedback).
-const BAR_WIDTH = CREATURE_SIZE;
+
 const BAR_HEIGHT = 2;
 const BAR_GAP = 3;
 const BAR_TRACK_COLOR = 0x101a1c;
@@ -50,6 +51,8 @@ export class Creature {
   private barMaxHp = 1;
   // For a type with art: the textures of its frames, where the creature was last drawn, how far it has walked, which frame and flip show now.
   private readonly art: EnemyArt | undefined;
+  // The side of the hitbox, which the glow and the health bar match.
+  private readonly hitbox: number;
   private readonly frameKeys: string[] = [];
   private lastPosition: { x: number; y: number } | null = null;
   private walked = 0;
@@ -59,6 +62,7 @@ export class Creature {
   constructor(scene: Phaser.Scene, state: CreatureState) {
     this.scene = scene;
     this.art = state.type.art;
+    this.hitbox = hitboxOf(state.type);
     const key = creatureTextureKey(scene, state.type);
     if (this.art) {
       this.frameKeys = monsterTextureKeys(scene, this.art);
@@ -88,7 +92,7 @@ export class Creature {
       // The bar is positioned with the creature, so it follows every move; only a change in HP redraws it.
       // The bar sits above the drawn art, not above the much smaller hitbox.
       const top = y - (this.art ? this.art.size : CREATURE_SIZE) / 2;
-      this.bar.setPosition(x - BAR_WIDTH / 2, top - BAR_GAP - BAR_HEIGHT);
+      this.bar.setPosition(x - this.hitbox / 2, top - BAR_GAP - BAR_HEIGHT);
       this.drawBar(state.hp, state.type.maxHp);
     }
     const color = state.defeated ? null : effectColor(state.effects ?? {}, timeSec);
@@ -128,7 +132,7 @@ export class Creature {
       return;
     }
     this.glowColor = color;
-    const half = SPRITE_SIZE / 2 + GLOW_PX;
+    const half = this.hitbox / 2 + GLOW_PX;
     this.glow.clear();
     this.glow.fillStyle(color, 1);
     this.glow.fillRect(-half, -half, half * 2, half * 2);
@@ -148,10 +152,10 @@ export class Creature {
     this.barHp = hp;
     this.barMaxHp = maxHp;
     // Drawn in the bar's own coordinates, from its top-left corner.
-    const filled = Math.ceil((BAR_WIDTH * Math.max(0, hp)) / maxHp);
+    const filled = Math.ceil((this.hitbox * Math.max(0, hp)) / maxHp);
     this.bar.clear();
     this.bar.fillStyle(BAR_TRACK_COLOR, 1);
-    this.bar.fillRect(0, 0, BAR_WIDTH, BAR_HEIGHT);
+    this.bar.fillRect(0, 0, this.hitbox, BAR_HEIGHT);
     if (filled > 0) {
       this.bar.fillStyle(BAR_FILL_COLOR, 1);
       this.bar.fillRect(0, 0, filled, BAR_HEIGHT);

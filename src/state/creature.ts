@@ -9,7 +9,7 @@ import {
 import type { EnemyType } from "../config/enemy-types";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE } from "../config/whelp";
-import { findEnemyType } from "./enemy-types";
+import { findEnemyType, hitboxOf } from "./enemy-types";
 import { boxHitsBlockedTile, GridSize, segmentHitsBlockedTile, TileCoord } from "./obstacles";
 import { Blocked, Bounds, nextPosition, Vec2, length } from "./movement";
 import { ActiveEffects, NO_EFFECTS } from "./effects";
@@ -144,8 +144,8 @@ export function isInEngageRange(creature: Vec2, whelp: Vec2, blockedTiles: Reado
 
 // True when the creature's box and the whelp's box overlap. Touching an edge does not count, as for obstacles.
 // `targetSize` is the target's box size: a whelp's by default, a creature's for a minion (Undead take damage, REQ-193).
-export function isInContact(creature: Vec2, whelp: Vec2, targetSize: number = WHELP_SIZE): boolean {
-  const reach = (CREATURE_SIZE + targetSize) / 2; // The two half-sizes added together.
+export function isInContact(creature: Vec2, whelp: Vec2, targetSize: number = WHELP_SIZE, creatureSize: number = CREATURE_SIZE): boolean {
+  const reach = (creatureSize + targetSize) / 2; // The two half-sizes added together.
   return Math.abs(creature.x - whelp.x) < reach && Math.abs(creature.y - whelp.y) < reach;
 }
 
@@ -188,10 +188,15 @@ export function stepCreature(
   const dist = length(toAim);
   const dir = dist > 0 ? { x: toAim.x / dist, y: toAim.y / dist } : { x: 0, y: 0 };
   const speed = (mode === "engage" ? c.type.chaseSpeed : c.type.roamSpeed) * status.speedFactor;
-  const position = status.stalled ? c.position : nextPosition(c.position, dir, speed, dtSec, env.bounds, env.isBlocked);
+  // A type with a bigger hitbox is stopped by walls and the map edge at its own size, not the default creature size.
+  const size = hitboxOf(c.type);
+  const grown = (size - CREATURE_SIZE) / 2;
+  const bounds = grown === 0 ? env.bounds : { minX: env.bounds.minX + grown, minY: env.bounds.minY + grown, maxX: env.bounds.maxX - grown, maxY: env.bounds.maxY - grown };
+  const isBlocked = grown === 0 ? env.isBlocked : (center: Vec2) => creatureHitsObstacle(center, env.blockedTiles, size);
+  const position = status.stalled ? c.position : nextPosition(c.position, dir, speed, dtSec, bounds, isBlocked);
 
   // Check contact after moving, so the hit uses where the creature now is. A stalled creature lands no hit.
-  const touching = isInContact(position, whelp, targetSize);
+  const touching = isInContact(position, whelp, targetSize, size);
   const hit = touching && cooldownSec <= 0 && !status.stalled;
 
   // An engaged creature that is neither touching the whelp nor moving is wedged. After a while it gives up,
@@ -241,8 +246,8 @@ export function stepCreature(
 }
 
 // Whether a creature box of the given half-size, centred here, overlaps an obstacle. Used by the scene as the creature's Blocked check.
-export function creatureHitsObstacle(center: Vec2, blocked: ReadonlySet<string>): boolean {
-  return boxHitsBlockedTile(center, CREATURE_SIZE / 2, TILE_SIZE, blocked);
+export function creatureHitsObstacle(center: Vec2, blocked: ReadonlySet<string>, size: number = CREATURE_SIZE): boolean {
+  return boxHitsBlockedTile(center, size / 2, TILE_SIZE, blocked);
 }
 
 function sub(a: Vec2, b: Vec2): Vec2 {

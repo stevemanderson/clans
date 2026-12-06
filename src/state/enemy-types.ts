@@ -1,4 +1,5 @@
 // Enemy type rules (PRD 12). Pure functions with no Phaser import.
+import { CREATURE_SIZE } from "../config/creature";
 import { ENEMY_TYPES, EnemyType } from "../config/enemy-types";
 import { ITEM_TYPES, ITEMS, ItemDef, ItemTypeDef } from "../config/items";
 import { WEAPONS, WeaponDef } from "../config/weapons";
@@ -16,11 +17,22 @@ export function findEnemyType(id: string, types: readonly EnemyType[] = ENEMY_TY
 
 // A type's art must name a plain sheet and have a whole, positive frame size and step (Drupal art, REQ-DR-2). The sheet files themselves are checked
 // by the loader (art/loadMonsterSheets.ts), which names the file.
+// The side of a type's square hitbox: its own, or the default creature size.
+export function hitboxOf(t: EnemyType): number {
+  return t.hitboxPx ?? CREATURE_SIZE;
+}
+
 export function validateEnemyArt(t: EnemyType): void {
+  if (t.hitboxPx !== undefined && !(Number.isInteger(t.hitboxPx) && t.hitboxPx > 0 && t.hitboxPx % 2 === 0)) {
+    throw new Error(`Enemy type "${t.id}" has a hitbox of ${t.hitboxPx}; it must be a whole, even number of pixels. Fix it in config/enemy-types.ts.`);
+  }
   if (t.art === undefined) {
     return;
   }
   const { sheet, size, walkFramePx } = t.art;
+  if (hitboxOf(t) > size) {
+    throw new Error(`Enemy type "${t.id}" has a hitbox of ${hitboxOf(t)}, bigger than its ${size} px art. Fix it in config/enemy-types.ts.`);
+  }
   if (!/^[a-z0-9-]+$/.test(sheet)) {
     throw new Error(`Enemy type "${t.id}" names the sheet "${sheet}", which is not a plain file name. Fix its art in config/enemy-types.ts.`);
   }

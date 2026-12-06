@@ -37,6 +37,9 @@ export interface EnemyType {
   // The placeholder sprite's body colour (Academy and Trials 10). Left out, the creature takes the default blob
   // colour (entities/Creature.ts). A stop-gap so a boss is easy to tell apart until it has its own art.
   color?: number;
+  // The side of the type's square hitbox in pixels, for walls, contact, shots and the glow. Left out, it is CREATURE_SIZE (config/creature.ts).
+  // A type with big art sets it to the body of the drawing (Drupal art, REQ-DR-5).
+  hitboxPx?: number;
   // The type's real art, if it has any (above). The placeholder colour above is still used for the Bestiary's text and by other code.
   art?: EnemyArt;
 }
@@ -51,7 +54,8 @@ export const ENEMY_TYPES: readonly EnemyType[] = [
   // creature behaviour. Stats, colours and ability numbers are placeholders, to be tuned in playtesting; each colour is told apart from the others,
   // the whelp colours, the effect tints and the clans' (tests/monsters.test.ts).
   // Drupal: a common enemy that freezes whoever hits it.
-  { id: "drupal", name: "Drupal", maxHp: 8, contactDamage: 1, attack: 1, roamSpeed: 20, chaseSpeed: 40, color: 0x00f0f0, reactive: [{ kind: "prismatic", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 6, effect: "freeze" }], art: { sheet: "drupal", size: 48, walkFramePx: 4 } },
+  { id: "drupal", name: "Drupal", maxHp: 8, contactDamage: 1, attack: 1, roamSpeed: 20, chaseSpeed: 40, color: 0x00f0f0, reactive: [{ kind: "prismatic", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 6, effect: "freeze" }], hitboxPx: 24,
+    art: { sheet: "drupal", size: 48, walkFramePx: 4 } },
   // Chack: a mid enemy that strikes back.
   { id: "chack", name: "Chack", maxHp: 10, contactDamage: 2, attack: 2, roamSpeed: 25, chaseSpeed: 45, color: 0xc00050, reactive: [{ kind: "counteract", triggers: ["physical", "magic"], chance: 0.3, cooldownSec: 5 }] },
   // Gaul: a slow, tough enemy with no ability yet.

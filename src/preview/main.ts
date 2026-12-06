@@ -12,6 +12,7 @@ import { whelpRects } from "../entities/WhelpPreview";
 import { loadWhelpSheets } from "../art/loadWhelpSheets";
 import { loadMonsterSheets } from "../art/loadMonsterSheets";
 import { portraitFor } from "../state/portrait";
+import { hitboxOf } from "../state/enemy-types";
 import { STAGES } from "../config/stages";
 import { checkSheet, sheetInfo } from "../state/art-check";
 import { tagSequence } from "../state/art-sheet";
@@ -132,7 +133,7 @@ function build(): void {
     info.append(el("div", { textContent: `Drawn ${drawn} by ${drawn}. Hitbox ${WHELP_SIZE} by ${WHELP_SIZE}.${s.fallback ? " The male drawing stands in." : ""}` }));
   } else if (s.kind === "monster") {
     const drawn = s.type.art?.size ?? CREATURE_SIZE;
-    info.append(el("div", { textContent: `Drawn ${drawn} by ${drawn}. Hitbox ${CREATURE_SIZE} by ${CREATURE_SIZE}.` }));
+    info.append(el("div", { textContent: `Drawn ${drawn} by ${drawn}. Hitbox ${hitboxOf(s.type)} by ${hitboxOf(s.type)}.` }));
   }
   side.append(info);
 }
@@ -189,7 +190,7 @@ function figuresFor(s: Subject): Figure[] {
     return [{
       width: s.type.art?.size ?? CREATURE_SIZE,
       height: s.type.art?.size ?? CREATURE_SIZE,
-      hitbox: CREATURE_SIZE,
+      hitbox: hitboxOf(s.type),
       hitboxCentred: s.type.art !== undefined,
       paint: (x, y) => {
         // The Bestiary's own drawing, at its own size in a cell with a two-pixel margin.

@@ -56,10 +56,10 @@ import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
 import { AttackState, createAttackState, stepAttack } from "../state/combat";
-import { CREATURE_TOUCH_PX, createProjectile, createSkillProjectile, ProjectileState, stepProjectile } from "../state/projectile";
+import { CREATURE_TOUCH_PX, createProjectile, createSkillProjectile, ProjectileState, ProjectileTarget, stepProjectile } from "../state/projectile";
 import { rangePx, validateWeapons } from "../state/weapons";
 import { whelpTotals } from "../state/totals";
-import { WeaponDef } from "../config/weapons";
+import { PROJECTILE_RADIUS_PX, WeaponDef } from "../config/weapons";
 import { EffectDef } from "../config/effects";
 import { ActiveEffects, applyEffect, effectColor, NO_EFFECTS, rollsEffect, stepEffects } from "../state/effects";
 import { enemyAttack, enemyDamageTaken, enemyHitDamage } from "../state/enemy-attack";
@@ -70,7 +70,7 @@ import { mapSizePx, validateMap } from "../state/maps";
 import { Fixture, nearestFixture, ownsFixture } from "../state/fixtures";
 import { HitSource } from "../config/reactive";
 import { guardedDamage, reactTo, stepReactive } from "../state/reactive";
-import { enemyArmour, enemyWeapon, findEnemyType, markSeen, validateEnemyTypes } from "../state/enemy-types";
+import { enemyArmour, enemyWeapon, findEnemyType, hitboxOf, markSeen, validateEnemyTypes } from "../state/enemy-types";
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
@@ -1202,7 +1202,7 @@ export class AcademyScene extends Phaser.Scene {
     const { width, height } = mapSizePx(this.map);
     const alive: LiveFireball[] = [];
     for (const live of this.fireballs) {
-      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates, width, height);
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureTargets(), width, height);
       if (step.state) {
         live.state = step.state;
         live.shape.show(step.state);
@@ -1310,7 +1310,7 @@ export class AcademyScene extends Phaser.Scene {
     const { width, height } = mapSizePx(this.map);
     const alive: LiveProjectile[] = [];
     for (const live of this.projectiles) {
-      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureStates, width, height);
+      const step = stepProjectile(live.state, dtSec, this.blockedTiles, this.creatureTargets(), width, height);
       if (step.hitIndex >= 0) {
         this.hitCreature(step.hitIndex, live.state.damage, "physical", live.owner);
         this.creatures[step.hitIndex].flash();
@@ -1687,7 +1687,7 @@ export class AcademyScene extends Phaser.Scene {
         return;
       }
       const spot = this.pickTarget();
-      if (this.players.some((p) => p.respawn === null && isInContact(spot, p.whelp.position))) {
+      if (this.players.some((p) => p.respawn === null && isInContact(spot, p.whelp.position, undefined, hitboxOf(this.creatureStates[i].type)))) {
         return;
       }
       this.creatureStates[i] = createCreatureState(spot, this.creatureStates[i].type, this.pickTarget);
@@ -1695,6 +1695,11 @@ export class AcademyScene extends Phaser.Scene {
       this.hitBy[i] = undefined;
       this.poisonedBy[i] = undefined;
     });
+  }
+
+  // The creatures as a whelp's shot sees them: each is touched at its own hitbox, a bigger one for a type with big art.
+  private creatureTargets(): ProjectileTarget[] {
+    return this.creatureStates.map((c) => ({ position: c.position, defeated: c.defeated, touchPx: hitboxOf(c.type) / 2 + PROJECTILE_RADIUS_PX }));
   }
 
   // Puts a downed whelp back at the gate, or the nearest free tile to it, at full HP, and lets it play again (REQ-35, PRD 07).
@@ -1706,7 +1711,7 @@ export class AcademyScene extends Phaser.Scene {
     const tile = this.freeTileNear(gate, p.whelp);
     const spot = centreOf(tile);
     const someoneUp = this.players.some((q) => q.respawn === null);
-    if (someoneUp && this.creatureStates.some((c) => !c.defeated && isInContact(spot, c.position))) {
+    if (someoneUp && this.creatureStates.some((c) => !c.defeated && isInContact(spot, c.position, hitboxOf(c.type)))) {
       return;
     }
     p.whelp.respawnAt(spot);
