@@ -25,7 +25,7 @@ const type = (id: string): EnemyType => ENEMY_TYPES.find((t) => t.id === id)!;
 const drupal = type("drupal");
 
 check("the Drupal's hitbox is 24 px", hitboxOf(drupal) === 24);
-check("a type with no hitbox keeps the default creature size", hitboxOf(type("blob")) === CREATURE_SIZE && hitboxOf(type("brute")) === CREATURE_SIZE);
+check("a type with no hitbox keeps the default creature size", hitboxOf(type("blob")) === CREATURE_SIZE && hitboxOf(type("chack")) === CREATURE_SIZE);
 check("the Drupal's hitbox fits inside its art", hitboxOf(drupal) <= drupal.art!.size);
 
 check("an odd hitbox is refused", errorOf(() => validateEnemyArt({ ...drupal, hitboxPx: 23 })).includes("even"));

@@ -41,9 +41,8 @@ const drupal = type("drupal");
 // REQ-DR-2: the art field and its check; only the Drupal has art.
 {
   check("the drupal names its sheet and size", drupal.art?.sheet === "drupal" && drupal.art.size === 48 && drupal.art.walkFramePx > 0);
-  check("no other type has art", ENEMY_TYPES.filter((t) => t.art).map((t) => t.id).join() === "drupal");
-  check("the Brute keeps its placeholder", type("brute").art === undefined);
-  check("one sheet is required, once", JSON.stringify(requiredMonsterSheets()) === JSON.stringify([{ sheet: "drupal", size: 48 }]));
+  check("only the Drupal and the Brute have art", ENEMY_TYPES.filter((t) => t.art).map((t) => t.id).sort().join() === "brute,drupal");
+  check("each sheet is required once", requiredMonsterSheets().map((r) => `${r.sheet}:${r.size}`).sort().join() === "brute:64,drupal:48");
   check("the same sheet named twice is required once", requiredMonsterSheets([drupal, { ...drupal, id: "drupal2" }]).length === 1);
   check("the shipped types validate", errorOf(() => ENEMY_TYPES.forEach(validateEnemyArt)) === "");
   const bad = (art: unknown): string => errorOf(() => validateEnemyArt({ ...drupal, art } as EnemyType));

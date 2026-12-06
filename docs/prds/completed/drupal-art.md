@@ -13,7 +13,7 @@ The Drupal is drawn from that sheet, walks as it moves, and turns to face the wa
 ### Product Fit
 The first monster art and the pattern for the rest, following the pixel rules in `references/documents/stack.md`: one pixel density, a bigger creature gets a bigger canvas, art anchored at the bottom centre for a whelp, hitbox kept separate. A monster's hitbox is at the centre of its drawing (REQ-DR-5). It follows [Whelp art 01](whelp-art-01-sheets.md) and [Whelp art 02](whelp-art-02-walking.md) and reuses 02's frame-by-distance rule.
 
-The Brute, the boss of several Trials, keeps its purple placeholder until it has its own art. This art changes nothing about the Drupal's stats or its freeze ability.
+The Brute, the boss of several Trials, kept its purple placeholder in this slice; it is drawn in [Brute art](brute-art.md). This art changes nothing about the Drupal's stats or its freeze ability.
 
 ### User Journeys Affected
 The Trial with a Drupal (`twin-drupals`) now shows the real Drupal. Nothing else changes.
@@ -52,7 +52,7 @@ Out of scope: other monsters, attack and hurt animations, and changing the Drupa
 - REQ-DR-9: the stack note exists.
 
 ### Open Questions
-- Settled: the art is the Drupal's. (First wired to the Brute from the request's wording, then corrected.) The Brute stays a placeholder.
+- Settled: the art is the Drupal's. (First wired to the Brute from the request's wording, then corrected.) The Brute stayed a placeholder in this slice (see [Brute art](brute-art.md)).
 - The art is one pose, facing left and slightly down, so up and down movement use it too. Will other directions be drawn?
 - Where should the health bar sit: above the art (assumed, so the player can see it) or above the 12 px hitbox (where it is now, in the middle of the body)?
 - The Drupal had a 12 px hitbox under a 48 px body. Settled: 24 px, set per type (REQ-DR-5). A 24 px body cannot enter a one-tile gap.

@@ -49,7 +49,8 @@ export const ENEMY_TYPES: readonly EnemyType[] = [
   // The boss of the second sample Trial (Academy and Trials 10, REQ-85). It behaves like any creature (roam, engage,
   // contact damage); only its stats and colour differ. Placeholder stats, to be tuned in playtesting.
   // It wields a pike (Status effects 02, placeholder), so it swings from up to the pike's Range instead of bumping.
-  { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, attack: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8, weapon: "pike", armour: ["leather-vest"] },
+  { id: "brute", name: "Brute", maxHp: 30, contactDamage: 3, attack: 3, roamSpeed: 15, chaseSpeed: 35, color: 0xb04ad8, weapon: "pike", armour: ["leather-vest"], hitboxPx: 24,
+    art: { sheet: "brute", size: 64, walkFramePx: 4 } },
   // The designer's eight monsters (Monster abilities 02, REQ-MA-10 to REQ-MA-13). All are unarmed, so they use contact damage and the existing
   // creature behaviour. Stats, colours and ability numbers are placeholders, to be tuned in playtesting; each colour is told apart from the others,
   // the whelp colours, the effect tints and the clans' (tests/monsters.test.ts).

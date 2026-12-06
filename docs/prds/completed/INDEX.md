@@ -92,3 +92,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Whelp art 01: Real sheets, recoloured and sized](whelp-art-01-sheets.md) — the designer's whelp sheets loaded at 32, 48 and 64 px, recoloured to the clan and join colour, standing on the hitbox · completed
 - [Whelp art 02: Facing and walking](whelp-art-02-walking.md) — the whelp faces the way it moves and plays its four-frame walk by distance walked · completed
 - [Drupal art](drupal-art.md) — the Drupal drawn from the designer's monster sheet: walks, flips to face right, and shows in its body and the Bestiary · completed
+- [Brute art](brute-art.md) — the Brute drawn from a 64 px stand-in walk sheet with a 24 px hitbox, by the Drupal's pattern · completed
