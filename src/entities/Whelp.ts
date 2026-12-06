@@ -14,7 +14,7 @@ import { BagStack, Inventory } from "../state/inventory";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
 // The sprite: the designer's sheet for the whelp's sex and stage (config/whelp-art.ts, Whelp art 01), recoloured to the clan's body and markings and
-// the player's join colour. It stands on the hitbox: the sprite's bottom centre is the bottom centre of the WHELP_SIZE box, and the art is drawn at
+// the player's join colour. It is centred on the whelp's position, so the WHELP_SIZE hitbox is at the centre of the drawing, and the art is drawn at
 // its own size (32, 48 or 64 px) and never scaled. It faces the way it last moved and plays its walk by distance walked (Whelp art 02).
 
 // The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
@@ -31,8 +31,6 @@ const WHELP_DEPTH = 10;
 // each side of the hitbox (not of the much larger art), just behind the whelp, as on creatures (entities/Creature.ts). Above creatures (9), below it.
 const GLOW_PX = 2;
 const GLOW_DEPTH = WHELP_DEPTH - 0.5;
-// The sprite's feet are the bottom of the hitbox: its origin is its bottom centre, this far below the whelp's position.
-const FEET_OFFSET = WHELP_SIZE / 2;
 // How long a flash lasts, in milliseconds.
 const FLASH_MS = 150;
 
@@ -92,7 +90,7 @@ export class Whelp {
       x: tile.col * TILE_SIZE + TILE_SIZE / 2,
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
-    this.sprite = scene.add.image(this.position.x, this.position.y + FEET_OFFSET, this.looks.key).setOrigin(0.5, 1).setDepth(WHELP_DEPTH);
+    this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key).setDepth(WHELP_DEPTH);
     this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -151,7 +149,7 @@ export class Whelp {
   // Puts the whelp at a point, for a respawn (PRD 07). The caller restores HP.
   respawnAt(point: Vec2): void {
     this.position = { ...point };
-    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
     this.facing = "down";
     this.stand();
   }
@@ -169,7 +167,7 @@ export class Whelp {
     // The speed is read every frame, so a Speed point spent in the pause menu applies from the next frame (PRD 15, REQ-50).
     const before = this.position;
     this.position = nextPosition(before, dir, moveSpeedPx(this.stats) * speedFactor, dtSec, this.bounds, isBlocked);
-    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y) + FEET_OFFSET);
+    this.sprite.setPosition(Math.round(this.position.x), Math.round(this.position.y));
     // The facing and the walk follow where the whelp really went, so a whelp pushing on a wall stands still, and one sliding along it faces the slide
     // (Whelp art 02, REQ-WB-1, REQ-WB-3).
     const step = { x: this.position.x - before.x, y: this.position.y - before.y };

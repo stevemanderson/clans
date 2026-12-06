@@ -178,6 +178,7 @@ function figuresFor(s: Subject): Figure[] {
         width: size,
         height: size,
         hitbox: WHELP_SIZE,
+        hitboxCentred: true,
         paint: (x, y) => {
           for (const r of whelpRects(state.clan, s.sex, stageId, size, WHELP_COLORS[state.join])) rectPx(x + r.x, y + r.y, r.w, r.h, r.color);
         },
