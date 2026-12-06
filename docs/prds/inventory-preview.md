@@ -1,6 +1,6 @@
 # PRD: Inventory preview
 
-Status: draft (future, after the art pipeline). 2026-12-05
+Status: in progress. Slice 1 (the inventory page) built 2026-12-06; slice 2 (REQ-PREVIEW-8, the world sprite) is future, after the art pipeline. 2026-12-05
 
 ### Problem
 The inventory page shows what a whelp has equipped as six labelled boxes. Nothing shows the whelp itself, so a player cannot see what their whelp looks like in the gear, or how a piece changes its look.

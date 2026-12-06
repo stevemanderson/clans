@@ -1,13 +1,16 @@
 import Phaser from "phaser";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
+import { gearLayers, wornWith } from "../state/gear";
+import { CELL_GAP_PX, dollLayout } from "../state/paperDoll";
+import { drawWhelpPreview } from "./WhelpPreview";
 import { BAG_CELLS, BAG_COLS, BAG_ROWS, ITEM_OPTION_LABELS, ItemDef, ItemOption } from "../config/items";
 import { itemGearLines } from "../state/totals";
-import { equipFromBag, itemTypeOf, unequipSlot } from "../state/inventory";
+import { equipFromBag, isEquipable, itemTypeOf, unequipSlot } from "../state/inventory";
 import { sellPrice } from "../state/prices";
 import { nearestInDirection, Point, Rect, stepRow, tabAt } from "../state/menu";
 import { cellGridRects, CURSOR_COLOR, CURSOR_PX, drawCellGrid, drawOptionHighlight, positionCellLabels } from "./CellGrid";
 import { MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
-import { CHAR_WIDTH_EM, CSS, FONT_FAMILY, PALETTE } from "../config/theme";
+import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 
 const TEXT_COLOR = CSS.text;
 const CELL_COLOR = PALETTE.backdrop;
@@ -17,21 +20,14 @@ const EMPTY_CELL_TEXT = "Empty bag cell";
 const EMPTY_SLOT_TEXT = "empty";
 const NO_OPTIONS_TEXT = "No options yet";
 
-// Layout in units of the menu's font size, so the page scales with the text (PRD 10, text size).
-const CHAR_EM = CHAR_WIDTH_EM + 0.02; // Width of one character with a margin, in font sizes.
-const CELL_EM = 2.2; // The widest a bag cell gets.
-const ROW_EM = 2.8; // The height of one row of the bag, and of the slot boxes.
-const COLUMN_GAP_EM = 0.8; // Between the bag and the whelp's slots.
 const DETAIL_GAP_EM = 0.5; // Above the line that describes the cursor.
 const SUBMENU_PAD_EM = 0.5;
-const HAND_PAD_PX = 8;
-const CELL_GAP_PX = 2;
-const MIN_CELL_PX = 16;
 const SUBMENU_GAP_PX = 4;
 
 // Where the cursor can stop, on a logical grid (PRD 16, REQ-60). Bag cells sit at (column, row). Each equipment slot sits at its
-// centre, one gap column past the bag, so the cursor moves straight across from the bag to the whelp.
-const SLOT_BLOCK_COL = BAG_COLS + 1;
+// centre, a few columns past the bag, so the cursor moves straight across from the bag to the whelp. Head sits above the whelp and the
+// hands either side of it, so the cursor moves among them by position.
+const SLOT_BLOCK_COL = BAG_COLS + 2.5;
 const CURSOR_POINTS: Point[] = [
   ...Array.from({ length: BAG_CELLS }, (_, i) => ({ x: i % BAG_COLS, y: Math.floor(i / BAG_COLS) })),
   ...EQUIPMENT_SLOTS.map((slot) => ({ x: SLOT_BLOCK_COL - 0.5 + slot.col + slot.span / 2, y: slot.row })),
@@ -42,7 +38,9 @@ function optionsOf(item: ItemDef): readonly ItemOption[] {
   return itemTypeOf(item).options;
 }
 
-// The inventory tab (PRD 09, PRD 16). The bag is a 6 by 6 grid on the left, and the whelp's five equipment slots on the right.
+// The inventory tab (PRD 09, PRD 16). The bag is a 6 by 6 grid on the left, and on the right the whelp's preview with its equipment slots
+// arranged around it (Inventory preview): head above, the hands either side, chest, legs and feet below. The preview shows the whelp in what it
+// wears, and the bag item under the cursor as if it were worn, without equipping it.
 // The cursor moves over the bag and the slots with the arrows, the stick or the mouse. Confirm, or a click, on a bag item opens
 // its submenu, which lists the item type's options (REQ-58). Cancel closes the submenu first, and only then the menu (REQ-60).
 // Equip moves the item into its slot. Confirm on a worn item opens a submenu with Unequip, which puts it back in the bag.
@@ -67,9 +65,16 @@ export class InventoryPage implements MenuPage {
   private optionRow = 0;
   // Layout in screen pixels, set by measure and place.
   private fontPx = 12;
+  private layout = dollLayout(0, 12, BAG_COLS, BAG_ROWS, EQUIPMENT_SLOTS);
   private cell = 0;
   private rowH = 0;
-  private handW = 0;
+  private previewRect: Rect = { x: 0, y: 0, width: 0, height: 0 };
+  // The bag cell or slot the mouse last pointed at, so a pointer resting in one cell does not take the cursor back from the keys.
+  private hoverAt = -1;
+  // True while the mouse has left every cell and slot, so the preview shows what is really worn until the cursor or the mouse is on an item again.
+  private pointerAway = false;
+  // The level the preview was last drawn at, so a stage change while the menu is open redraws it (REQ-PREVIEW-5).
+  private drawnLevel = -1;
   private cellRects: Rect[] = [];
   private slotRects: Rect[] = [];
   private optionRects: Rect[] = [];
@@ -94,38 +99,26 @@ export class InventoryPage implements MenuPage {
 
   measure(maxWidth: number, fontPx: number): MenuSize {
     this.fontPx = fontPx;
-    this.rowH = Math.round(fontPx * ROW_EM);
-    // A slot box is as wide as its longest name, so the names fit at the menu's text size.
-    const longest = Math.max(...EQUIPMENT_SLOTS.map((slot) => slot.name.length));
-    this.handW = Math.ceil(longest * fontPx * CHAR_EM) + HAND_PAD_PX;
-    const blockW = 2 * this.handW;
-    const roomForBag = maxWidth - blockW - this.colGap() - (BAG_COLS - 1) * CELL_GAP_PX;
-    this.cell = Math.max(MIN_CELL_PX, Math.min(Math.round(fontPx * CELL_EM), Math.floor(roomForBag / BAG_COLS)));
-    // The slot boxes take all the width the bag leaves, so they fill the right side of the page.
-    const bagWidth = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
-    this.handW = Math.max(this.handW, Math.floor((maxWidth - bagWidth - this.colGap()) / 2));
+    const doll = dollLayout(maxWidth, fontPx, BAG_COLS, BAG_ROWS, EQUIPMENT_SLOTS);
+    this.layout = doll;
+    this.cell = doll.cell;
+    this.rowH = doll.rowH;
 
     for (const t of [...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.submenu]) {
       t.setFontSize(fontPx);
     }
     this.detail.setFontSize(fontPx).setText(this.detailText());
 
-    const bagW = BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX;
-    const width = bagW + this.colGap() + 2 * this.handW;
-    const height = BAG_ROWS * this.rowH + this.detailGap() + this.detail.height;
-    return { width, height };
+    return { width: doll.width, height: doll.height + this.detailGap() + this.detail.height };
   }
 
   place(x: number, y: number): void {
+    const doll = this.layout;
     this.cellRects = cellGridRects(x, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
-    const blockX = x + BAG_COLS * this.cell + (BAG_COLS - 1) * CELL_GAP_PX + this.colGap();
-    this.slotRects = EQUIPMENT_SLOTS.map((slot) => ({
-      x: blockX + slot.col * this.handW,
-      y: y + slot.row * this.rowH,
-      width: slot.span * this.handW,
-      height: this.rowH - CELL_GAP_PX,
-    }));
-    this.detail.setPosition(x, y + BAG_ROWS * this.rowH + this.detailGap());
+    const at = (r: Rect): Rect => ({ x: x + r.x, y: y + r.y, width: r.width, height: r.height });
+    this.slotRects = doll.slots.map(at);
+    this.previewRect = at(doll.preview);
+    this.detail.setPosition(x, y + doll.height + this.detailGap());
 
     positionCellLabels(this.cellRects, this.cellLabels, this.cellCounts);
     this.slotRects.forEach((r, k) => this.slotLabels[k].setPosition(r.x + 4, r.y + 2));
@@ -137,6 +130,7 @@ export class InventoryPage implements MenuPage {
     // Leaving the page closes its submenu, so coming back starts with the grid (REQ-60).
     if (!visible) {
       this.submenuOpen = false;
+      this.hoverAt = -1;
     }
     this.applyVisibility();
   }
@@ -184,6 +178,7 @@ export class InventoryPage implements MenuPage {
   // A click on an option runs it. A click on a bag cell moves the cursor there and opens its submenu when it holds an item.
   // A click on a slot moves the cursor there (REQ-58 mouse).
   click(x: number, y: number): boolean {
+    this.pointerAway = false;
     if (this.submenuOpen) {
       const row = tabAt(x, y, this.optionRects);
       if (row >= 0) {
@@ -218,7 +213,39 @@ export class InventoryPage implements MenuPage {
     return false;
   }
 
+  // The mouse over a bag cell or a slot puts the cursor there, which shows a bag item on the preview (Inventory preview, REQ-PREVIEW-9). It never opens a
+  // submenu or acts. Only a move to another cell counts, and an open submenu is left alone.
+  hover(x: number, y: number): boolean {
+    if (this.submenuOpen) {
+      return false;
+    }
+    const cell = tabAt(x, y, this.cellRects);
+    const slot = cell >= 0 ? -1 : tabAt(x, y, this.slotRects);
+    const at = cell >= 0 ? cell : slot >= 0 ? BAG_CELLS + slot : -1;
+    if (at === this.hoverAt) {
+      return false;
+    }
+    this.hoverAt = at;
+    if (at < 0) {
+      this.pointerAway = true;
+      return true;
+    }
+    const wasAway = this.pointerAway;
+    this.pointerAway = false;
+    if (at === this.cursor) {
+      return wasAway;
+    }
+    this.cursor = at;
+    return true;
+  }
+
+  // Called every frame the page is current: redraws when the whelp's level, and so maybe its stage, changed under the open menu (REQ-PREVIEW-5).
+  frame(): boolean {
+    return this.context.stats.level !== this.drawnLevel;
+  }
+
   private move(dir: Point): void {
+    this.pointerAway = false;
     if (this.submenuOpen) {
       if (dir.y !== 0) {
         this.optionRow = stepRow(this.optionRow, this.optionsHere().length, dir.y);
@@ -278,6 +305,8 @@ export class InventoryPage implements MenuPage {
       this.slotLabels[k].setText(`${slot.name}\n${item ? item.name : EMPTY_SLOT_TEXT}`);
     });
 
+    this.drawPreview(g);
+
     const cursorRect = this.cursor < BAG_CELLS ? this.cellRects[this.cursor] : this.slotRects[this.cursor - BAG_CELLS];
     g.lineStyle(CURSOR_PX, CURSOR_COLOR, 1).strokeRect(cursorRect.x, cursorRect.y, cursorRect.width, cursorRect.height);
 
@@ -289,6 +318,26 @@ export class InventoryPage implements MenuPage {
     }
     this.detail.setText(this.detailText());
     this.applyVisibility();
+  }
+
+  // The framed preview of the whelp in what it wears. With the cursor on an equipable bag item, that item is shown worn in place of what holds
+  // its slots, and nothing is equipped (REQ-PREVIEW-9). Anything else, an item that cannot be worn included, shows what is really worn.
+  private drawPreview(g: Phaser.GameObjects.Graphics): void {
+    const inv = this.context.inventory;
+    this.drawnLevel = this.context.stats.level;
+    const pointed = this.cursor < BAG_CELLS && !this.pointerAway ? (inv.bag[this.cursor]?.item ?? null) : null;
+    const worn = pointed && isEquipable(pointed) ? wornWith(inv.equipped, pointed) : inv.equipped;
+    const r = this.previewRect;
+    const side = Math.min(r.width, r.height);
+    const ctx = this.context;
+    drawWhelpPreview(
+      g,
+      Math.round(r.x + (r.width - side) / 2),
+      Math.round(r.y + (r.height - side) / 2),
+      side,
+      { clanId: ctx.clan.id, sex: ctx.sex, level: ctx.stats.level, outline: ctx.outline },
+      gearLayers(worn),
+    );
   }
 
   // The submenu sits to the right of the item's cell. Each option is a row, and the picked row is marked.
@@ -366,10 +415,6 @@ export class InventoryPage implements MenuPage {
     }
     const item = inv.equipped[EQUIPMENT_SLOTS[this.cursor - BAG_CELLS].id];
     return item ? sellText(item, false) : "";
-  }
-
-  private colGap(): number {
-    return Math.round(this.fontPx * COLUMN_GAP_EM);
   }
 
   private detailGap(): number {

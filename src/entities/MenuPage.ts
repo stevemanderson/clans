@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import type { Sex } from "../config/sex";
 import type { Clan } from "../config/clans";
 import type { SkillDef } from "../config/skills";
 import type { Inventory } from "../state/inventory";
@@ -32,6 +33,9 @@ export interface MenuContext {
   // Every skill the opener's clan has, in order (Raise Dead 02, REQ-171). With more than one, the Stats tab's Skill row changes `skill` among them,
   // and the scene reads it back when the menu closes.
   skills: readonly SkillDef[];
+  // The opener's sex and join colour, which the Inventory tab's whelp preview is drawn with (Inventory preview, REQ-PREVIEW-1).
+  sex: Sex;
+  outline: number;
   // The opener's gold (Shop 01, REQ-103). The Inventory tab shows it.
   gold: number;
   // The effects on the opener's whelp when the menu opened (Support magic 02, REQ-SUP-10). The Stats tab lists haste while it lasts.

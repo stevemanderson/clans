@@ -6,7 +6,24 @@ import type { Sex } from "./sex";
 // A drawing is one stage's set of sheets, named by the stem of its files (`welp` for `welp-walk-down.png`).
 export interface DrawingDef {
   id: string;
+  // The parts of the drawing that gear can hide (Inventory preview, REQ-PREVIEW-10), by tag, each a box in the drawing's own canvas pixels.
+  // The art says which parts there are; none are marked yet.
+  parts?: Readonly<Record<string, PartBox>>;
 }
+
+export interface PartBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// The drawings of worn gear, by id (Inventory preview, REQ-PREVIEW-3). Each is drawn per stage on the whelp's own canvas and named by an item's
+// overlay. None exist until the gear art does: gear then shows as a placeholder shape.
+export interface GearDrawingDef {
+  id: string;
+}
+export const GEAR_DRAWINGS: readonly GearDrawingDef[] = [];
 
 export const DRAWINGS: readonly DrawingDef[] = [{ id: "welp" }, { id: "fledgling" }, { id: "integrum" }];
 

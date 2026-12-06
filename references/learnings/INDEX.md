@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Inventory preview, slice 1](2026-12-06-inventory-preview.md) — one pure `gearLayers` for every view, try-on by `wornWith`, overlays by slot on items with placeholder shapes, hideable part tags, a paper-doll `dollLayout`; the world sprite is slice 2 · inventory, preview, gear, overlay, layout, menu
 - [Art previewer](2026-12-05-art-previewer.md) — a Phaser-free dev page (`npm run art:preview`) outside the build, drawing the game's own whelp (`whelpRects`) and monster (`portraitFor`) and Aseprite sheets, with pure parse, check and subject modules · art, preview, aseprite, sheet, zoom
 - [Drupal art](2026-12-05-drupal-art.md) — real art is optional data on an enemy type (`art`); the creature view works out its own step, walks by distance, flips to face right and stands on the hitbox bottom, and `portraitFor` fits the art to the cell · monsters, art, sprite, drupal, bestiary, animation
 - [Brute art](2026-12-06-brute-art.md) — a second monster's art is data only: the type's `art` and `hitboxPx` plus a sheet; the stand-in drawing is script-made, 64 px, and the designer overwrites it · monsters, art, brute, hitbox

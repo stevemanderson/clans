@@ -6,7 +6,7 @@ import { KEYBOARD_DEVICE, WHELP_COLORS } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
-import { ItemDef, START_GOLD } from "../config/items";
+import { ITEMS, ItemDef, START_GOLD } from "../config/items";
 import { WHELP_RESPAWN_SEC } from "../config/respawn";
 import { CREATURE_RESPAWN_MAX_SEC, CREATURE_RESPAWN_MIN_SEC } from "../config/creature";
 import { Creature, creatureSpawnPixels } from "../entities/Creature";
@@ -74,6 +74,7 @@ import { enemyArmour, enemyWeapon, findEnemyType, hitboxOf, markSeen, validateEn
 import { hudSlots, stripHeight } from "../state/hud";
 import { easeZoom, sharedCentre, sharedZoom } from "../state/camera";
 import { CAMERA_PLAYER_ZOOM } from "../config/camera";
+import { validateOverlays } from "../state/gear";
 import { addItem, createInventory, createStartingInventory, equippedWeapon, validateItems } from "../state/inventory";
 import { DeviceId, gateSpawnTile, tileOf } from "../state/players";
 import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } from "../state/ready";
@@ -377,6 +378,7 @@ export class AcademyScene extends Phaser.Scene {
     validateSkills();
     validateBodyConfig();
     validateItems();
+    validateOverlays(ITEMS);
     validateTrials();
     validateShopConfig();
     // The map definition drives size, obstacles, start and respawn tiles, and creature spawns (Academy and Trials 02, REQ-95).
@@ -417,7 +419,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], gold: 0, effects: NO_EFFECTS, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], sex: "male", outline: 0xffffff, gold: 0, effects: NO_EFFECTS, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [], clan: CLANS[0] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -602,7 +604,10 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.clan = owner.clan;
     this.menuContext.skill = owner.skillDef;
     this.menuContext.skills = clanSkillIds(owner.clan).map((id) => findSkill(id));
-    this.menuContext.gold = findMember(this.party, owner.device)?.gold ?? START_GOLD;
+    const member = findMember(this.party, owner.device);
+    this.menuContext.gold = member?.gold ?? START_GOLD;
+    this.menuContext.sex = member?.sex ?? "male";
+    this.menuContext.outline = member?.color ?? 0xffffff;
     this.menuContext.controls = { device: owner.device, padId: this.actions.padId(owner.device), raw: [] };
     this.menu.openMenu();
   }

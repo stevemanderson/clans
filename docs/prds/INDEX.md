@@ -16,7 +16,7 @@ Each series is built one slice at a time, in the order listed.
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
 - [Trials from Tiled](trials-from-tiled.md) — lay out a Trial in Tiled and import it as checked Trial data with `npm run trials:import` · draft
-- [Inventory preview](inventory-preview.md) — the inventory page shows the whelp, in its clan's colours and stage, wearing what it has equipped · draft (future, after the art pipeline)
+- [Inventory preview](inventory-preview.md) — the inventory page shows the whelp, in its clan's colours and stage, wearing what it has equipped · in progress: inventory page built, world sprite (slice 2) waits for the art pipeline
 
 ## Completed
 

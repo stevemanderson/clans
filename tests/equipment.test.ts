@@ -160,27 +160,31 @@ function cellOf(inv: ReturnType<typeof createInventory>, id: string): number {
   for (let i = 0; i < BAG_CELLS; i++) {
     grid.push({ x: i % BAG_COLS, y: Math.floor(i / BAG_COLS) });
   }
-  const slotPoints: Point[] = EQUIPMENT_SLOTS.map((s) => ({ x: 6.5 + s.col + s.span / 2, y: s.row }));
+  const slotPoints: Point[] = EQUIPMENT_SLOTS.map((s) => ({ x: 8 + s.col + s.span / 2, y: s.row }));
   const points = [...grid, ...slotPoints];
   const weaponIndex = BAG_CELLS + EQUIPMENT_SLOTS.findIndex((s) => s.id === "weapon");
   const offHandIndex = BAG_CELLS + EQUIPMENT_SLOTS.findIndex((s) => s.id === "offHand");
   const headIndex = BAG_CELLS + EQUIPMENT_SLOTS.findIndex((s) => s.id === "head");
+  const chestIndex = BAG_CELLS + EQUIPMENT_SLOTS.findIndex((s) => s.id === "chest");
+  const feetIndex = BAG_CELLS + EQUIPMENT_SLOTS.findIndex((s) => s.id === "feet");
   const right = { x: 1, y: 0 };
   const left = { x: -1, y: 0 };
   const up = { x: 0, y: -1 };
   const down = { x: 0, y: 1 };
 
   check("moving right in the bag steps one cell", nearestInDirection(0, points, right) === 1);
-  // Bag cell 11 is column 5 of row 1, so the weapon slot is straight across from it.
-  check("moving right from the bag's second row reaches the weapon slot", nearestInDirection(11, points, right) === weaponIndex);
-  check("moving left from the weapon slot returns to the bag's second row", nearestInDirection(weaponIndex, points, left) === 11);
+  // Bag cell 17 is column 5 of row 2, so the weapon slot (the hands sit at row 2, beside the preview) is straight across from it.
+  check("moving right from the bag's third row reaches the weapon slot", nearestInDirection(17, points, right) === weaponIndex);
+  check("moving left from the weapon slot returns to the bag's third row", nearestInDirection(weaponIndex, points, left) === 17);
   // Bag cell 5 is column 5 of row 0, so the head slot is the nearest slot to its right.
   check("moving right from the bag's top row reaches the head slot", nearestInDirection(5, points, right) === headIndex);
   check("moving right from the second hand reaches nothing further", nearestInDirection(offHandIndex, points, right) === offHandIndex);
   check("moving up from the weapon slot reaches the head", nearestInDirection(weaponIndex, points, up) === headIndex);
-  check("moving down from the head reaches the hands row", nearestInDirection(headIndex, points, down) === weaponIndex);
+  check("moving down from the head reaches the chest, below the preview", nearestInDirection(headIndex, points, down) === chestIndex);
+  check("moving right from the weapon reaches the off-hand across the preview", nearestInDirection(weaponIndex, points, right) === offHandIndex);
   check("moving up at the top edge stays put", nearestInDirection(0, points, up) === 0);
-  check("moving down at the bottom edge stays put", nearestInDirection(BAG_CELLS - 1, points, down) === BAG_CELLS - 1);
+  check("moving left at the bag's left edge stays put", nearestInDirection(0, points, left) === 0);
+  check("moving down at the bottom edge stays put", nearestInDirection(feetIndex, points, down) === feetIndex);
 }
 // Unequipping: a worn item goes back to the bag; a two-hand weapon leaves both hands; with no weapon the whelp is unarmed
 // and the Attack total is the base Attack stat.

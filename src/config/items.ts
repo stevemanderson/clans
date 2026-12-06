@@ -47,6 +47,14 @@ export const ITEM_TYPES: readonly ItemTypeDef[] = [
   { id: "foot-armour", slots: ["feet"], stackMax: 1, options: ["equip"] },
 ];
 
+// How an item looks on the whelp (Inventory preview, REQ-PREVIEW-3, REQ-PREVIEW-10), for one slot it fills.
+export interface ItemOverlay {
+  // The gear drawing to use at each stage, by stage id, from GEAR_DRAWINGS in config/whelp-art.ts. A stage with none draws the placeholder.
+  drawings?: Readonly<Record<string, string>>;
+  // The tags of the whelp's parts this item hides while it is worn (a crest, a tail).
+  hides?: readonly string[];
+}
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -56,6 +64,10 @@ export interface ItemDef {
   price: number;
   // For a weapon: the id of its entry in config/weapons.ts. The whelp attacks with the weapon it has equipped (REQ-62).
   weaponId?: string;
+  // The colour of the item's placeholder shape on the whelp's preview, where it has no drawing (REQ-PREVIEW-4). Grey when left out.
+  color?: number;
+  // How the item looks when worn, by the slot it fills; a two-hand item gives one entry (REQ-PREVIEW-3). Left out, the item is a placeholder shape.
+  overlay?: Readonly<Record<string, ItemOverlay>>;
   // For a shield or armour (Status effects 03, REQ-120): added to the wearer's Defence total.
   defenceBonus?: number;
   // For a shield or armour: the wearer's resistance to each effect, from 0 to 1 (0.25 is 25%). Resistances add up across
@@ -65,17 +77,17 @@ export interface ItemDef {
 
 export const ITEMS: readonly ItemDef[] = [
   { id: "whelp-scale", name: "Whelp scale", type: "material", price: 2 },
-  { id: "sword", name: "Sword", type: "one-hand-weapon", price: 20, weaponId: "sword" },
-  { id: "bow", name: "Bow", type: "two-hand-weapon", price: 30, weaponId: "bow" },
-  { id: "pike", name: "Pike", type: "two-hand-weapon", price: 25, weaponId: "pike" },
+  { id: "sword", name: "Sword", type: "one-hand-weapon", price: 20, weaponId: "sword", color: 0xc0c8d8 },
+  { id: "bow", name: "Bow", type: "two-hand-weapon", price: 30, weaponId: "bow", color: 0x8a5a2b },
+  { id: "pike", name: "Pike", type: "two-hand-weapon", price: 25, weaponId: "pike", color: 0xb89a5a },
   // Prices are placeholders (Shop 01), to tune in playtesting.
   // Shields and armour (Status effects 03). Defence and resistances are placeholders, to tune in playtesting.
-  { id: "wooden-shield", name: "Wooden shield", type: "shield", price: 15, defenceBonus: 1 },
-  { id: "frost-shield", name: "Frost shield", type: "shield", price: 40, defenceBonus: 1, resist: { freeze: 0.5 } },
-  { id: "leather-cap", name: "Leather cap", type: "head-armour", price: 10, defenceBonus: 1 },
-  { id: "leather-vest", name: "Leather vest", type: "chest-armour", price: 20, defenceBonus: 2, resist: { poison: 0.1 } },
-  { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", price: 15, defenceBonus: 1 },
-  { id: "leather-boots", name: "Leather boots", type: "foot-armour", price: 12, defenceBonus: 1, resist: { lightning: 0.25 } },
+  { id: "wooden-shield", name: "Wooden shield", type: "shield", price: 15, defenceBonus: 1, color: 0x8a5a2b },
+  { id: "frost-shield", name: "Frost shield", type: "shield", price: 40, defenceBonus: 1, resist: { freeze: 0.5 }, color: 0x7ad0f0 },
+  { id: "leather-cap", name: "Leather cap", type: "head-armour", price: 10, defenceBonus: 1, color: 0xa0703a },
+  { id: "leather-vest", name: "Leather vest", type: "chest-armour", price: 20, defenceBonus: 2, resist: { poison: 0.1 }, color: 0xa0703a },
+  { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", price: 15, defenceBonus: 1, color: 0x8a5e30 },
+  { id: "leather-boots", name: "Leather boots", type: "foot-armour", price: 12, defenceBonus: 1, resist: { lightning: 0.25 }, color: 0x6e4a28 },
 ];
 
 // The item with this id. Throws when there is none, which validateItems rules out at startup.
