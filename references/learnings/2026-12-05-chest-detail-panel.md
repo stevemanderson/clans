@@ -14,4 +14,4 @@
 
 **Files changed:** `src/entities/ChestPage.ts` (detail block, `hover()`), `src/state/chestLayout.ts` (`CHEST_DETAIL_LINES`, `chestPageInnerEm`, `chestPageFitFontPx`), `src/state/menu.ts`, `src/input/InputActions.ts`, `src/entities/PauseMenu.ts`, `src/scenes/AcademyScene.ts` (the clan in the chest context), `tests/chest-layout.test.ts`, `tests/controls.test.ts`.
 
-**Links:** PRD `docs/prds/completed/chest-detail-panel.md`; the chest `2026-11-30-academy-and-trials-05-chest.md`; used next by `docs/prds/bestiary-grid.md` and `docs/prds/inventory-preview.md`.
+**Links:** PRD `docs/prds/completed/chest-detail-panel.md`; the chest `2026-11-30-academy-and-trials-05-chest.md`; used next by `docs/prds/bestiary-grid.md` and `docs/prds/completed/inventory-preview.md`.

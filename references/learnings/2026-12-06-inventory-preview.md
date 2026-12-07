@@ -1,6 +1,6 @@
 # Inventory preview, slice 1: the inventory page
 
-Date: 2026-12-06. PRD: `docs/prds/inventory-preview.md` (REQ-PREVIEW-1 to 7 and 9 to 11). REQ-PREVIEW-8, the whelp in the world, is the second slice and waits for animated whelp sheets.
+Date: 2026-12-06. PRD: `docs/prds/completed/inventory-preview.md` (REQ-PREVIEW-1 to 7 and 9 to 11). REQ-PREVIEW-8, the whelp in the world, is the second slice and waits for animated whelp sheets.
 
 ## What was built
 - **One gear function.** `state/gear.ts` `gearLayers(equipped)` turns the worn items into layers in `GEAR_LAYER_ORDER` (`config/equipment.ts`, bottom first: feet, legs, chest, off-hand, weapon, head). A two-hand item is one layer, at its highest slot. The inventory preview, the try-on and the world sprite must all call it.

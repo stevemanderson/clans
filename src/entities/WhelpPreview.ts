@@ -5,7 +5,7 @@ import type { Sex } from "../config/sex";
 import { findClan } from "../state/clans";
 import { stageForLevel } from "../state/stage";
 import { drawingFor, drawSizeFor } from "../state/whelpArt";
-import { gearRects, GearLayer, hiddenTags } from "../state/gear";
+import { gearRects, GearLayer, hiddenTags, hideParts } from "../state/gear";
 import { whelpFrame } from "../state/whelp-sheets";
 import { frameRects, recolour } from "../state/whelp-recolour";
 
@@ -36,16 +36,7 @@ export function whelpRects(clanId: string, sex: Sex, stageId: string, drawn: num
   const drawing = drawingFor(sex, stageId);
   const frame = whelpFrame(drawing.id, "down", 0);
   const pixels = recolour(frame.rgba, { body: clan.color, marking: clan.marking, outline });
-  for (const [tag, box] of Object.entries(drawing.parts ?? {})) {
-    if (hidden.has(tag)) {
-      // A box past the canvas edge is cut to the canvas, so it never wraps onto the next row.
-      for (let y = Math.max(0, box.y); y < Math.min(frame.size, box.y + box.h); y++) {
-        for (let x = Math.max(0, box.x); x < Math.min(frame.size, box.x + box.w); x++) {
-          pixels[(y * frame.size + x) * 4 + 3] = 0;
-        }
-      }
-    }
-  }
+  hideParts(pixels, frame.size, drawing, "down", hidden);
   return frameRects(pixels, frame.size, drawn);
 }
 

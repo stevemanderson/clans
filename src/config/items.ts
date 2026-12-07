@@ -84,7 +84,7 @@ export const ITEMS: readonly ItemDef[] = [
   // Shields and armour (Status effects 03). Defence and resistances are placeholders, to tune in playtesting.
   { id: "wooden-shield", name: "Wooden shield", type: "shield", price: 15, defenceBonus: 1, color: 0x8a5a2b },
   { id: "frost-shield", name: "Frost shield", type: "shield", price: 40, defenceBonus: 1, resist: { freeze: 0.5 }, color: 0x7ad0f0 },
-  { id: "leather-cap", name: "Leather cap", type: "head-armour", price: 10, defenceBonus: 1, color: 0xa0703a },
+  { id: "leather-cap", name: "Leather cap", type: "head-armour", price: 10, defenceBonus: 1, color: 0xa0703a, overlay: { head: { drawings: { welp: "example-cap", fledgling: "example-cap", integrum: "example-cap" } } } },
   { id: "leather-vest", name: "Leather vest", type: "chest-armour", price: 20, defenceBonus: 2, resist: { poison: 0.1 }, color: 0xa0703a },
   { id: "leather-leggings", name: "Leather leggings", type: "leg-armour", price: 15, defenceBonus: 1, color: 0x8a5e30 },
   { id: "leather-boots", name: "Leather boots", type: "foot-armour", price: 12, defenceBonus: 1, resist: { lightning: 0.25 }, color: 0x6e4a28 },

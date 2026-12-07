@@ -1,6 +1,6 @@
 # PRD: Inventory preview
 
-Status: in progress. Slice 1 (the inventory page) built 2026-12-06; slice 2 (REQ-PREVIEW-8, the world sprite) is future, after the art pipeline. 2026-12-05
+Status: completed. 2026-12-05
 
 ### Problem
 The inventory page shows what a whelp has equipped as six labelled boxes. Nothing shows the whelp itself, so a player cannot see what their whelp looks like in the gear, or how a piece changes its look.
@@ -13,7 +13,7 @@ The inventory page shows the whelp, in its clan's colours, at its stage and sex,
 - **Designer (Steve):** draws each piece of gear once per stage and attaches it to an item in config, with no code change.
 
 ### Product Fit
-Gives equipment a visible result, beside the stat result it has today ([Inventory and equipment](completed/academy-poc-16-inventory-equipment.md), [Armour resistances](completed/status-effects-03-armour-resistances.md)). It builds on the whelp drawings by stage and sex ([Growth stages](completed/growth-stages.md)) and the lobby's whelp preview, and it follows the pixel-art rule in `references/documents/stack.md`: each stage is on its own canvas, so each piece of gear is drawn per stage. It is future work: it waits for the [Art previewer](completed/art-previewer.md), where the gear art is checked, and for real art to exist.
+Gives equipment a visible result, beside the stat result it has today ([Inventory and equipment](academy-poc-16-inventory-equipment.md), [Armour resistances](status-effects-03-armour-resistances.md)). It builds on the whelp drawings by stage and sex ([Growth stages](growth-stages.md)) and the lobby's whelp preview, and it follows the pixel-art rule in `references/documents/stack.md`: each stage is on its own canvas, so each piece of gear is drawn per stage. It is future work: it waits for the [Art previewer](art-previewer.md), where the gear art is checked, and for real art to exist.
 
 **Build it in two slices, each in its own box or branch.** First the inventory page (REQ-PREVIEW-1 to 7 and 9 to 11), which needs only a still drawing per stage. Then the world sprite (REQ-PREVIEW-8), which needs the whelp's animated sheets and a gear sheet for each, so it comes after the art pipeline is wired into the game.
 
@@ -42,7 +42,7 @@ Out of scope: a preview on other pages, real gear art, and any change to the sta
 - **REQ-PREVIEW-6:** The equipment slots are arranged around the preview like a paper doll: head above it, weapon and off-hand either side of it at hand height, and chest, legs and feet stacked below it. The slots' layout fields in `config/equipment.ts` give these places, and adding a slot is still one entry. The page still fits 1280 by 720 and smaller screens, and the preview, the slots and the bag never overlap. The cursor moves among the slots by position, as it does now.
 - **REQ-PREVIEW-7:** Overlay data is checked at startup, like the rest of the item table: an overlay naming a drawing that does not exist, or an item with overlays for a slot it cannot fill, or an overlay hiding a tag no drawing has, is an error that names the item. An overlay sheet whose frame size, tags or frame count differ from the whelp's sheet for its stage is an error too (REQ-PREVIEW-8).
 - **REQ-PREVIEW-8:** The whelp in the world wears the same gear. Each equipped item's overlay for the whelp's stage is drawn over the whelp in the world, in the same layer order, and moves and animates with it. An item's world overlay is an animated sheet with the same frame size, tags and frame count as the whelp's sheet for that stage, so the two stay in step. This slice waits for the whelp to be drawn from animated sheets.
-- **REQ-PREVIEW-9:** Pointing at an item in the bag, with the cursor or the mouse (the hover input from [Chest detail panel](completed/chest-detail-panel.md)), shows the preview with that item worn in its slot, in place of what is worn there now, without equipping it. The preview goes back to what is really worn when the cursor leaves the item. An item that cannot be equipped changes nothing. The stats shown for the item are unchanged.
+- **REQ-PREVIEW-9:** Pointing at an item in the bag, with the cursor or the mouse (the hover input from [Chest detail panel](chest-detail-panel.md)), shows the preview with that item worn in its slot, in place of what is worn there now, without equipping it. The preview goes back to what is really worn when the cursor leaves the item. An item that cannot be equipped changes nothing. The stats shown for the item are unchanged.
 - **REQ-PREVIEW-10:** Gear hides parts of the whelp. A whelp drawing marks its hideable parts with a tag (for example a crest or a tail), and an overlay lists the tags it hides. A hidden part is not drawn, in the preview, in the try-on or in the world. Two items that hide the same part hide it once, and removing one of them shows it again if the other does not hide it.
 - **REQ-PREVIEW-11:** The preview and the try-on draw from one function that takes the worn items, so the menu, the try-on and the world cannot differ in how gear is layered.
 
@@ -70,6 +70,7 @@ Out of scope: a preview on other pages, real gear art, and any change to the sta
 ### Open Questions
 - Decided with the designer: the world whelp wears gear, pointing at a bag item tries it on, the slots are arranged around the whelp, and gear hides the parts it covers.
 - Which parts of the whelp are hideable, and which items hide them, is for the art: the tags exist so the drawings can say.
+- Decided with the designer: placeholder shapes (REQ-PREVIEW-4) are on the inventory page only. The whelp in the world shows only gear that has a drawing.
 - A two-handed item in the world and in the preview: is it drawn once across both hands? Assumed yes (REQ-PREVIEW-2).
 
 ### Where to start

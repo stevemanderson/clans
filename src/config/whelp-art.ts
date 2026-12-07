@@ -6,9 +6,9 @@ import type { Sex } from "./sex";
 // A drawing is one stage's set of sheets, named by the stem of its files (`welp` for `welp-walk-down.png`).
 export interface DrawingDef {
   id: string;
-  // The parts of the drawing that gear can hide (Inventory preview, REQ-PREVIEW-10), by tag, each a box in the drawing's own canvas pixels.
-  // The art says which parts there are; none are marked yet.
-  parts?: Readonly<Record<string, PartBox>>;
+  // The parts of the drawing that gear can hide (Inventory preview, REQ-PREVIEW-10), by tag, each a box in the drawing's own canvas pixels for each
+  // direction it shows in (the same box for every walk frame). The inventory preview uses `down`. The art says which parts there are; none are marked yet.
+  parts?: Readonly<Record<string, Readonly<Partial<Record<WhelpDirection, PartBox>>>>>;
 }
 
 export interface PartBox {
@@ -19,11 +19,15 @@ export interface PartBox {
 }
 
 // The drawings of worn gear, by id (Inventory preview, REQ-PREVIEW-3). Each is drawn per stage on the whelp's own canvas and named by an item's
-// overlay. None exist until the gear art does: gear then shows as a placeholder shape.
+// overlay. For each stage it lists, it has one animated sheet per direction, `public/art/gear/<id>-<stage>-walk-<dir>.png` and `.json`, with the same
+// frame size, tags and frame count as the whelp's sheet for that stage (REQ-PREVIEW-8). A stage it does not list shows a placeholder shape on the inventory page and nothing in the world.
 export interface GearDrawingDef {
   id: string;
+  stages: readonly string[];
 }
-export const GEAR_DRAWINGS: readonly GearDrawingDef[] = [];
+// `example-cap` is a script-made stand-in (scripts/make-gear-sheets.mjs). Overwrite its files with real art.
+export const GEAR_DRAWINGS: readonly GearDrawingDef[] = [{ id: "example-cap", stages: ["welp", "fledgling", "integrum"] }];
+export const GEAR_SHEET_DIR = "art/gear";
 
 export const DRAWINGS: readonly DrawingDef[] = [{ id: "welp" }, { id: "fledgling" }, { id: "integrum" }];
 

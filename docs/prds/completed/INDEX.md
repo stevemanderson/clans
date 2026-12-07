@@ -93,3 +93,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Whelp art 02: Facing and walking](whelp-art-02-walking.md) — the whelp faces the way it moves and plays its four-frame walk by distance walked · completed
 - [Drupal art](drupal-art.md) — the Drupal drawn from the designer's monster sheet: walks, flips to face right, and shows in its body and the Bestiary · completed
 - [Brute art](brute-art.md) — the Brute drawn from a 64 px stand-in walk sheet with a 24 px hitbox, by the Drupal's pattern · completed
+- [Inventory preview](inventory-preview.md) — the inventory page shows the whelp, in its clan's colours and stage, wearing what it has equipped · completed

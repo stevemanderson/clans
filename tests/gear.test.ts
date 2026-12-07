@@ -12,7 +12,7 @@ import { drawWhelpPreview, whelpRects } from "../src/entities/WhelpPreview";
 import { loadShippedSheets } from "./whelp-sheets-fixture";
 import { CLANS } from "../src/config/clans";
 import { setWhelpFrames } from "../src/state/whelp-sheets";
-import { gearStem } from "../src/state/gear";
+import { gearStoreKey } from "../src/state/gear";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -96,7 +96,7 @@ const shield = itemDef("wooden-shield");
   const plain = whelpRects(clan.id, "male", "welp", 32, 0xff00ff);
   check("REQ-PREVIEW-1 no hidden tags draws the lobby's rectangles", JSON.stringify(plain) === JSON.stringify(whelpRects(clan.id, "male", "welp", 32, 0xff00ff, new Set())));
   const drawing = DRAWINGS.find((d) => d.id === "welp")!;
-  drawing.parts = { crest: { x: 0, y: 0, w: 32, h: 16 } };
+  drawing.parts = { crest: { down: { x: 0, y: 0, w: 32, h: 16 } } };
   const hidden = whelpRects(clan.id, "male", "welp", 32, 0xff00ff, new Set(["crest"]));
   const top = (rs: { y: number }[]): number => rs.filter((r) => r.y < 16).length;
   check("REQ-PREVIEW-10 a hidden part is not drawn", top(plain) > 0 && top(hidden) === 0 && hidden.length < plain.length);
@@ -121,7 +121,7 @@ const shield = itemDef("wooden-shield");
 {
   const size = 4;
   const rgba = new Uint8ClampedArray(size * size * 4).fill(255);
-  setWhelpFrames(gearStem("testcap", "welp"), [{ size, rgba }]);
+  setWhelpFrames(gearStoreKey("testcap", "welp", "down"), [{ size, rgba }]);
   const hat: ItemDef = { ...cap, overlay: { head: { drawings: { welp: "testcap" } } } };
   const layers = gearLayers({ head: hat });
   const drawn = gearRects(layers, "welp", 8);
@@ -149,6 +149,8 @@ const shield = itemDef("wooden-shield");
   check("REQ-PREVIEW-7 an unknown drawing id", named(bad({ head: { drawings: { welp: "nope" } } })), bad({ head: { drawings: { welp: "nope" } } }));
   check("REQ-PREVIEW-7 an overlay for a slot the item cannot fill", named(bad({ feet: {} })));
   check("REQ-PREVIEW-7 an unknown hidden tag", named(bad({ head: { hides: ["nope"] } })));
+  const unlisted = errorOf(() => validateOverlays([{ ...cap, overlay: { head: { drawings: { integrum: "helm" } } } }], undefined, undefined, [{ id: "helm", stages: ["welp"] }]));
+  check("REQ-PREVIEW-7 a stage the drawing does not list", named(unlisted) && unlisted.includes("does not list"), unlisted);
   check("REQ-PREVIEW-7 an unknown stage", named(bad({ head: { drawings: { elder: "x" } } })));
   check("REQ-PREVIEW-7 a slot missing from the layer order", errorOf(() => validateOverlays([], undefined, undefined, undefined, undefined, [{ id: "tail" }])) !== "");
 }

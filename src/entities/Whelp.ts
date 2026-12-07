@@ -11,11 +11,15 @@ import { stageForLevel } from "../state/stage";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
 import { moveSpeedPx, WhelpStats } from "../state/whelpStats";
 import { BagStack, Inventory } from "../state/inventory";
+import { GEAR_LAYER_ORDER } from "../config/equipment";
+import { dressFrame, gearKey, GearLayer, gearLayers } from "../state/gear";
+import type { ItemDef } from "../config/items";
 import type { GridSize, TileCoord } from "../state/obstacles";
 
 // The sprite: the designer's sheet for the whelp's sex and stage (config/whelp-art.ts, Whelp art 01), recoloured to the clan's body and markings and
 // the player's join colour. It is centred on the whelp's position, so the WHELP_SIZE hitbox is at the centre of the drawing, and the art is drawn at
 // its own size (32, 48 or 64 px) and never scaled. It faces the way it last moved and plays its walk by distance walked (Whelp art 02).
+// What the whelp wears is drawn into the same texture, frame by frame, so gear moves with it (Inventory preview, REQ-PREVIEW-8).
 
 // The colours a whelp's sprite is drawn in: the body and markings from its clan, the outline from its join colour, so two
 // whelps of the same clan are still told apart (REQ-126).
@@ -55,6 +59,8 @@ export class Whelp {
   private shownStage = "";
   private shownFacing: WhelpDirection = "down";
   private shownFrame = -1;
+  // The items the sprite was last drawn wearing, in GEAR_LAYER_ORDER.
+  private readonly shownWorn: (ItemDef | null)[] = [];
   private readonly sex: Sex;
   private readonly colors: WhelpColors;
   private flashTimer: Phaser.Time.TimerEvent | null = null;
@@ -83,7 +89,7 @@ export class Whelp {
     this.bounds = mapBounds(WHELP_SIZE / 2, grid.cols, grid.rows);
     this.sex = sex;
     this.colors = colors;
-    this.looks = ensureSpriteTexture(scene, colors, sex, stats.level, this.facing, 0);
+    this.looks = ensureSpriteTexture(scene, colors, sex, stats.level, this.facing, 0, gearLayers(inventory.equipped));
 
     // Centre of the spawn tile. Whole-pixel positions keep the sprite crisp.
     this.position = {
@@ -111,18 +117,21 @@ export class Whelp {
     }
   }
 
-  // Shows the right sheet and frame for the stage, the facing and the distance walked, swapping the texture only when it changes. It runs every
+  // Shows the right sheet and frame for the stage, the facing, the distance walked and what is worn, swapping the texture only when it changes. It runs every
   // frame, so it also grows the whelp into a new stage (Growth stages, REQ-11) and keeps its facing and walk step across the change (REQ-WB-5).
   syncLook(): void {
     const stageId = stageForLevel(this.stats.level).id;
     const frameNo = walkFrame(this.walked);
-    if (stageId === this.shownStage && this.facing === this.shownFacing && frameNo === this.shownFrame) {
+    const worn = this.inventory.equipped;
+    const sameGear = GEAR_LAYER_ORDER.every((slot, i) => worn[slot] === this.shownWorn[i]);
+    if (sameGear && stageId === this.shownStage && this.facing === this.shownFacing && frameNo === this.shownFrame) {
       return;
     }
     this.shownStage = stageId;
     this.shownFacing = this.facing;
     this.shownFrame = frameNo;
-    const next = ensureSpriteTexture(this.sprite.scene, this.colors, this.sex, this.stats.level, this.facing, frameNo);
+    GEAR_LAYER_ORDER.forEach((slot, i) => (this.shownWorn[i] = worn[slot]));
+    const next = ensureSpriteTexture(this.sprite.scene, this.colors, this.sex, this.stats.level, this.facing, frameNo, gearLayers(worn));
     if (next.key !== this.looks.key) {
       this.looks = next;
       this.sprite.setTexture(next.key);
@@ -182,19 +191,20 @@ export class Whelp {
   }
 }
 
-// One texture per drawing, direction, frame and set of colours, made the first time a whelp is drawn so from the sheet, with the designer's colours
-// swapped for the whelp's. The first ask for a direction makes all of its frames, so a step never makes a texture mid-walk. Returns the texture key
+// One texture per drawing, stage, direction, frame, set of colours and set of gear, made the first time a whelp is drawn so from the sheet, with the designer's colours
+// swapped for the whelp's and the gear drawn over it. The first ask for a direction makes all of its frames, so a step never makes a texture mid-walk. Returns the texture key
 // and its side.
-function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number, direction: WhelpDirection, frameNo: number): { key: string; size: number } {
+function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex, level: number, direction: WhelpDirection, frameNo: number, gear: readonly GearLayer[]): { key: string; size: number } {
   const stageId = stageForLevel(level).id;
   const drawing = drawingFor(sex, stageId);
   const size = drawSizeFor(stageId);
-  const key = whelpSpriteKey(drawing.id, direction, frameNo, colors);
+  const keyFor = (f: number): string => `${whelpSpriteKey(drawing.id, direction, f, colors)}|${stageId}|${gearKey(gear)}`;
+  const key = keyFor(frameNo);
   if (scene.textures.exists(key)) {
     return { key, size };
   }
   for (let f = 0; f < WHELP_WALK_FRAMES; f++) {
-    const frameKey = whelpSpriteKey(drawing.id, direction, f, colors);
+    const frameKey = keyFor(f);
     if (scene.textures.exists(frameKey)) {
       continue;
     }
@@ -203,6 +213,7 @@ function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex,
       throw new Error(`Could not make the whelp texture ${frameKey}.`);
     }
     const pixels = recolour(whelpFrame(drawing.id, direction, f).rgba, colors);
+    dressFrame(pixels, size, drawing, stageId, direction, f, gear);
     canvas.context.putImageData(new ImageData(pixels, size, size), 0, 0);
     canvas.refresh();
   }
