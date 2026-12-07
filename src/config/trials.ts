@@ -1,9 +1,11 @@
 // The Trial table (Academy and Trials 09, REQ-84): everything a Trial run needs, one entry per Trial. The Trial
 // select menu lists these in order (Academy and Trials 07, REQ-81). No Phaser import, so state code can read it
-// too. Checked at startup by validateTrials() in state/trials.ts.
+// too. Checked at startup by validateTrials() in state/trials.ts. A Trial is written here, or laid out in Tiled
+// and imported into trials-imported.ts (references/documents/trials-in-tiled.md).
 import { CREATURE_SPAWNS } from "./creature";
 import type { MapCreatureSpawn, MapDef } from "./maps";
 import { ObstaclePlacement, TRAINING_GROUND_OBSTACLES } from "./training-ground";
+import { IMPORTED_TRIALS } from "./trials-imported";
 import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
 
 // The goal types a Trial can set (Academy and Trials 10, REQ-87): "defeat-all-monsters" is met when every monster and the
@@ -192,7 +194,8 @@ export const BRUTE_GAUNTLET: MapDef = {
   safe: false,
 };
 
-export const TRIALS: readonly TrialDef[] = [
+// The Trials written in code.
+export const HAND_TRIALS: readonly TrialDef[] = [
   {
     id: "training-ground",
     name: "Training ground",
@@ -275,3 +278,6 @@ export const TRIALS: readonly TrialDef[] = [
     shopRestock: { gold: 200, items: [{ item: "frost-shield", count: 1 }] },
   },
 ];
+
+// Every Trial: the hand-written ones, then the imported ones, which the importer has already sorted (REQ-TILED-7).
+export const TRIALS: readonly TrialDef[] = [...HAND_TRIALS, ...IMPORTED_TRIALS];

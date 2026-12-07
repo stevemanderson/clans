@@ -113,3 +113,22 @@ export function cropFor(top: number, height: number, viewTop: number, viewHeight
   const to = Math.min(height, viewTop + viewHeight - top);
   return to > from ? { y: from, height: to - from } : null;
 }
+
+// A list of rows of differing heights in a view too short for them, shown in whole rows: where it is scrolled to (a row's top),
+// and the rows to draw, `first` up to but not `end`. It moves from `current` only as far as it takes to show the cursor's row.
+export function rowWindow(heights: readonly number[], gap: number, view: number, current: number, cursor: number): { scroll: number; first: number; end: number } {
+  const tops: number[] = [];
+  let content = 0;
+  for (const height of heights) {
+    tops.push(content === 0 ? 0 : content + gap);
+    content = tops[tops.length - 1] + height;
+  }
+  const wanted = scrollFor(current, content, view, { top: tops[cursor], height: heights[cursor] });
+  const first = Math.max(0, tops.findIndex((top) => top >= wanted));
+  const scroll = tops[first] ?? 0;
+  let end = first + 1;
+  while (end < heights.length && tops[end] + heights[end] <= scroll + view) {
+    end++;
+  }
+  return { scroll, first, end };
+}

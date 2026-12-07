@@ -1,0 +1,138 @@
+{
+ "width": 8,
+ "height": 6,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "orientation": "orthogonal",
+ "infinite": false,
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "source": "clans.tsx"
+  }
+ ],
+ "layers": [
+  {
+   "name": "obstacles",
+   "type": "tilelayer",
+   "width": 8,
+   "height": 6,
+   "data": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    2,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "markers",
+   "type": "objectgroup",
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "type": "start",
+     "point": true,
+     "x": 24,
+     "y": 24
+    },
+    {
+     "id": 2,
+     "name": "",
+     "type": "monster",
+     "point": true,
+     "x": 72,
+     "y": 24,
+     "properties": [
+      {
+       "name": "enemy",
+       "type": "string",
+       "value": "blob"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "",
+     "type": "boss",
+     "point": true,
+     "x": 104,
+     "y": 40,
+     "properties": [
+      {
+       "name": "enemy",
+       "type": "string",
+       "value": "brute"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "properties": [
+  {
+   "name": "name",
+   "value": "Fixture"
+  },
+  {
+   "name": "description",
+   "value": "A test map."
+  },
+  {
+   "name": "goals",
+   "value": "defeat-all-monsters, defeat-the-boss"
+  },
+  {
+   "name": "rewards",
+   "value": "whelp-scale:5, sword:1"
+  },
+  {
+   "name": "order",
+   "value": 1
+  }
+ ]
+}

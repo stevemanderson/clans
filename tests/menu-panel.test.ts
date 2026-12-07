@@ -1,6 +1,6 @@
 // Pins the start and lobby panel (UI theme 01, REQ-10): its size depends on the viewport only, it stays inside it, and a long list
 // scrolls with the focus line always in view. Run with `npm test`. Pure state only, so no Phaser is loaded.
-import { PAUSE_SHAPE, cropFor, menuPanel, scrollFor, windowLines } from "../src/state/menuPanel";
+import { PAUSE_SHAPE, cropFor, menuPanel, rowWindow, scrollFor, windowLines } from "../src/state/menuPanel";
 
 let failures = 0;
 
@@ -74,6 +74,25 @@ for (const room of [6, 9, 14, 40]) {
   const cut = cropFor(50, 400, 100, 200);
   check("crop: text above and below the view is cut to it", cut?.y === 50 && cut.height === 200);
   check("crop: text wholly outside the view shows nothing", cropFor(0, 50, 100, 200) === null && cropFor(400, 50, 100, 200) === null);
+}
+
+// The Trial select's list: whole rows, with the cursor's always among them.
+{
+  const heights = [30, 30, 50, 30, 30, 30];
+  const all = rowWindow(heights, 10, 500, 0, 5);
+  check("rows that fit all show, unscrolled", all.first === 0 && all.end === 6 && all.scroll === 0);
+  let scroll = 0;
+  let held = true;
+  for (const cursor of [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 5, 0]) {
+    const w = rowWindow(heights, 10, 120, scroll, cursor);
+    const tall = heights.slice(w.first, w.end).reduce((sum, h) => sum + h + 10, -10);
+    held = held && cursor >= w.first && cursor < w.end && tall <= 120;
+    scroll = w.scroll;
+  }
+  check("through every move, wrapping too, the cursor's row is whole and in view", held);
+  const down = rowWindow(heights, 10, 120, 0, 5);
+  check("the last row is reachable", down.end === 6 && down.first > 0);
+  check("the list stays put while the cursor moves inside it", rowWindow(heights, 10, 120, down.scroll, 4).first === down.first);
 }
 
 process.exit(failures > 0 ? 1 : 0);

@@ -1,7 +1,7 @@
 // Checks for Trial reward items (Academy and Trials 13, REQ-91): bag, chest, dropped, a partial fit, a repeat run,
 // and the results screen's items lines. Run with `npm test`. Pure state only, so no Phaser is loaded.
 import { BAG_CELLS, CHEST_CELLS, itemDef } from "../src/config/items";
-import { TRIALS } from "../src/config/trials";
+import { HAND_TRIALS, TRIALS } from "../src/config/trials";
 import { addItem, addToCells } from "../src/state/inventory";
 import { createParty, Party } from "../src/state/party";
 import { giveTrialRewards, rewardLine } from "../src/state/rewards";
@@ -33,7 +33,7 @@ function party(n: number): Party {
 }
 
 // The shipped table gives something for each Trial.
-check("every Trial has at least one reward item", TRIALS.every((t) => t.rewardItems.length > 0));
+check("every Trial has at least one reward item", HAND_TRIALS.every((t) => t.rewardItems.length > 0));
 
 // First completion: every player gets every reward, into the bag.
 {

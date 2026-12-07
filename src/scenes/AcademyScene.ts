@@ -725,7 +725,9 @@ export class AcademyScene extends Phaser.Scene {
       const clickRow = mp.click ? this.trialSelect.rowAt(mp.click.x, mp.click.y) : -1;
       return { up: mp.up, down: mp.down, confirm: mp.confirm, cancel: mp.cancel, clickRow: clickRow >= 0 ? clickRow : null };
     });
-    const step = stepTrialSelect(this.trialSelectCursor, TRIALS.length, presses);
+    // The wheel moves the cursor too, stopping at the ends rather than wrapping.
+    const wheeled = Math.max(0, Math.min(TRIALS.length - 1, this.trialSelectCursor + this.trialSelect.takeWheel()));
+    const step = stepTrialSelect(wheeled, TRIALS.length, presses);
     this.trialSelectCursor = step.cursor;
     this.trialSelect.render(this.trialSelectCursor);
 

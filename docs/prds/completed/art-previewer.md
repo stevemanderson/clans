@@ -31,7 +31,7 @@ flowchart LR
 
 ### Scope
 In scope: the dev page and its npm script, the subject list, the controls and guides, Aseprite sheet loading and playback, and the size checks.
-Out of scope: using a sheet in the game (a later PRD, with an art manifest), editing pixels, creating sheets, tilesets (see [Trials from Tiled](../trials-from-tiled.md)), and any change to the game's own drawings.
+Out of scope: using a sheet in the game (a later PRD, with an art manifest), editing pixels, creating sheets, tilesets (see [Trials from Tiled](trials-from-tiled.md)), and any change to the game's own drawings.
 
 ### Requirements
 - **REQ-PREV-1:** `npm run art:preview` starts the dev server on a separate page, `preview.html`, and opens it. The page and its code are in no production build: `vite build` and `dist/` do not contain them, and the game does not link to it.

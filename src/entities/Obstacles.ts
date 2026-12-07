@@ -1,16 +1,9 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
+import { ROCK_BODY, ROCK_SHADOW, ROCK_TOP, TREE_CANOPY, TREE_HIGHLIGHT, TREE_TRUNK, WALL_BASE, WALL_MORTAR } from "../config/obstacle-colours";
 import { ObstacleKind, ObstaclePlacement } from "../config/training-ground";
 
 // Placeholder art: one 16 by 16 drawing per kind. Swap these drawings to change the look; nothing else depends on them.
-const WALL_BASE = 0x6b6f7a;
-const WALL_MORTAR = 0x4a4e58;
-const TREE_TRUNK = 0x5a3b22;
-const TREE_CANOPY = 0x2f6b34;
-const TREE_HIGHLIGHT = 0x4f8f4c;
-const ROCK_BODY = 0x8a8a8f;
-const ROCK_TOP = 0xa9a9af;
-const ROCK_SHADOW = 0x55555a;
 const BED_FRAME = 0x6b4423;
 const BED_SHEET = 0xd7dce6;
 const BED_PILLOW = 0xf4f1e6;

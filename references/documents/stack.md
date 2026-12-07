@@ -18,6 +18,7 @@ Versions are pinned exactly in `package.json`. Bump them deliberately, not by ac
 - `npm run typecheck`: `tsc --noEmit`.
 - `npm run build`: typecheck, then production build into `dist/`.
 - `npm run preview`: serve the production build.
+- `npm run trials:import`: turn `maps/*.tmj` into `src/config/trials-imported.ts`; `npm run trials:tileset` remakes the placeholder tileset image ([Making a Trial in Tiled](trials-in-tiled.md)).
 - `npm test`: `scripts/run-tests.mjs` bundles every `tests/*.test.ts` with esbuild (it comes from Vite) and runs each under Node (pure state only, no Phaser). A new suite is a new file in `tests/`, with nothing to register. It prints only failures and one summary line, and exits 1 on any failure. `npm test -- skill minion` runs only the suites whose file name contains a word, and `npm test -- --verbose` prints every suite's full output.
 
 ## Whelp art
@@ -71,4 +72,4 @@ The game runs at `clans.arbres.home` (home network only) from the `clans` namesp
 ## Open
 
 - Save format and persistence: not decided.
-- Asset pipeline: art is drawn in Aseprite (or a compatible editor) and exported as sheets with tagged animations, which Phaser loads natively; maps are laid out in Tiled ([Trials from Tiled](../../docs/prds/trials-from-tiled.md)). Neither is wired into the game yet; the [Art previewer](../../docs/prds/completed/art-previewer.md) comes first.
+- Asset pipeline: art is drawn in Aseprite (or a compatible editor) and exported as sheets with tagged animations. Trial maps can be laid out in Tiled and imported ([Making a Trial in Tiled](trials-in-tiled.md)).

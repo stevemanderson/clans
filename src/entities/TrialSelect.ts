@@ -4,7 +4,8 @@ import { trialRowName } from "../state/trials";
 import { Rect, tabAt } from "../state/menu";
 import { MENU_DEPTH, MENU_TEXT_DEPTH } from "./MenuPage";
 import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
-import { drawPanel } from "./drawPanel";
+import { drawPanel, drawScrollbar, SCROLLBAR_PX } from "./drawPanel";
+import { rowWindow } from "../state/menuPanel";
 
 // Above the list's own panel and cursor fill, so the countdown overlay (Academy and Trials 08, REQ-83) draws
 // over them rather than behind.
@@ -25,7 +26,8 @@ const COUNTDOWN_BACKDROP_ALPHA = 0.96;
 // The Trial select menu (Academy and Trials 07, REQ-81, REQ-82): a centred screen-space panel, drawn like the
 // pause menu by the HUD camera (see AcademyScene). It is a plain view: the cursor and every press live in the
 // scene's own frame loop (state/phase.ts), read from every joined device, not one owner. This entity only
-// shows the list at the given cursor row and reports which row a click lands on.
+// shows the list at the given cursor row and reports which row a click lands on. A list taller than the screen scrolls to keep
+// the cursor's row in view, and the mouse wheel moves the cursor through it (takeWheel()).
 export class TrialSelect {
   // Screen-space objects, for the main camera's ignore list.
   readonly objects: Phaser.GameObjects.GameObject[];
@@ -40,7 +42,12 @@ export class TrialSelect {
   private height = 0;
   private cursor = 0;
   private dirty = true;
+  // The rows on screen, the first of them being row `firstRow`.
   private rowRects: Rect[] = [];
+  private firstRow = 0;
+  private scrollY = 0;
+  private scrolls = false;
+  private wheel = 0;
   // The list panel's bounds from the last redraw, so the countdown overlay (Academy and Trials 08, REQ-83) can
   // cover exactly the same area.
   private panelX = 0;
@@ -80,14 +87,28 @@ export class TrialSelect {
       this.countdownName,
       this.countdownNumber,
     ];
+    scene.input.on("wheel", (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (this.isOpen && this.scrolls && !this.countdownOpen) {
+        this.wheel += Math.sign(dy);
+      }
+    });
     this.setVisible(false);
     this.hideCountdown();
+  }
+
+  // How many rows the wheel has turned since the last call, down being positive.
+  takeWheel(): number {
+    const turned = this.wheel;
+    this.wheel = 0;
+    return turned;
   }
 
   // Opens the menu with the cursor on the first row (REQ-81).
   openMenu(): void {
     this.isOpen = true;
     this.cursor = 0;
+    this.scrollY = 0;
+    this.wheel = 0;
     this.dirty = true;
     this.setVisible(true);
   }
@@ -149,7 +170,8 @@ export class TrialSelect {
   // The index of the Trial row at this screen point, or -1 outside every row (REQ-82: the keyboard device's
   // click picks that row at once).
   rowAt(x: number, y: number): number {
-    return tabAt(x, y, this.rowRects);
+    const shown = tabAt(x, y, this.rowRects);
+    return shown < 0 ? -1 : this.firstRow + shown;
   }
 
   private setVisible(visible: boolean): void {
@@ -190,7 +212,10 @@ export class TrialSelect {
       ...this.descriptions.map((t) => t.width),
     );
     const panelW = Math.min(maxPanelW, contentW + pad * 2);
-    const panelH = pad + this.title.height + titleGap + rowsH + pad;
+    // The panel stops short of the screen's edges; rows that do not fit in it are scrolled to.
+    const chromeH = pad + this.title.height + titleGap + pad;
+    const panelH = Math.min(h - GUTTER_PX * 2, chromeH + rowsH);
+    const viewH = panelH - chromeH;
     const panelX = Math.round((w - panelW) / 2);
     const panelY = Math.round((h - panelH) / 2);
     this.panelX = panelX;
@@ -210,8 +235,14 @@ export class TrialSelect {
     const rowW = panelW - pad * 2;
     const g = this.g;
     g.clear();
-    let y = panelY + pad + this.title.height + titleGap;
-    this.rowRects = this.trials.map((_, i) => {
+    const listY = panelY + pad + this.title.height + titleGap;
+    const shown = rowWindow(rowHeights, rowGap, viewH, this.scrollY, this.cursor);
+    this.scrollY = shown.scroll;
+    this.firstRow = shown.first;
+    this.scrolls = rowsH > viewH;
+    this.rowRects = [];
+    let y = listY;
+    for (let i = shown.first; i < shown.end; i++) {
       const rect: Rect = { x: rowX, y, width: rowW, height: rowHeights[i] };
       if (i === this.cursor) {
         g.fillStyle(ROW_CURSOR_COLOR, 1).fillRect(rect.x, rect.y, rect.width, rect.height);
@@ -219,10 +250,13 @@ export class TrialSelect {
       this.names[i].setPosition(rect.x, rect.y);
       this.descriptions[i].setPosition(rect.x, rect.y + this.names[i].height + nameDescGap);
       y += rowHeights[i] + rowGap;
-      return rect;
-    });
+      this.rowRects.push(rect);
+    }
+    drawScrollbar(g, panelX + panelW - Math.round(pad / 2) - SCROLLBAR_PX, listY, viewH, rowsH, Math.min(this.scrollY, rowsH - viewH));
 
     this.setVisible(true);
+    this.names.forEach((t, i) => t.setVisible(i >= shown.first && i < shown.end));
+    this.descriptions.forEach((t, i) => t.setVisible(i >= shown.first && i < shown.end));
   }
 
   // Redraws the countdown overlay over the list panel's own bounds (Academy and Trials 08, REQ-83).

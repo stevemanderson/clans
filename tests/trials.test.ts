@@ -2,7 +2,7 @@
 // and goal progress, completion and the completed mark (Academy and Trials 10, REQ-85, REQ-87, REQ-97).
 // Run with `npm test`. Pure state and config only, so no Phaser is loaded.
 import type { MapDef } from "../src/config/maps";
-import { BRUTE_DEN, TrialDef, TRIALS, TRAINING_GROUND } from "../src/config/trials";
+import { BRUTE_DEN, TrialDef, HAND_TRIALS, TRIALS, TRAINING_GROUND } from "../src/config/trials";
 import { goalProgress, markCompleted, trialComplete, trialDefeats, trialRowName, validateTrials } from "../src/state/trials";
 import { findEnemyType } from "../src/state/enemy-types";
 
@@ -105,7 +105,7 @@ bad("a shop restock count of zero", { ...GOOD, shopRestock: { gold: 0, items: [{
 bad("a negative shop restock gold", { ...GOOD, shopRestock: { gold: -1, items: [] } }, "restock gold");
 bad("a fractional shop restock gold", { ...GOOD, shopRestock: { gold: 1.5, items: [] } }, "restock gold");
 check("a Trial with a good restock passes", errorOf(() => validateTrials([{ ...GOOD, shopRestock: { gold: 5, items: [{ item: "sword", count: 1 }] } }])) === null);
-check("the shipped Trials each restock the shop", TRIALS.every((t) => t.shopRestock !== undefined && t.shopRestock.gold > 0));
+check("the shipped Trials each restock the shop", HAND_TRIALS.every((t) => t.shopRestock !== undefined && t.shopRestock.gold > 0));
 bad("a reward count of zero", { ...GOOD, rewardItems: [{ item: "whelp-scale", count: 0 }] }, "count");
 bad("a safe map", { ...GOOD, map: { ...SMALL_MAP, creatureSpawns: [], safe: true } }, "safe");
 bad("a Trial map with a respawn tile", { ...GOOD, map: { ...SMALL_MAP, respawn: { col: 1, row: 2 } } }, "respawn");
@@ -126,7 +126,7 @@ check("an empty Trials list throws", errorOf(() => validateTrials([])) !== null)
 }
 
 // REQ-85: the first two Trials are the samples. The second has its own map, a boss and the defeat-the-boss goal. Five more follow.
-check("seven Trials ship: the two samples and five more", TRIALS.length === 7 && TRIALS[0].id === "training-ground" && TRIALS[1].id === "brute-den", `${TRIALS.length}`);
+check("seven Trials ship: the two samples and five more", HAND_TRIALS.length === 7 && TRIALS[0].id === "training-ground" && TRIALS[1].id === "brute-den", `${HAND_TRIALS.length}`);
 {
   const den = TRIALS[1];
   check("the second Trial plays its own map", den.map === BRUTE_DEN && den.map !== TRAINING_GROUND);

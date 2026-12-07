@@ -1,7 +1,6 @@
 # PRD: Trials from Tiled
 
-Status: draft. 2026-12-05
-
+Status: completed. 2026-12-05
 ### Problem
 A Trial is written as code in `config/trials.ts`: a list of wall tiles by column and row, a list of monster spawns, a goal and rewards. Laying out a map that way means counting tiles, and the designer cannot see it until the game runs.
 
@@ -13,7 +12,7 @@ The designer lays out a Trial's map in Tiled, the standard map editor, and `npm 
 - **Developer:** keeps one data format, `TrialDef`, as the contract.
 
 ### Product Fit
-Serves the Academy and Trials design: Trials as data ([Academy and Trials 09](completed/academy-and-trials-09-trials-config.md)). It uses the existing map and Trial checks (`validateMap`, `validateTrials`) so an imported Trial cannot do anything a written one cannot. It starts the art pipeline with the [Art previewer](completed/art-previewer.md): the tileset made in an art editor is the one Tiled uses.
+Serves the Academy and Trials design: Trials as data ([Academy and Trials 09](academy-and-trials-09-trials-config.md)). It uses the existing map and Trial checks (`validateMap`, `validateTrials`) so an imported Trial cannot do anything a written one cannot. It starts the art pipeline with the [Art previewer](art-previewer.md): the tileset made in an art editor is the one Tiled uses.
 
 ### User Journeys Affected
 A developer journey for making a Trial. Players see a Trial in the select list as now.
