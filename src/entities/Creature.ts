@@ -10,6 +10,7 @@ import { storedFrame } from "../state/whelp-sheets";
 import { MONSTER_WALK_FRAMES } from "../state/monster-sheets";
 import { creatureStep, flippedFor, monsterSpriteKey } from "../state/creatureWalk";
 import { walkFrame } from "../state/whelpWalk";
+import { BAR_DEPTH, GLOW_BEHIND, standingDepth } from "../state/draw-order";
 import { PALETTE } from "../config/theme";
 
 // A type with real art (config/enemy-types.ts `art`, Drupal art) is drawn from its sheet: its bottom centre is the bottom centre of the hitbox, it plays
@@ -21,22 +22,17 @@ const OUTLINE_COLOR = CREATURE_OUTLINE_COLOR;
 const BODY_COLOR = CREATURE_BODY_COLOR;
 const EYE_COLOR = CREATURE_EYE_COLOR;
 
-// Above the ground and obstacles, below the whelp (10).
-const CREATURE_DEPTH = 9;
-
 // HP bar above the creature: a thin bar, drawn only while the creature is alive (PRD 07 feedback).
 
 const BAR_HEIGHT = 2;
 const BAR_GAP = 3;
 const BAR_TRACK_COLOR = 0x101a1c;
 const BAR_FILL_COLOR = PALETTE.hp;
-const BAR_DEPTH = 9;
 const HIT_FLASH_MS = 90;
 // The effect glow (Status effects 01, REQ-115): a square of the effect's colour this many pixels wider than the sprite on
 // each side, drawn just behind it, so it shows as a coloured rim. A multiply tint on the teal body would turn poison and
 // lightning both green, so the colour sits around the sprite instead of over it.
 const GLOW_PX = 2;
-const GLOW_DEPTH = CREATURE_DEPTH - 0.5;
 
 // The creature's drawn position and hit feedback. The rules live in state/creature.ts; this only shows them.
 export class Creature {
@@ -66,13 +62,11 @@ export class Creature {
     const key = creatureTextureKey(scene, state.type);
     if (this.art) {
       this.frameKeys = monsterTextureKeys(scene, this.art);
-      // The art is centred on the creature's position, so the hitbox is at the centre of the drawing.
-      this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
-    } else {
-      this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(CREATURE_DEPTH);
     }
+    // The art is centred on the creature's position, so the hitbox is at the centre of the drawing.
+    this.sprite = scene.add.image(state.position.x, state.position.y, key);
     this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
-    this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
+    this.glow = scene.add.graphics().setVisible(false);
     this.objects = [this.sprite, this.bar, this.glow];
   }
 
@@ -86,6 +80,9 @@ export class Creature {
       this.stepArt(state);
     }
     this.sprite.setPosition(x, y);
+    const depth = standingDepth(state.position.y + this.hitbox / 2);
+    this.sprite.setDepth(depth);
+    this.glow.setDepth(depth - GLOW_BEHIND);
     this.sprite.setVisible(!state.defeated);
     this.bar.setVisible(!state.defeated);
     if (!state.defeated) {

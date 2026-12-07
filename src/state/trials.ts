@@ -4,6 +4,7 @@ import { ItemDef, itemDef, ITEMS } from "../config/items";
 import { TRIAL_GOAL_TYPES, TrialDef, TrialGoalType, TRIALS } from "../config/trials";
 import { validateCreatureSpawns } from "./creature";
 import { createBlockedTiles } from "./obstacles";
+import { mapSolids } from "./props";
 import { validateMap } from "./maps";
 
 // The checks on one entry. Errors thrown here (or by the map checks under them) are wrapped by validateTrials so
@@ -30,7 +31,7 @@ function validateTrial(trial: TrialDef, items: readonly ItemDef[]): void {
     // The boss gets the same spawn checks, and may not share a tile with a monster. The monsters already passed
     // validateMap, so any error here is the boss's, and the message says so.
     const grid = { cols: trial.map.cols, rows: trial.map.rows };
-    const blocked = createBlockedTiles(trial.map.obstacles);
+    const blocked = createBlockedTiles(mapSolids(trial.map));
     try {
       validateCreatureSpawns([...trial.map.creatureSpawns, trial.boss], grid, trial.map.start, blocked, trial.map.name);
     } catch (e) {

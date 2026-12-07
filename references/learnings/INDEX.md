@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Map props](2026-12-07-map-props.md) — prop tiles joined to the obstacles, depth by ground line, shadow layer exported apart, Tiled tile objects from an image-collection tileset · props, tree, stump, depth, tiled, obstacles
 - [Welp side and back walks](2026-12-07-welp-side-and-back.md) — walk frame count read from the sheet, a right walk mirrored into the frame store, checking a new drawing's colours before export · whelp, art, sprite, mirror, walk, recolour
 - [Trials from Tiled](2026-12-07-trials-from-tiled.md) — a pure Tiled-to-`TrialDef` importer using the game's own checks, `HAND_TRIALS` and `IMPORTED_TRIALS`, a deterministic hand-written PNG, headless Tiled for verification · tiled, trials, maps, import, test
 - [Inventory preview, slice 2](2026-12-07-inventory-preview-world.md) — gear drawn into the whelp's own texture per direction and step, gear sheets checked against the whelp's, placeholders in the world, per-direction hidden parts · gear, overlay, sprite, sheets, art

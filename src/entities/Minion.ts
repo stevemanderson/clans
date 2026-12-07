@@ -6,13 +6,12 @@ import type { MinionState } from "../state/minion";
 import type { EnemyArt } from "../config/enemy-types";
 import { creatureTextureKey } from "./Creature";
 import { PALETTE } from "../config/theme";
+import { BAR_DEPTH, GLOW_BEHIND, standingDepth } from "../state/draw-order";
+import { hitboxOf } from "../state/enemy-types";
 
 // A raised minion (Raise Dead 03, REQ-186): its type's sprite with a pale mint glow behind it, so it reads as raised and not wild, and a
 // fade over the last seconds of its life, a small HP bar and a white flash when hit (Undead take damage, REQ-197). Placeholder art.
 const GLOW_PX = 2;
-// With the living creatures (9), the glow just behind.
-const MINION_DEPTH = 9;
-const GLOW_DEPTH = MINION_DEPTH - 0.5;
 // The HP bar, as a creature's: a track and a fill above the sprite.
 const BAR_WIDTH = CREATURE_SIZE;
 const BAR_HEIGHT = 2;
@@ -36,12 +35,12 @@ export class MinionView {
     this.art = state.type.art;
     const key = creatureTextureKey(scene, state.type);
     // A type with art is centred on its position, as a creature is (Drupal art, REQ-DR-5, REQ-DR-6).
-    this.sprite = scene.add.image(state.position.x, state.position.y, key).setDepth(MINION_DEPTH);
+    this.sprite = scene.add.image(state.position.x, state.position.y, key);
     const half = CREATURE_SIZE / 2 + GLOW_PX;
-    this.glow = scene.add.graphics().setDepth(GLOW_DEPTH);
+    this.glow = scene.add.graphics();
     this.glow.fillStyle(MINION_GLOW_COLOR, 1);
     this.glow.fillRect(-half, -half, half * 2, half * 2);
-    this.bar = scene.add.graphics().setDepth(MINION_DEPTH);
+    this.bar = scene.add.graphics().setDepth(BAR_DEPTH);
     this.objects = [this.sprite, this.glow, this.bar];
   }
 
@@ -52,6 +51,9 @@ export class MinionView {
     const alpha = bodyOpacity(state, MINION_FADE_SEC);
     this.sprite.setPosition(x, y).setAlpha(alpha);
     this.glow.setPosition(x, y).setAlpha(alpha);
+    const depth = standingDepth(state.position.y + hitboxOf(state.type) / 2);
+    this.sprite.setDepth(depth);
+    this.glow.setDepth(depth - GLOW_BEHIND);
     const top = y - (this.art ? this.art.size : CREATURE_SIZE) / 2;
     this.bar.setPosition(x - BAR_WIDTH / 2, top - BAR_GAP - BAR_HEIGHT).setAlpha(alpha);
     this.drawBar(state.hp, state.maxHp);

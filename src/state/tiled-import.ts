@@ -4,11 +4,14 @@
 import { ITEMS, itemDef } from "../config/items";
 import { TILE_SIZE } from "../config/map";
 import type { MapCreatureSpawn, MapTile } from "../config/maps";
+import type { PropPlacement } from "../config/props";
+import { PROPS } from "../config/props";
 import type { ObstaclePlacement } from "../config/training-ground";
 import { TRIAL_GOAL_TYPES, TrialDef, TrialGoalType, TrialReward } from "../config/trials";
 import { validateCreatureSpawns } from "./creature";
 import { findEnemyType } from "./enemy-types";
 import { createBlockedTiles, validateObstacles } from "./obstacles";
+import { mapSolids, propDef, propTiles, Solid } from "./props";
 import { validateTrials } from "./trials";
 
 // One map: its path as shown in errors, and its text.
@@ -28,6 +31,8 @@ export interface ImportResult {
 
 const TERRAIN_LAYER = "obstacles";
 const MARKER_LAYER = "markers";
+// Optional: a map with no props needs no such layer.
+const PROP_LAYER = "props";
 const TERRAIN_KINDS = ["wall", "tree", "rock"] as const;
 type TerrainKind = (typeof TERRAIN_KINDS)[number];
 const MARKER_TYPES = ["start", "monster", "boss"] as const;
@@ -45,6 +50,11 @@ interface TiledObject {
   type?: string;
   class?: string;
   point?: boolean;
+  // A tile object, with its size and turn.
+  gid?: number;
+  width?: number;
+  height?: number;
+  rotation?: number;
   x: number;
   y: number;
   properties?: TiledProperty[];
@@ -241,6 +251,56 @@ function readMarkers(map: TiledMap, layer: TiledLayer, report: Report): Markers 
   return markers;
 }
 
+// Props are tile objects, placed by their bottom left corner. Each is moved so the tiles it blocks land on the nearest tiles (Map props, REQ-PROP-6).
+function readProps(map: TiledMap, layer: TiledLayer, readTileset: ReadTileset, report: Report): PropPlacement[] {
+  if (layer.type !== "objectgroup") {
+    report("it must be an object layer.", PROP_LAYER);
+    return [];
+  }
+  if (!layer.objects?.length) {
+    return [];
+  }
+  const kindOf = kindLookup(map, readTileset, report);
+  if (!kindOf) {
+    return [];
+  }
+  const props: PropPlacement[] = [];
+  for (const object of layer.objects) {
+    // A tile object's y is its bottom edge, so the row it stands on is the one just above.
+    const near = { col: Math.floor(object.x / TILE_SIZE), row: Math.floor((object.gid === undefined ? object.y : object.y - 1) / TILE_SIZE) };
+    if (object.gid === undefined) {
+      report('an object here is not a prop. Use Insert Tile with the "props" tileset.', PROP_LAYER, near);
+      continue;
+    }
+    const kind = kindOf((object.gid & GID_MASK) >>> 0);
+    if (!PROPS.some((p) => p.id === kind)) {
+      report(`unknown prop "${kind}". Use a tile from the "props" tileset: ${PROPS.map((p) => p.id).join(", ")}.`, PROP_LAYER, near);
+      continue;
+    }
+    const def = propDef(kind);
+    if ((object.gid & GID_MASK) >>> 0 !== object.gid >>> 0 || object.rotation) {
+      report(`the ${kind} is flipped or turned, which the game cannot draw. Undo that.`, PROP_LAYER, near);
+      continue;
+    }
+    if (object.width !== def.width || object.height !== def.height) {
+      report(`the ${kind} is resized to ${object.width}x${object.height}. Set it back to ${def.width}x${def.height}.`, PROP_LAYER, near);
+      continue;
+    }
+    const prop = {
+      kind,
+      col: Math.round((object.x + def.blocksAt.x) / TILE_SIZE),
+      row: Math.round((object.y - def.height + def.blocksAt.y) / TILE_SIZE),
+    };
+    const outside = propTiles(prop).find((t) => t.col < 0 || t.col >= map.width || t.row < 0 || t.row >= map.height);
+    if (outside) {
+      report(`the ${kind} blocks a tile outside the map. Move it in.`, PROP_LAYER, outside);
+      continue;
+    }
+    props.push(prop);
+  }
+  return props;
+}
+
 // "item:count, item:count". Every bad entry is reported.
 function itemList(value: unknown, name: string, report: Report): TrialReward[] {
   const entries: TrialReward[] = [];
@@ -268,19 +328,23 @@ function wholeNumber(value: unknown): number | null {
 }
 
 // The checks on tiles, with the layer and tile each problem is at. These are the game's own functions.
-function checkPlacements(name: string, map: TiledMap, obstacles: ObstaclePlacement[], markers: Markers, report: Report): void {
+function checkPlacements(name: string, map: TiledMap, solids: Solid[], markers: Markers, report: Report): void {
   const { start, monsters, boss } = markers;
   const grid = { cols: map.width, rows: map.height };
   if (start) {
     try {
-      validateObstacles(obstacles, grid, start, name);
+      validateObstacles(solids, grid, start, name);
     } catch (e) {
       const message = gameMessage(e, name);
       const at = /\((\d+), (\d+)\)/.exec(message);
-      report(message, TERRAIN_LAYER, at ? { col: Number(at[1]), row: Number(at[2]) } : undefined);
+      const tile = at ? { col: Number(at[1]), row: Number(at[2]) } : undefined;
+      const onProp = solids.some((s) => s.col === tile?.col && s.row === tile?.row && PROPS.some((p) => p.id === s.kind));
+      // A walled-off tile is open itself, and either layer may be what closes it.
+      const eitherLayer = message.includes("cannot be reached") && solids.some((s) => PROPS.some((p) => p.id === s.kind));
+      report(message, eitherLayer ? undefined : onProp ? PROP_LAYER : TERRAIN_LAYER, tile);
     }
   }
-  const blocked = createBlockedTiles(obstacles);
+  const blocked = createBlockedTiles(solids);
   const taken = new Set<string>();
   for (const spawn of boss ? [...monsters, boss] : monsters) {
     // A spawn with no enemy has been reported already.
@@ -354,8 +418,8 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
 
   // A layer the importer does not read would be lost without a word, so one with anything in it is an error.
   for (const layer of map.layers) {
-    if (layer.name !== TERRAIN_LAYER && layer.name !== MARKER_LAYER && !isEmpty(layer)) {
-      report(`it is not read. Put terrain on "${TERRAIN_LAYER}" and points on "${MARKER_LAYER}", then delete this layer.`, layer.name);
+    if (layer.name !== TERRAIN_LAYER && layer.name !== MARKER_LAYER && layer.name !== PROP_LAYER && !isEmpty(layer)) {
+      report(`it is not read. Put terrain on "${TERRAIN_LAYER}", points on "${MARKER_LAYER}" and props on "${PROP_LAYER}", then delete this layer.`, layer.name);
     }
   }
   const layerNamed = (name: string): TiledLayer | null => {
@@ -371,6 +435,8 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
   };
   const terrainLayer = layerNamed(TERRAIN_LAYER);
   const markerLayer = layerNamed(MARKER_LAYER);
+  const propLayer = map.layers.some((l) => l.name === PROP_LAYER) ? layerNamed(PROP_LAYER) : null;
+  const props = propLayer ? readProps(map, propLayer, readTileset, report) : [];
   const obstacles = terrainLayer ? readTerrain(map, terrainLayer, readTileset, report) : [];
   const markers = markerLayer ? readMarkers(map, markerLayer, report) : { start: null, monsters: [], boss: null };
 
@@ -412,7 +478,7 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
   }
 
   const mapName = name.toLowerCase() || fileName;
-  checkPlacements(mapName, map, obstacles, markers, report);
+  checkPlacements(mapName, map, mapSolids({ obstacles, props }), markers, report);
   if (errors.length > before || !markers.start || order === null || gold === null) {
     return null;
   }
@@ -421,7 +487,7 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
     id,
     name,
     description,
-    map: { name: mapName, cols: map.width, rows: map.height, obstacles, start: markers.start, creatureSpawns: markers.monsters, safe: false },
+    map: { name: mapName, cols: map.width, rows: map.height, obstacles, ...(props.length > 0 ? { props } : {}), start: markers.start, creatureSpawns: markers.monsters, safe: false },
     ...(markers.boss ? { boss: markers.boss } : {}),
     goals: goals as TrialGoalType[],
     rewardItems,
@@ -474,6 +540,7 @@ export function renderImportedTrials(trials: readonly TrialDef[]): string {
       `      cols: ${t.map.cols},`,
       `      rows: ${t.map.rows},`,
       `      obstacles: ${list(t.map.obstacles, "      ")},`,
+      ...(t.map.props ? [`      props: ${list(t.map.props, "      ")},`] : []),
       `      start: ${JSON.stringify(t.map.start)},`,
       `      creatureSpawns: ${list(t.map.creatureSpawns, "      ")},`,
       "      safe: false,",

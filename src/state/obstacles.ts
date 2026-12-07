@@ -1,6 +1,6 @@
 // Obstacle rules (PRD 05). Pure functions with no Phaser import.
-import { ObstaclePlacement } from "../config/training-ground";
 import { Vec2 } from "./movement";
+import type { Solid } from "./props";
 
 export interface GridSize {
   cols: number;
@@ -17,14 +17,14 @@ function tileKey(col: number, row: number): string {
 }
 
 // The set of blocked tiles, keyed "col,row".
-export function createBlockedTiles(placements: readonly ObstaclePlacement[]): ReadonlySet<string> {
+export function createBlockedTiles(placements: readonly Solid[]): ReadonlySet<string> {
   return new Set(placements.map((p) => tileKey(p.col, p.row)));
 }
 
 // Checks the layout and throws on the first problem, so a bad map fails at startup, not as a silent overlap (PRD 05 edge cases).
 // Also checks that every open tile can be reached from the start tile, so there are no walled-off pockets.
 // The error names `mapName` rather than a config file, since several maps share this check (Academy and Trials 02).
-export function validateObstacles(placements: readonly ObstaclePlacement[], grid: GridSize, start: TileCoord, mapName: string): void {
+export function validateObstacles(placements: readonly Solid[], grid: GridSize, start: TileCoord, mapName: string): void {
   const blocked = new Set<string>();
   for (const p of placements) {
     if (p.col < 0 || p.col >= grid.cols || p.row < 0 || p.row >= grid.rows) {

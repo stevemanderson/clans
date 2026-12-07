@@ -8,7 +8,7 @@ import { creatureTextureKey } from "./Creature";
 const BODY_TINT = 0x777777;
 // How much of its height the body keeps, so it reads as lying down.
 const FLAT_SCALE = 0.45;
-// Above the ground and the obstacles, below the living creatures (9) and their glow (8.5), and so below the whelps.
+// Above the ground and the obstacles, below everything standing (state/draw-order.ts).
 const BODY_DEPTH = 8;
 
 // One body on the map. It shows a Body and is removed with destroy().

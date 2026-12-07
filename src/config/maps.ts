@@ -2,6 +2,7 @@
 // No Phaser import, so state code can read it too. Checked at startup by validateMap() in state/maps.ts.
 import { ACADEMY_COLS, ACADEMY_DORMS, ACADEMY_FRONT_DOOR, ACADEMY_OBSTACLES, ACADEMY_READY_AREA, ACADEMY_ROWS, ACADEMY_SHOPKEEPER } from "./academy";
 import type { DormRoom } from "./academy";
+import type { PropPlacement } from "./props";
 import type { ObstaclePlacement } from "./training-ground";
 
 export interface MapTile {
@@ -23,6 +24,8 @@ export interface MapDef {
   cols: number;
   rows: number;
   obstacles: readonly ObstaclePlacement[];
+  // Drawings larger than a tile that block some tiles (Map props, REQ-PROP-2).
+  props?: readonly PropPlacement[];
   start: MapTile;
   // Where a defeated whelp returns outside a Trial. A Trial's map leaves it out: there a whelp returns to the start
   // tile (Academy and Trials 09, REQ-88). The training ground's own gate went with its move into config/trials.ts.

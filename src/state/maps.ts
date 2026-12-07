@@ -6,6 +6,7 @@ import { MapDef, MapTile } from "../config/maps";
 import { validateCreatureSpawns } from "./creature";
 import { eightNeighbors } from "./fixtures";
 import { createBlockedTiles, GridSize } from "./obstacles";
+import { mapSolids } from "./props";
 import { validateObstacles } from "./obstacles";
 
 export function gridOf(map: MapDef): GridSize {
@@ -118,8 +119,8 @@ function validateShopkeeper(map: MapDef, blocked: ReadonlySet<string>, grid: Gri
 // (Academy and Trials 02 edge cases), since every map shares these checks.
 export function validateMap(map: MapDef): void {
   const grid = gridOf(map);
-  validateObstacles(map.obstacles, grid, map.start, map.name);
-  const blocked = createBlockedTiles(map.obstacles);
+  validateObstacles(mapSolids(map), grid, map.start, map.name);
+  const blocked = createBlockedTiles(mapSolids(map));
   validateMapDoors(map, blocked);
   validateMapFixtures(map, blocked, grid);
   validateReadyArea(map, blocked, grid);

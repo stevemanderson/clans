@@ -15,12 +15,19 @@ For a new map: **File > New > New Map**, with orientation Orthogonal, tile layer
 
 ## Layers
 
-A map has these two layers, with these names. Any other layer with something on it is an error.
+A map has `obstacles` and `markers`, and may have `props`, with these names. Any other layer with something on it is an error.
 
 | Layer | Type | Holds |
 |---|---|---|
 | `obstacles` | tile layer | wall, tree and rock tiles; it may be empty |
 | `markers` | object layer | the start, monsters and boss, as points |
+| `props` | object layer, optional | the dead tree and the stump |
+
+## Props
+
+Add the tileset `maps/props.tsx` with **Map > Add External Tileset**. Select the `props` object layer, pick a drawing in the tileset and use **Insert Tile** (T). The game moves each prop to the nearest tile. Do not flip, turn or resize one.
+
+The dead tree blocks a strip 3 tiles wide at its roots, so a whelp can walk behind it. The stump blocks 4 tiles by 2. Blocked tiles may not cover an obstacle, another prop, the start or a creature, and may not wall off any floor.
 
 ## Markers
 

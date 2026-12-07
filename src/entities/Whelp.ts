@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
 import { WHELP_SIZE, WALK_FRAME_PX } from "../config/whelp";
 import { WhelpDirection } from "../config/whelp-art";
+import { GLOW_BEHIND, standingDepth, WHELP_AHEAD } from "../state/draw-order";
 import { facingFor, walkFrame, whelpSpriteKey } from "../state/whelpWalk";
 import type { Sex } from "../config/sex";
 import { drawingFor, drawSizeFor } from "../state/whelpArt";
@@ -29,12 +30,9 @@ export interface WhelpColors {
   outline: number;
 }
 
-// Draws above the ground and grid (depth 0), so the whelp is never hidden by tiles.
-const WHELP_DEPTH = 10;
 // The effect glow (Status effects 02, REQ-118): a square of the effect's colour this many pixels wider than the sprite on
-// each side of the hitbox (not of the much larger art), just behind the whelp, as on creatures (entities/Creature.ts). Above creatures (9), below it.
+// each side of the hitbox (not of the much larger art), just behind the whelp, as on creatures (entities/Creature.ts).
 const GLOW_PX = 2;
-const GLOW_DEPTH = WHELP_DEPTH - 0.5;
 // How long a flash lasts, in milliseconds.
 const FLASH_MS = 150;
 
@@ -96,8 +94,8 @@ export class Whelp {
       x: tile.col * TILE_SIZE + TILE_SIZE / 2,
       y: tile.row * TILE_SIZE + TILE_SIZE / 2,
     };
-    this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key).setDepth(WHELP_DEPTH);
-    this.glow = scene.add.graphics().setDepth(GLOW_DEPTH).setVisible(false);
+    this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key);
+    this.glow = scene.add.graphics().setVisible(false);
   }
 
   // Shows the whelp's effect colour this frame (Status effects 02, REQ-118), or none. Hidden while the whelp is down.
@@ -120,6 +118,7 @@ export class Whelp {
   // Shows the right sheet and frame for the stage, the facing, the distance walked and what is worn, swapping the texture only when it changes. It runs every
   // frame, so it also grows the whelp into a new stage (Growth stages, REQ-11) and keeps its facing and walk step across the change (REQ-WB-5).
   syncLook(): void {
+    this.sortByGround();
     const stageId = stageForLevel(this.stats.level).id;
     const frameNo = walkFrame(this.walked, WALK_FRAME_PX, whelpFrameCount(drawingFor(this.sex, stageId).id, this.facing));
     const worn = this.inventory.equipped;
@@ -136,6 +135,13 @@ export class Whelp {
       this.looks = next;
       this.sprite.setTexture(next.key);
     }
+  }
+
+  // Draws the whelp and its glow in order of where it stands, among the creatures and props (Map props, REQ-PROP-3).
+  private sortByGround(): void {
+    const depth = standingDepth(this.position.y + WHELP_SIZE / 2) + WHELP_AHEAD;
+    this.sprite.setDepth(depth);
+    this.glow.setDepth(depth - GLOW_BEHIND);
   }
 
   // The whelp is not walking this frame (stalled, rooted, in a menu, down): it shows its idle pose, frame 0, and its step starts again.

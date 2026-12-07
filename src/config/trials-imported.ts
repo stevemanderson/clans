@@ -277,6 +277,10 @@ export const IMPORTED_TRIALS: readonly TrialDef[] = [
         {"kind":"wall","col":28,"row":19},
         {"kind":"wall","col":29,"row":19},
       ],
+      props: [
+        {"kind":"dead-tree","col":7,"row":14},
+        {"kind":"stump","col":3,"row":6},
+      ],
       start: {"col":3,"row":10},
       creatureSpawns: [
         {"col":10,"row":5,"type":"blob"},

@@ -13,6 +13,8 @@ import { Creature, creatureSpawnPixels } from "../entities/Creature";
 import { GoalPanel } from "../entities/GoalPanel";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
+import { Props } from "../entities/Props";
+import { mapSolids } from "../state/props";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { ShopContext, ShopPage } from "../entities/ShopPage";
 import { PauseMenu } from "../entities/PauseMenu";
@@ -385,7 +387,7 @@ export class AcademyScene extends Phaser.Scene {
     validateMap(this.map);
     const spawn = this.map.start;
     const grid: GridSize = { cols: this.map.cols, rows: this.map.rows };
-    const blockedTiles = createBlockedTiles(this.map.obstacles);
+    const blockedTiles = createBlockedTiles(mapSolids(this.map));
     this.whelpBlocked = (center: Vec2) => boxHitsBlockedTile(center, WHELP_SIZE / 2, TILE_SIZE, blockedTiles);
     this.gridSize = grid;
     this.blockedTiles = blockedTiles;
@@ -405,6 +407,7 @@ export class AcademyScene extends Phaser.Scene {
 
     const groundGraphics = this.drawMap();
     this.obstacles = new Obstacles(this, this.map.obstacles);
+    const props = new Props(this, this.map.props ?? []);
     this.creatureStates = this.freshCreatureStates();
     this.creatureRespawn = this.creatureStates.map(() => null);
     this.creatures =this.creatureStates.map((state) => new Creature(this, state));
@@ -441,7 +444,7 @@ export class AcademyScene extends Phaser.Scene {
     ]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
-    this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...this.creatures.flatMap((c) => c.objects)]);
+    this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...props.objects, ...this.creatures.flatMap((c) => c.objects)]);
 
     // One whelp per member of the party (same-screen-multiplayer-01), showing that member's progress (Academy and
     // Trials 01, REQ-94). On a map with dorm rooms, each whelp appears on its own room's spawn tile, by join
