@@ -95,3 +95,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Brute art](brute-art.md) — the Brute drawn from a 64 px stand-in walk sheet with a 24 px hitbox, by the Drupal's pattern · completed
 - [Inventory preview](inventory-preview.md) — the inventory page shows the whelp, in its clan's colours and stage, wearing what it has equipped · completed
 - [Trials from Tiled](trials-from-tiled.md) — lay out a Trial in Tiled and import it as checked Trial data with `npm run trials:import` · completed
+- [Welp side and back walks](welp-side-and-back.md) — the designer's 8-frame side walk, mirrored to the right, and the back walk with a tail · completed

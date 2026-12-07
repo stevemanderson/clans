@@ -17,14 +17,14 @@ function check(name: string, ok: boolean, detail = ""): void {
 const px = (rgba: ArrayLike<number>, i: number): number => (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2];
 const rgbaOf = (...colors: number[]): number[] => colors.flatMap((c) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, 255]);
 
-// REQ-WA-1: the sheets are there, 12 of them, each the right size.
+// REQ-WA-1: the sheets are there, 11 of them, each the right size.
 {
   const sheets = requiredSheets();
-  check("twelve sheets are required: three stages by four directions", sheets.length === 12, String(sheets.length));
+  check("eleven sheets are required: three stages by four directions, less the Welp's mirrored right", sheets.length === 11, String(sheets.length));
   for (const { stem, size } of sheets) {
     const json = existsSync(`public/${WHELP_SHEET_DIR}/${stem}.json`) ? JSON.parse(readFileSync(`public/${WHELP_SHEET_DIR}/${stem}.json`, "utf8")) : null;
     const png = existsSync(`public/${WHELP_SHEET_DIR}/${stem}.png`) ? readPng(`public/${WHELP_SHEET_DIR}/${stem}.png`) : null;
-    check(`${stem}: json and png exist, ${size} px frames, 4 of them`, !!json && !!png && sheetProblem(stem, json, size) === "" && png.width === size * 4 && png.height === size);
+    check(`${stem}: json and png exist, ${size} px frames`, !!json && !!png && sheetProblem(stem, json, size) === "" && json.frames.length === (stem === "welp-walk-left" ? 8 : 4) && png.width === size * json.frames.length && png.height === size);
     check(`${stem}: the source .aseprite is committed`, existsSync(`art/whelp/${stem}.aseprite`));
   }
 }

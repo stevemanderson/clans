@@ -5,6 +5,8 @@ import { WHELP_DIRECTIONS, WHELP_WALK_FRAMES, WhelpDirection } from "../src/conf
 import { facingFor, walkFrame, whelpSpriteKey } from "../src/state/whelpWalk";
 import { whelpFrame } from "../src/state/whelp-sheets";
 import { loadShippedSheets } from "./whelp-sheets-fixture";
+import { recolour } from "../src/state/whelp-recolour";
+import { whelpFrameCount } from "../src/state/whelp-sheets";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -53,6 +55,31 @@ function check(name: string, ok: boolean, detail = ""): void {
       check(`${drawing} ${dir}: the idle frame has art`, whelpFrame(drawing, dir, 0).rgba.some((v, i) => i % 4 === 3 && v > 0));
     }
   }
+}
+
+// Welp side and back walks: an 8-frame side walk, mirrored to the right.
+{
+  loadShippedSheets();
+  check("REQ-WS-1 the Welp's side walk has 8 frames and its back and front walks 4", whelpFrameCount("welp", "left") === 8 && whelpFrameCount("welp", "up") === 4 && whelpFrameCount("welp", "down") === 4);
+  const cycle = Array.from({ length: 9 }, (_, n) => walkFrame(n * WALK_FRAME_PX + 0.1, WALK_FRAME_PX, 8));
+  check("REQ-WS-2 an 8-frame walk reaches every frame and starts again", cycle.join(",") === "0,1,2,3,4,5,6,7,0", cycle.join(","));
+  let flipped = whelpFrameCount("welp", "right") === 8;
+  for (let f = 0; flipped && f < 8; f++) {
+    const left = whelpFrame("welp", "left", f);
+    const right = whelpFrame("welp", "right", f);
+    flipped = right.rgba.every((v, i) => {
+      const p = Math.floor(i / 4);
+      return v === left.rgba[(p - (p % 32) + 31 - (p % 32)) * 4 + (i % 4)];
+    });
+  }
+  check("REQ-WS-3 each right frame is the left frame flipped", flipped);
+  const paint = { body: 0x3060c0, marking: 0xe0a030, outline: 0xff00ff };
+  let unpainted = 0;
+  for (let f = 0; f < 8; f++) {
+    const out = recolour(whelpFrame("welp", "left", f).rgba, paint);
+    for (let i = 0; i < out.length; i += 4) if (out[i] === 0xb6 && out[i + 1] === 0xac && out[i + 2] === 0x4c) unpainted++;
+  }
+  check("REQ-WS-4 the side walk's middle yellow takes the clan colour", unpainted === 0, String(unpainted));
 }
 
 console.log(failures === 0 ? "All whelp walk checks passed" : `${failures} check(s) failed`);

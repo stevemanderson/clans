@@ -1,11 +1,11 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../config/map";
-import { WHELP_SIZE } from "../config/whelp";
-import { WHELP_WALK_FRAMES, WhelpDirection } from "../config/whelp-art";
+import { WHELP_SIZE, WALK_FRAME_PX } from "../config/whelp";
+import { WhelpDirection } from "../config/whelp-art";
 import { facingFor, walkFrame, whelpSpriteKey } from "../state/whelpWalk";
 import type { Sex } from "../config/sex";
 import { drawingFor, drawSizeFor } from "../state/whelpArt";
-import { whelpFrame } from "../state/whelp-sheets";
+import { whelpFrame, whelpFrameCount } from "../state/whelp-sheets";
 import { recolour } from "../state/whelp-recolour";
 import { stageForLevel } from "../state/stage";
 import { Blocked, Bounds, mapBounds, nextPosition, Vec2 } from "../state/movement";
@@ -121,7 +121,7 @@ export class Whelp {
   // frame, so it also grows the whelp into a new stage (Growth stages, REQ-11) and keeps its facing and walk step across the change (REQ-WB-5).
   syncLook(): void {
     const stageId = stageForLevel(this.stats.level).id;
-    const frameNo = walkFrame(this.walked);
+    const frameNo = walkFrame(this.walked, WALK_FRAME_PX, whelpFrameCount(drawingFor(this.sex, stageId).id, this.facing));
     const worn = this.inventory.equipped;
     const sameGear = GEAR_LAYER_ORDER.every((slot, i) => worn[slot] === this.shownWorn[i]);
     if (sameGear && stageId === this.shownStage && this.facing === this.shownFacing && frameNo === this.shownFrame) {
@@ -203,7 +203,7 @@ function ensureSpriteTexture(scene: Phaser.Scene, colors: WhelpColors, sex: Sex,
   if (scene.textures.exists(key)) {
     return { key, size };
   }
-  for (let f = 0; f < WHELP_WALK_FRAMES; f++) {
+  for (let f = 0; f < whelpFrameCount(drawing.id, direction); f++) {
     const frameKey = keyFor(f);
     if (scene.textures.exists(frameKey)) {
       continue;

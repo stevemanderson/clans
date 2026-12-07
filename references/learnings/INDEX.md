@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Welp side and back walks](2026-12-07-welp-side-and-back.md) — walk frame count read from the sheet, a right walk mirrored into the frame store, checking a new drawing's colours before export · whelp, art, sprite, mirror, walk, recolour
 - [Trials from Tiled](2026-12-07-trials-from-tiled.md) — a pure Tiled-to-`TrialDef` importer using the game's own checks, `HAND_TRIALS` and `IMPORTED_TRIALS`, a deterministic hand-written PNG, headless Tiled for verification · tiled, trials, maps, import, test
 - [Inventory preview, slice 2](2026-12-07-inventory-preview-world.md) — gear drawn into the whelp's own texture per direction and step, gear sheets checked against the whelp's, placeholders in the world, per-direction hidden parts · gear, overlay, sprite, sheets, art
 - [Inventory preview, slice 1](2026-12-06-inventory-preview.md) — one pure `gearLayers` for every view, try-on by `wornWith`, overlays by slot on items with placeholder shapes, hideable part tags, a paper-doll `dollLayout`; the world sprite is slice 2 · inventory, preview, gear, overlay, layout, menu

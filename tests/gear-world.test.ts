@@ -2,10 +2,10 @@
 // direction and walk step, hidden parts drop out per direction, and a mismatched sheet is refused with the item's name. Pure state only.
 import { readFileSync } from "node:fs";
 import { itemDef, ItemDef } from "../src/config/items";
-import { DrawingDef, WHELP_DIRECTIONS, WHELP_WALK_FRAMES } from "../src/config/whelp-art";
+import { DrawingDef, WHELP_DIRECTIONS } from "../src/config/whelp-art";
 import { createInventory } from "../src/state/inventory";
 import { dressFrame, gearKey, gearLayers, gearSheetProblem, gearStoreKey, requiredGearSheets, wornWith } from "../src/state/gear";
-import { setWhelpFrames, sheetStem, storedFrame, WhelpFrame } from "../src/state/whelp-sheets";
+import { setWhelpFrames, sheetStem, storedFrame, WhelpFrame, isMirrored, mirroredSheetJson, sourceStem, whelpFrameCount } from "../src/state/whelp-sheets";
 import { drawingFor } from "../src/state/whelpArt";
 import { loadShippedSheets, readPng } from "./whelp-sheets-fixture";
 
@@ -27,12 +27,14 @@ const capped = gearLayers(wornWith(createInventory().equipped, cap));
   const problems: string[] = [];
   const floating: string[] = [];
   for (const sheet of sheets) {
-    const whelp = sheetStem(drawingFor("male", sheet.stageId).id, sheet.direction);
-    const problem = gearSheetProblem(sheet, json(`public/art/gear/${sheet.stem}.json`), json(`public/art/whelp/${whelp}.json`));
+    const id = drawingFor("male", sheet.stageId).id;
+    const whelp = sheetStem(id, sheet.direction);
+    const source = json(`public/art/whelp/${sourceStem(id, sheet.direction)}.json`);
+    const problem = gearSheetProblem(sheet, json(`public/art/gear/${sheet.stem}.json`), isMirrored(id, sheet.direction) ? mirroredSheetJson(source) : source);
     if (problem) problems.push(problem);
     const png = readPng(`public/art/gear/${sheet.stem}.png`);
     const frames: WhelpFrame[] = [];
-    for (let f = 0; f < WHELP_WALK_FRAMES; f++) {
+    for (let f = 0; f < whelpFrameCount(id, sheet.direction); f++) {
       const rgba = new Uint8ClampedArray(sheet.size * sheet.size * 4);
       for (let y = 0; y < sheet.size; y++) {
         const from = (y * png.width + f * sheet.size) * 4;
@@ -54,7 +56,7 @@ const capped = gearLayers(wornWith(createInventory().equipped, cap));
   for (const stage of ["welp", "fledgling", "integrum"]) {
     const drawing = drawingFor("male", stage);
     for (const direction of WHELP_DIRECTIONS) {
-      for (let f = 0; f < WHELP_WALK_FRAMES; f++) {
+      for (let f = 0; f < whelpFrameCount(drawing.id, direction); f++) {
         const body = storedFrame(sheetStem(drawing.id, direction), f)!;
         const gear = storedFrame(gearStoreKey("example-cap", stage, direction), f)!;
         const pixels = Uint8ClampedArray.from(body.rgba);

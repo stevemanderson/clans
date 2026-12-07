@@ -6,6 +6,8 @@ import type { Sex } from "./sex";
 // A drawing is one stage's set of sheets, named by the stem of its files (`welp` for `welp-walk-down.png`).
 export interface DrawingDef {
   id: string;
+  // The walk right is the walk left mirrored, so there is no right sheet (Welp side and back walks, REQ-WS-3).
+  mirrorRight?: boolean;
   // The parts of the drawing that gear can hide (Inventory preview, REQ-PREVIEW-10), by tag, each a box in the drawing's own canvas pixels for each
   // direction it shows in (the same box for every walk frame). The inventory preview uses `down`. The art says which parts there are; none are marked yet.
   parts?: Readonly<Record<string, Readonly<Partial<Record<WhelpDirection, PartBox>>>>>;
@@ -29,7 +31,7 @@ export interface GearDrawingDef {
 export const GEAR_DRAWINGS: readonly GearDrawingDef[] = [{ id: "example-cap", stages: ["welp", "fledgling", "integrum"] }];
 export const GEAR_SHEET_DIR = "art/gear";
 
-export const DRAWINGS: readonly DrawingDef[] = [{ id: "welp" }, { id: "fledgling" }, { id: "integrum" }];
+export const DRAWINGS: readonly DrawingDef[] = [{ id: "welp", mirrorRight: true }, { id: "fledgling" }, { id: "integrum" }];
 
 // The drawing each sex uses for each stage, by stage id (config/stages.ts). Only the male drawings exist so far, so the female table is empty and
 // the male drawing stands in. Add a female entry for a stage and it is used at once.
@@ -42,7 +44,7 @@ export const WHELP_DRAWINGS: Readonly<Record<Sex, Readonly<Record<string, string
 // is the drawn size only: the hitbox and movement bound stay WHELP_SIZE (config/whelp.ts). The pixels are never scaled in the game.
 export const STAGE_DRAW_SIZE_PX: Readonly<Record<string, number>> = { welp: 32, fledgling: 48, integrum: 64 };
 
-// The four directions a sheet is drawn for, and how many frames each walk has. Only `down`, frame 0, is shown until Whelp art 02.
+// The four directions a whelp faces, and the fewest frames a walk may have. A whelp's walk plays every frame its sheet holds (REQ-WS-2); a monster's plays the first four.
 export const WHELP_DIRECTIONS = ["down", "up", "left", "right"] as const;
 export type WhelpDirection = (typeof WHELP_DIRECTIONS)[number];
 export const WHELP_WALK_FRAMES = 4;
@@ -55,9 +57,10 @@ export const SHEET_COLORS = {
   outline: 0x00f8fb, // the cyan outline: the player's join colour
   body: 0xd5c95e, // the brightest yellow: the clan colour
   bodyShade: 0xada343, // the middle yellow: a darker shade of the clan colour
+  bodyMid: 0xb6ac4c, // the middle yellow of the Welp's side walk
   bodyDark: 0x918940, // the darkest yellow
   marking: 0x543e25, // the brown of the ears: the clan's marking colour
   markingDark: 0x3c281b,
 } as const;
 // How much of the colour is kept for each darker tone, worked out from the designer's own yellows and browns.
-export const SHADE_KEEP = { bodyShade: 0.81, bodyDark: 0.68, markingDark: 0.71 } as const;
+export const SHADE_KEEP = { bodyShade: 0.81, bodyMid: 0.85, bodyDark: 0.68, markingDark: 0.71 } as const;

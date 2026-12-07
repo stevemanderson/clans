@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "art");
 const STAGES = { welp: 32, fledgling: 48, integrum: 64 };
 const DIRECTIONS = ["down", "up", "left", "right"];
+// Drawings whose walk right is their walk left mirrored (src/config/whelp-art.ts).
+const MIRROR_RIGHT = ["welp"];
 const CAP = [0xa0, 0x70, 0x3a, 255];
 const BAND = [0x5a, 0x3a, 0x1c, 255];
 
@@ -79,12 +81,13 @@ function writePng(path, width, height, rgba) {
 mkdirSync(join(root, "gear"), { recursive: true });
 for (const [stage, size] of Object.entries(STAGES)) {
   for (const direction of DIRECTIONS) {
-    const whelp = `${stage}-walk-${direction}`;
+    const mirrored = direction === "right" && MIRROR_RIGHT.includes(stage);
+    const whelp = `${stage}-walk-${mirrored ? "left" : direction}`;
     const json = JSON.parse(readFileSync(join(root, "whelp", `${whelp}.json`), "utf8"));
     const sheet = readPng(join(root, "whelp", `${whelp}.png`));
     const out = Buffer.alloc(sheet.rgba.length);
     for (const { frame } of json.frames) {
-      const opaque = (x, y) => sheet.rgba[((frame.y + y) * sheet.width + frame.x + x) * 4 + 3] >= 128;
+      const opaque = (x, y) => sheet.rgba[((frame.y + y) * sheet.width + frame.x + (mirrored ? size - 1 - x : x)) * 4 + 3] >= 128;
       let top = 0;
       while (top < size - 1 && !Array.from({ length: size }, (_, x) => opaque(x, top)).some(Boolean)) top++;
       // The head's width is taken from the few rows under its top.
@@ -100,7 +103,8 @@ for (const [stage, size] of Object.entries(STAGES)) {
     }
     const stem = `example-cap-${stage}-walk-${direction}`;
     writePng(join(root, "gear", `${stem}.png`), sheet.width, sheet.height, out);
-    const meta = { ...json.meta, app: "scripts/make-gear-sheets.mjs", image: `${stem}.png` };
+    const frameTags = json.meta.frameTags.map((t) => (mirrored && t.name === "walk_left" ? { ...t, name: "walk_right" } : t));
+    const meta = { ...json.meta, app: "scripts/make-gear-sheets.mjs", image: `${stem}.png`, frameTags };
     const frames = json.frames.map((f, i) => ({ ...f, filename: `${stem} ${i}.aseprite` }));
     writeFileSync(join(root, "gear", `${stem}.json`), JSON.stringify({ frames, meta }, null, 1) + "\n");
   }

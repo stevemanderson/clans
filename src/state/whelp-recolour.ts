@@ -19,6 +19,7 @@ function swapTable(paint: WhelpPaint): Map<number, number> {
     [SHEET_COLORS.outline, paint.outline],
     [SHEET_COLORS.body, paint.body],
     [SHEET_COLORS.bodyShade, shade(paint.body, SHADE_KEEP.bodyShade)],
+    [SHEET_COLORS.bodyMid, shade(paint.body, SHADE_KEEP.bodyMid)],
     [SHEET_COLORS.bodyDark, shade(paint.body, SHADE_KEEP.bodyDark)],
     [SHEET_COLORS.marking, paint.marking],
     [SHEET_COLORS.markingDark, shade(paint.marking, SHADE_KEEP.markingDark)],

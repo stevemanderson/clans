@@ -2,7 +2,7 @@
 // (8-bit RGBA, not interlaced, which is what the sheets are). Not a test itself.
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { requiredSheets, setWhelpFrames, WhelpFrame } from "../src/state/whelp-sheets";
+import { requiredSheets, setMirroredFrames, setWhelpFrames, WhelpFrame } from "../src/state/whelp-sheets";
 import { requiredMonsterSheets, setMonsterFrames } from "../src/state/monster-sheets";
 import { WHELP_WALK_FRAMES } from "../src/config/whelp-art";
 
@@ -67,7 +67,7 @@ export function loadShippedSheets(root = "public/art/whelp"): string[] {
     const json = JSON.parse(readFileSync(`${root}/${stem}.json`, "utf8")) as { frames: { frame: { x: number; y: number } }[] };
     const png = readPng(`${root}/${stem}.png`);
     const frames: WhelpFrame[] = [];
-    for (let i = 0; i < WHELP_WALK_FRAMES; i++) {
+    for (let i = 0; i < json.frames.length; i++) {
       const { x, y } = json.frames[i].frame;
       const rgba = new Uint8ClampedArray(size * size * 4);
       for (let row = 0; row < size; row++) {
@@ -78,6 +78,7 @@ export function loadShippedSheets(root = "public/art/whelp"): string[] {
     setWhelpFrames(stem, frames);
     stems.push(stem);
   }
+  setMirroredFrames();
   return stems;
 }
 

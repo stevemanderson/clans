@@ -17,13 +17,13 @@ export function facingFor(move: Vec2, previous: WhelpDirection): WhelpDirection 
   return move.y > 0 ? "down" : "up";
 }
 
-// The walk frame, 0 to 3, for the distance in pixels walked since the whelp last stood still: a new frame every `stepPx`, round and round. No
+// The walk frame, 0 to `frames` - 1, for the distance in pixels walked since the whelp last stood still: a new frame every `stepPx`, round and round. No
 // distance is frame 0, the idle pose.
-export function walkFrame(distancePx: number, stepPx: number = WALK_FRAME_PX): number {
+export function walkFrame(distancePx: number, stepPx: number = WALK_FRAME_PX, frames: number = WHELP_WALK_FRAMES): number {
   if (!(distancePx > 0) || !(stepPx > 0)) {
     return 0;
   }
-  return Math.floor(distancePx / stepPx) % WHELP_WALK_FRAMES;
+  return Math.floor(distancePx / stepPx) % frames;
 }
 
 // The texture key for a drawing in a direction at a frame in a set of colours, so each is made once and reused.

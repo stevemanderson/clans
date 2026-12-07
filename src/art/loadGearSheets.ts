@@ -4,7 +4,7 @@ import { GEAR_SHEET_DIR, WHELP_SHEET_DIR } from "../config/whelp-art";
 import { SEXES } from "../config/sex";
 import { drawingFor } from "../state/whelpArt";
 import { gearSheetProblem, gearStoreKey, requiredGearSheets } from "../state/gear";
-import { setWhelpFrames, sheetStem, sheetUrl } from "../state/whelp-sheets";
+import { isMirrored, mirroredSheetJson, setWhelpFrames, sheetUrl, sourceStem } from "../state/whelp-sheets";
 import { loadFrames } from "./loadSheet";
 
 async function whelpJson(stem: string, base: string): Promise<unknown> {
@@ -25,8 +25,13 @@ export async function loadGearSheets(base: string): Promise<void> {
     requiredGearSheets().map(async (sheet) => {
       const { drawingId, stageId, direction, stem, size } = sheet;
       // Every drawing a whelp of either sex uses at this stage, so the gear matches whichever it is drawn over.
-      const stems = [...new Set(SEXES.map((sex) => sheetStem(drawingFor(sex, stageId).id, direction)))];
-      const whelps = await Promise.all(stems.map((stem) => whelpJson(stem, base)));
+      const drawings = [...new Set(SEXES.map((sex) => drawingFor(sex, stageId).id))];
+      const whelps = await Promise.all(
+        drawings.map(async (id) => {
+          const json = await whelpJson(sourceStem(id, direction), base);
+          return isMirrored(id, direction) ? mirroredSheetJson(json) : json;
+        }),
+      );
       const url = `${base}${GEAR_SHEET_DIR}/${stem}`;
       const problem = (json: unknown): string => whelps.map((w) => gearSheetProblem(sheet, json, w)).find((p) => p !== "") ?? "";
       const frames = await loadFrames(`${url}.json`, `${url}.png`, size, problem, "gear sheet");
