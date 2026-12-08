@@ -104,15 +104,17 @@ export class InventoryPage implements MenuPage {
     this.cell = doll.cell;
     this.rowH = doll.rowH;
 
-    for (const t of [...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.submenu]) {
-      t.setFontSize(fontPx);
-    }
+    // Only the detail line's size counts here. The menu tries one font size after another until the page fits, and re-rendering every label
+    // for each try made the cursor lag, so the labels take the size in place(), once it is settled.
     this.detail.setFontSize(fontPx).setText(this.detailText());
 
     return { width: doll.width, height: doll.height + this.detailGap() + this.detail.height };
   }
 
   place(x: number, y: number): void {
+    for (const t of [...this.cellLabels, ...this.cellCounts, ...this.slotLabels, this.submenu]) {
+      t.setFontSize(this.fontPx);
+    }
     const doll = this.layout;
     this.cellRects = cellGridRects(x, y, BAG_COLS, BAG_CELLS, this.cell, this.rowH, CELL_GAP_PX);
     const at = (r: Rect): Rect => ({ x: x + r.x, y: y + r.y, width: r.width, height: r.height });
