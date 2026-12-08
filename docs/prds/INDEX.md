@@ -6,7 +6,7 @@ Product requirements, one per feature, with numbered requirements (REQ-N). The A
 
 Each series is built one slice at a time, in the order listed.
 
-- [Skill tree](skill-tree.md) — a work in progress: skill points on level-ups, a tree per clan and a Skills tab to unlock and equip skills · draft (work in progress)
+- [Skill tree](skill-tree.md) — a work in progress: skill points from Trial goals, a tree per clan and a Skills tab to unlock and equip · draft (work in progress)
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Network play](network-play.md) — series overview: a host starts a session and shares its ID, up to four seats join from other browsers, and the host's browser owns the game · draft
 - [Network play 01: The relay](network-play-01-relay.md) — the relay service: sessions with an ID, join by ID, the four-seat cap, limits, and a test client · draft

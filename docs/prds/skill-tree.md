@@ -1,142 +1,190 @@
 # PRD: Skill tree
 
-Status: draft (work in progress). 2026-12-02
+Status: draft (work in progress). 2026-12-08
 
-> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change when the open questions are answered. The requirement IDs are provisional (`REQ-TREE-n`), and the build sequence is a first guess. Do not build from it until the open questions at the end are answered.
+> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Do not build from it until the proposals are agreed.
 
 ### Problem
-A whelp's skills come only from its clan, and nothing grows. Level-ups give stat points and nothing for skills, so a player's choice of skill is a row on the Stats tab among two or three that were handed over. The design has always been a skill tree with many skills, magic among them.
+A whelp's skills come only from its clan, and nothing grows. A skill is a row on the Stats tab among the one to three that were handed over, and meeting a Trial's goals does nothing for it. The design has always been a skill tree with many skills, magic among them.
 
 ### Goal
-Each clan has a skill tree. A whelp earns skill points as it levels, spends them in a new Skills tab to unlock the skills and upgrades the tree offers, and chooses which unlocked skill it carries. Clans keep their identities: Drone's tree is brute force, Cursed's is necromancy, Shadow's is poison and lightning.
+Each clan has a skill tree. A whelp earns skill points (SP) by meeting Trial goals, spends them in a new Skills tab to unlock the tree's skills, upgrades and passives, and chooses which unlocked skill it carries. Clans keep their identities.
 
 ### Users & Roles
-- **Players:** build a whelp over many runs, and feel a clan's specialty grow.
-- **Designer (Steve):** adds a skill, an upgrade or a branch as config.
+- **Players:** build a whelp over many Trials, and feel a clan's specialty grow.
+- **Designer (Steve):** sets what each Trial goal pays, and adds a node or a tree as config.
 
 ### Product Fit
-Finishes the thread started by [Clan skills](completed/clan-skills.md), which gave each clan one skill on one button, and [Raise Dead 02](completed/raise-dead-02-skill-choice.md), which gave a clan a list and a picker. The picker becomes the end of a longer path. It also gives levels past the third something to mean, as there is [no level cap](completed/no-level-cap.md).
+Finishes the thread started by [Clan skills](completed/clan-skills.md), which gave each clan one skill on one button, and [Raise Dead 02](completed/raise-dead-02-skill-choice.md), which gave a clan a list and a picker. The picker becomes the end of a longer path. It also gives Trial goals a lasting reward beside the first-completion items.
 
 ### User Journeys Affected
-The pause menu gains a Skills tab, and levelling up gains a second reward.
+The pause menu gains a Skills tab, and completing a Trial gains a second reward.
 
 ```mermaid
 flowchart LR
-    kill[Defeat creatures] --> level[Level up]
-    level --> stat[Stat point: Stats tab, as now]
-    level --> skill[Skill point: Skills tab]
-    skill --> unlock[Unlock a node whose requirements are met]
+    trial[Complete a Trial] --> pay[Each goal not yet earned pays SP]
+    pay --> tab[Skills tab]
+    tab --> unlock[Unlock a node whose requirements are met]
     unlock --> equip[Equip an unlocked skill]
     equip --> play[SKILL charges it in the next fight]
 ```
 
 ### Scope
-**In scope (Proposed)**
-- Skill points: a second reward on a level-up, held in the party record.
-- A tree per clan as config: nodes of three kinds (skill, upgrade and passive), their costs and their requirements. A new clan is a new tree entry and nothing more.
+**In scope**
+- SP paid by Trial goals, with the amount set on the Trial.
+- A tree per clan as config: nodes of three kinds (skill, upgrade and passive), their costs and requirements.
 - A Skills tab on the pause menu: see the tree, move a cursor, unlock a node, equip a skill.
-- Retiring the Stats tab's Skill row, since the Skills tab equips.
-- New skills, so each tree has something to grow into. **TODO:** which ones.
+- Retiring the Stats tab's Skill row.
+- Saving earned goals and unlocked nodes with the whelp.
 
 **Out of scope (for this series)**
+- New skills. Each gets its own PRD later.
 - Learning another clan's skills.
-- More than one equipped skill and a second skill button.
-- Saving a whelp between visits. Progress lives in the party, in memory, as everything else does.
+- A second equipped skill and a second skill button.
+- Other sources of SP, such as level milestones.
 
 ### Design
 
 **Decided**
-- A clan's tree starts with the skills it has now: Drone's Power Swipe, Cursed's Fireball and Raise Dead, Shadow's Lightning. A clan's first skill is unlocked from the start, as the starting skill is today, and the rest of its list stays reachable.
-- A whelp carries one skill at a time, on the SKILL control, as it does today.
-- Unlocking costs skill points, never stat points.
-- **Three kinds of node exist:** a skill node grants a skill, an upgrade node changes the numbers of one skill, and a passive node gives the whole whelp a permanent bonus. All three are in this series.
-- **More clans are coming.** A clan's tree is data in the tree table, so adding a clan adds a tree and changes no code. The tab, the rules and the checks name no clan.
-- **Points cannot be taken back.** There is no respec: an unlocked node stays unlocked, and a point spent is spent.
+- **SP comes first from Trial goals.** Other sources may follow later.
+- **The amount a goal pays is configurable.** Every goal pays 1 SP for now.
+- A clan's tree starts with the skills it has now. A clan's first skill is unlocked from the start, and the rest of its list stays reachable.
+- A whelp carries one skill at a time, on the SKILL control.
+- Unlocking costs SP, never stat points.
+- **Three kinds of node:** a skill node grants a skill, an upgrade node changes the numbers of one skill, and a passive node gives the whole whelp a permanent bonus. All three are in this series.
+- **More clans are coming.** A tree is data, and the tab, rules and checks name no clan.
+- **No respec.** An unlocked node stays unlocked.
 
-**Proposed**
-- A node is one of three kinds. A **skill** node grants a skill from the skill table. An **upgrade** node changes the numbers of one skill (for example, Raise Dead's minion limit from 3 to 4), and matters only while that skill is carried. A **passive** node gives the whole whelp a permanent bonus with nothing to equip or press (for example +2 Defence, or Shadow's poison chance from 25% to 35%). **TODO:** how an upgrade changes a skill's numbers, and what a passive can be (see TODO).
-- Each node has a **cost** in skill points and a list of **requirements**: nodes that must be unlocked first. A node whose requirements are met is available, and one whose are not is locked.
-- Each tree is a grid of rows and columns, so the tab can draw it and the cursor can move on it. Position is data on the node.
-- Skill points are a second currency, separate from the stat point. **TODO:** how many, and from where (see Open Questions).
-- The Skills tab draws the tree as a grid: unlocked nodes lit, available nodes outlined, locked ones dim, with the cursor on one. A line under the grid says the node's name, cost and what it needs. Confirm on an available node spends its cost and unlocks it. Confirm on an unlocked skill equips it. Cancel closes the menu as on the other tabs.
-- The equipped skill and the unlocked set are in the party record, with the clan.
+**Proposed: earning SP**
+- A goal pays **once per whelp**. Replaying the Trial pays nothing more.
+- It pays when the Trial is **completed**, to every whelp in the party, downed or not. A goal met in a failed run pays nothing.
+- What has been earned is recorded **on the whelp**, not the session. Reward items are tracked by session, but doing that here would let a character earn the same goal again in each new session.
+- A whelp's SP is **worked out, not stored**: what its earned goals pay now, less the cost of its unlocked nodes, never below zero. Changing an amount or a cost therefore applies to every whelp, and nothing unlocked is taken away.
+- Today's 8 Trials hold 9 goals, so 9 SP can be earned. Each tree costs about 12, so a whelp has to choose.
 
-An example tree for the Cursed clan, with placeholders after the two skills that exist: an upgrade, a passive and a new skill:
+**Proposed: nodes**
+- Each node has a **cost**, a list of **requirements** (all must be unlocked) and a **row and column** for drawing and cursor movement.
+- An **upgrade** names one skill and a list of changes, each a numeric field and an amount to **add** (`raise-dead`, `minionLimit`, `+1`). A negative amount shortens a cooldown or charge.
+- A **passive** is one of the four clan attribute kinds (`on-hit-effect`, `weapon-bonus`, `skill-cooldown`, `minion-life`) or a new `stat-bonus` (Max HP, Attack, Defence or Speed).
+- The **same kind adds together**: Shadow's 25% poison with a +10% passive is one 35% roll.
+- A clan with **no tree** gets one made from its skill list, every skill unlocked at no cost.
 
-```mermaid
-flowchart TD
-    fireball["Fireball (start)"]
-    raise["Raise Dead (cost 1)"]
-    bigball["Greater Fireball (upgrade, cost 2)"]
-    horde["Horde (upgrade: more minions, cost 2)"]
-    plague["Plague Cloud (new skill, cost 3)"]
-    chill["Grave Chill (passive: resist freeze, cost 1)"]
-    fireball --> raise
-    fireball --> chill
-    fireball --> bigball
-    raise --> horde
-    bigball --> plague
-    horde --> plague
-```
+**Proposed: the Skills tab**
+- The tree is drawn as a grid: unlocked nodes lit, available nodes outlined, locked ones dim. A line under it gives the node's name, what it does, its cost and what it needs, and the tab shows the SP held.
+- Confirm on an available node unlocks it. Confirm on an unlocked skill equips it. Cancel closes the menu as on other tabs.
+
+### The first trees (Proposed)
+All names, costs and numbers are placeholders to tune. "Start" nodes are unlocked from the beginning. A cell is row, column.
+
+**Shadow** (12 SP): lightning and poison
+
+| Node | Kind | Does | Cost | Needs | Cell |
+|---|---|---|---|---|---|
+| Lightning | skill | start | 0 | | 1,2 |
+| Long Bolt | upgrade | reach +2 tiles | 2 | Lightning | 2,1 |
+| Venom | passive | poison chance +10% | 3 | Lightning | 2,2 |
+| Fleet | passive | Speed +1 | 2 | Lightning | 2,3 |
+| Broad Bolt | upgrade | width +0.5 tiles | 2 | Long Bolt | 3,1 |
+| Storm Call | upgrade | cooldown -1 s | 3 | Venom | 3,2 |
+
+**Drone** (12 SP): brute force
+
+| Node | Kind | Does | Cost | Needs | Cell |
+|---|---|---|---|---|---|
+| Power Swipe | skill | start | 0 | | 1,2 |
+| Long Swipe | upgrade | reach +1 tile | 2 | Power Swipe | 2,1 |
+| Thick Scales | passive | Defence +2 | 2 | Power Swipe | 2,2 |
+| Quick Swipe | upgrade | cooldown -1 s | 2 | Power Swipe | 2,3 |
+| Crushing Swipe | upgrade | damage multiplier +0.5 | 3 | Long Swipe | 3,1 |
+| Weapon Master | passive | sword and pike bonus +0.25 | 3 | Thick Scales | 3,2 |
+
+**Cursed** (13 SP): fire and necromancy
+
+| Node | Kind | Does | Cost | Needs | Cell |
+|---|---|---|---|---|---|
+| Fireball | skill | start | 0 | | 1,2 |
+| Wide Blast | upgrade | burst radius +0.5 tiles | 2 | Fireball | 2,1 |
+| Raise Dead | skill | grants Raise Dead | 1 | Fireball | 2,2 |
+| Quick Flame | upgrade | Fireball charge -0.5 s | 2 | Fireball | 2,3 |
+| Hellfire | upgrade | Fireball multiplier +0.5 | 3 | Wide Blast | 3,1 |
+| Horde | upgrade | Raise Dead: raised +1, limit +1 | 3 | Raise Dead | 3,2 |
+| Restless Dead | passive | minion life +25% | 2 | Raise Dead | 3,3 |
+
+**Mystic** (12 SP): arcane and support
+
+| Node | Kind | Does | Cost | Needs | Cell |
+|---|---|---|---|---|---|
+| Arcane Nova | skill | start | 0 | | 1,2 |
+| Wide Nova | upgrade | reach +1 tile | 2 | Arcane Nova | 2,1 |
+| Heal | skill | grants Heal | 1 | Arcane Nova | 2,2 |
+| Vigour | passive | Max HP +5 | 2 | Arcane Nova | 2,3 |
+| Focus | passive | skill cooldowns -10% | 3 | Wide Nova | 3,1 |
+| Haste | skill | grants Haste | 2 | Heal | 3,2 |
+| Wide Mending | upgrade | Heal radius +1 tile | 2 | Heal | 3,3 |
+
+**Summoner** (12 SP): minions
+
+| Node | Kind | Does | Cost | Needs | Cell |
+|---|---|---|---|---|---|
+| Summon | skill | start | 0 | | 1,2 |
+| Greater Horde | upgrade | minion limit +2 | 2 | Summon | 2,1 |
+| Lasting Bond | passive | minion life +25% | 2 | Summon | 2,2 |
+| Tough Hide | passive | Max HP +5 | 2 | Summon | 2,3 |
+| Pack Call | upgrade | summoned per use +1 | 3 | Greater Horde | 3,1 |
+| Quick Call | upgrade | cooldown -2 s | 3 | Lasting Bond | 3,2 |
 
 ### Requirements (provisional)
-- **REQ-TREE-1 Skill points.** A party member holds a count of skill points, earned as it levels, beside the stat point. The Skills tab shows the count. **TODO:** how points are earned (a level grants one is the working guess).
-- **REQ-TREE-2 Tree table.** Trees are one config table, keyed by clan, checked at startup with every error naming the clan and the node: unknown skill, a requirement that names no node or a node twice, a requirement cycle, a node no start can reach, a cost below zero, two nodes in one cell, an upgrade that names a skill no node of its clan grants, a passive of an unknown kind. A clan with no tree keeps the list it has, and a new clan needs only its entry in the table.
-- **REQ-TREE-3 Unlocked set.** A party member holds the ids of its unlocked nodes, which starts as the clan's start node. A node can be unlocked only when its requirements are all unlocked and the member has the points for its cost, and unlocking is all or nothing.
-- **REQ-TREE-4 Equip.** A member's equipped skill is one of the skills its unlocked nodes grant. Equipping one it has not unlocked is refused. The skill choice from Raise Dead 02 keeps its rules: the swap goes through the same function, the slot's cooldown is kept, and a charge ends with none started.
-- **REQ-TREE-5 Skills tab.** A new tab after Stats shows the tree for the opener's clan and its points, as above, driven by the four direction controls, confirm and cancel on every device, and by clicks and taps on a node. The tab list stays one entry in `config/menu-tabs.ts`.
-- **REQ-TREE-6 The Stats row goes.** The Stats tab's Skill row and its left and right cycling are removed, and the tab shows the equipped skill's name as it does for a clan with one skill. Equipping lives on the Skills tab.
-- **REQ-TREE-7 New skills.** **TODO.** Each clan's tree should grow past the skills it has now. Which skills, and whether upgrades count, are not decided.
-- **REQ-TREE-9 Node kinds.** A node is a skill, an upgrade or a passive. A skill node grants its skill when unlocked. An upgrade node, once unlocked, changes the named skill's numbers for every use of it. A passive node, once unlocked, applies its bonus to the whelp for as long as it is unlocked, whichever skill is carried. Upgrades and passives are data in the node, not code in the scene. **TODO:** how they are expressed.
-- **REQ-TREE-10 More clans.** The tree table, its checks, the tab and the unlock and equip rules name no clan. A clan added to `config/clans.ts` with a tree entry works with no other change. A clan with no tree entry keeps its skill list, as now.
-- **REQ-TREE-8 Pure rules and tests.** The unlock rule, the requirement check, the cursor's movement on the grid and the tree's validity are pure functions, tested. The tab's drawing is the page's and is checked by eye.
+- **REQ-TREE-1 Goal payout.** Each goal of a Trial pays a whole number of SP, 0 or more, 1 when the Trial does not say. A Trial written in code and one imported from Tiled can both set it, and a bad value fails the check naming the Trial and goal.
+- **REQ-TREE-2 Earning.** A whelp records the Trial goals it has earned. Completing a Trial adds each of its goals the whelp lacks. The results screen shows the SP each player gained.
+- **REQ-TREE-3 Balance.** A whelp's SP is what its earned goals pay now less the cost of its unlocked nodes, never below zero. A goal a Trial no longer has pays nothing.
+- **REQ-TREE-4 Tree table.** Trees are one config table keyed by clan, checked at startup with every error naming the clan and node: unknown skill, a requirement that names no node or a node twice, a requirement cycle, a node the start cannot reach, a cost below zero, two nodes in one cell, an upgrade of a skill no node grants or of a field it does not have, upgrades that together make a skill invalid, an unknown passive kind.
+- **REQ-TREE-5 Unlock and equip.** A node unlocks only when its requirements are unlocked and the whelp has its cost, all or nothing. Only a skill from an unlocked node can be equipped. A swap keeps the rules of Raise Dead 02: the cooldown is kept and a charge ends with none started.
+- **REQ-TREE-6 Upgrades and passives.** An unlocked upgrade changes its skill's numbers for every use. Upgrades apply to the skill first, then clan attributes and passives. An unlocked passive applies whichever skill is carried. A Max HP passive raises current HP by the same amount.
+- **REQ-TREE-7 Skills tab.** A new tab after Stats shows the opener's tree and SP, driven by the four directions, confirm and cancel on every device, and by clicks and taps.
+- **REQ-TREE-8 Stats tab.** The Skill row and its cycling are removed. The tab still names the equipped skill.
+- **REQ-TREE-9 Saving.** Characters and guest seats save their earned goals and unlocked nodes, with a new save version and an upgrade step for each change. An older whelp has no goals earned, and has its clan's start node and the node of its equipped skill unlocked.
+- **REQ-TREE-10 More clans.** A new clan needs only its tree entry. Without one it gets a tree made from its skill list.
+- **REQ-TREE-11 Pure rules and tests.** Payout, balance, unlock, equip, upgrade, cursor movement and tree checks are pure functions with tests.
 
 ### Edge Cases & Constraints
-- **Two whelps of one clan** each have their own points and unlocked set.
-- **A level gained in a Trial** adds its point at once and it can be spent at the next menu, as stat points can.
-- **A clan with a tree of one node** shows a tab with that one node, already unlocked.
-- **A new clan** (more are coming) has a tree of its own, and its first node is its starting skill. A clan added without a tree entry still plays with its skill list.
-- **A passive or upgrade for a skill the whelp does not carry** still counts as unlocked and applies when that skill is carried, so a Cursed whelp that carries Fireball keeps its Raise Dead upgrade.
-- **Touch and mouse:** a tap or click on a node moves the cursor to it, and a second one on the same node confirms, so a thumb never unlocks by accident.
-- **A tree larger than the screen** needs scrolling or paging. A first tree is small enough to avoid it.
-- **State:** the tree's rules are pure, with no Phaser import. The tab is a page like the Stats tab (stack decision).
+- **A character joining a group that has completed a Trial** can still earn its goals.
+- **Two whelps of one clan** each have their own SP and unlocked nodes.
+- **A guest** earns and spends like a character, and keeps it in the session's seat.
+- **An existing character with a second skill equipped** keeps it. Its cost counts against SP earned later.
+- **A goal added to a Trial** can be earned by completing that Trial again.
+- **A removed Trial or node** needs a save upgrade step, as removed items and Trials do now.
+- **Saved HP** limits must allow for Max HP passives, or a healthy whelp's record is refused.
+- **Touch and mouse:** a tap or click moves the cursor to a node, and a second one confirms, so a thumb never unlocks by accident.
+- **Network play** (drafted, not built): whichever series is built second covers the Skills tab for a remote player.
+- **State:** the rules have no Phaser import.
 
 ### Acceptance Criteria Per Requirement
-Provisional. In short: tests for REQ-TREE-1 to REQ-TREE-4 and REQ-TREE-8 as pure rules, a check of the table's errors for REQ-TREE-2, and by-eye play for REQ-TREE-5 to REQ-TREE-7: level up, open the Skills tab, unlock a node, equip it, and use it.
+| Requirements | Checked by |
+|---|---|
+| REQ-TREE-1 to 6, 9 to 11 | tests of the pure rules, table checks and save upgrade |
+| REQ-TREE-2, 7, 8 | by-eye play: complete a Trial, see the SP, unlock a node, equip it, use it, replay and gain nothing, reload and keep it |
 
 ### Build Sequence (provisional)
-Each slice would ship and merge alone.
+Each slice ships and merges alone.
 
 | # | Adds |
 |---|---|
-| 01 | Skill points on the party record and the level-up grant, shown on the Stats tab |
-| 02 | The tree table, its checks, and the unlock and equip rules for skill nodes, with each clan's tree holding the skills it has now |
-| 03 | The Skills tab: drawing, cursor, unlock and equip, and the Stats row retired |
-| 04 | Upgrade nodes: a way to change a skill's numbers, and the first upgrades |
-| 05 | Passive nodes: a way to apply a permanent bonus, and the first passives |
-| 06 | **TODO:** new skills for each clan |
+| 01 | SP from Trial goals: the amount on a Trial and in Tiled, earned goals on the whelp and in the save, shown on the results screen and Stats tab |
+| 02 | The tree table and checks, unlock and equip rules, the Skills tab, the Stats row retired, and unlocked nodes in the save. Trees hold skill nodes only |
+| 03 | Upgrade nodes and each tree's upgrades |
+| 04 | Passive nodes and each tree's passives |
 
-### Decided
-- Points cannot be taken back: no respec.
-- All three kinds of node exist: skill, upgrade and passive.
-- More clans are coming, so a clan's tree is data and no code names a clan.
-
-### TODO
-Not yet decided, and to be filled in before this PRD can be built from:
-- **Skill points:** how many, and from where. One a level is a guess. Other options: one every two levels, points from Trial rewards, or a point for the first completion of each Trial.
-- **How upgrades work:** a modifier layer on the skill table, so a node can change one number of one skill (reach, radius, minion limit, cooldown) and every use reads the modified skill. How a modifier is written, and whether it adds, multiplies or sets, is not decided.
-- **What a passive can be:** which bonuses a passive node can give (Defence, Attack, speed, an on-hit effect chance, a minion limit), and whether they reuse the clan attribute kinds from `config/clans.ts` (`on-hit-effect`, `weapon-bonus`) so a clan's fixed bonus and an earned one are the same thing.
-- **New skills:** which ones. Candidates by clan: Drone, a ground slam or a charge; Cursed, a curse that weakens creatures or a cloud of plague; Shadow, a poison cloud or a smoke step. Each probably needs its own PRD.
+Between 01 and 02 SP is earned with nothing to spend it on.
 
 ### Open Questions
-1. **Can a whelp learn another clan's skills?** A trainer in the Academy, or a reward from a Trial, could teach a skill outside the tree. It changes what clans mean.
-2. **One slot or more?** A second equipped skill needs a second button on every device. It is the natural next step and not in this series.
-3. **Where do nodes sit?** A grid with explicit rows and columns is easy to draw and tedious to author. An automatic layout from the requirements needs a layout step and is harder to control.
-4. **Does the Skill row really go?** Removing it makes the Skills tab the only place to equip, and a whelp with one skill would have no use for the tab.
+1. Are the proposals above right, including the five trees?
+2. Should changing a goal's amount apply to whelps that already earned it? The proposal says yes. Keeping what was paid instead means storing the amount with each earned goal.
 
 ### Where to start
-Not ready to build. When the open questions are answered, the first slice starts here.
-- `src/state/whelpStats.ts:17` (`unspentPoints`) and `src/state/xp.ts:45` (`grantXp`, `stats.unspentPoints += 1`): the level-up grant sits here, and a skill-point count sits beside it. `src/entities/StatsPage.ts:82` shows the stat points.
-- `src/config/clans.ts` (`skills`) and `src/state/party.ts` (`skill`, `equipSkill`, `swapSkill`): the list and the equip rules the tree builds on.
-- `src/config/menu-tabs.ts`: the one entry a new tab needs. `src/entities/StatsPage.ts` and `src/entities/BestiaryPage.ts` are the models for a page, and `src/entities/ChestPage.ts` for a grid with a cursor.
-- `src/config/skills.ts` and `src/state/skill.ts` (`validateSkills`): the table a node's skill must be in.
+Not ready to build. When it is, slice 01 starts here.
+- `src/config/trials.ts` (`TrialDef`, `goals`): where the payout is set. `src/state/trials.ts:41` holds the goal checks.
+- `src/state/tiled-import.ts:503`: reads the `goals` map property. `references/documents/trials-in-tiled.md` documents the properties.
+- `src/scenes/AcademyScene.ts:827` (completion, `giveTrialRewards`): grant beside the reward items. `src/state/trialRun.ts` (`runSummary`) is the results text.
+- `src/state/party.ts` (`PartyMember`, `createPartyMember`): where earned goals live.
+- `src/config/save.ts` (`SAVE_VERSION`) and `src/state/save.ts` (`UPGRADE_STEPS`, `toWhelpState`, `fromWhelpState`): the save change. Run `npm run saved-data:doc`.
+- For slice 02: `src/config/clans.ts` (`skills`), `src/state/party.ts` (`equipSkill`, `swapSkill`), `src/config/menu-tabs.ts`, and `src/entities/ChestPage.ts` as the model for a grid with a cursor.
