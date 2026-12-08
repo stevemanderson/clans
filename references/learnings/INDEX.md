@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Ground tiles](2026-12-07-ground-tiles.md) — ground as a flat tile list baked into one texture, field tiles told by their tileset, depth above 1 for anything on the map, screenshotting a scene · ground, tiles, tiled, depth, tileset
 - [Map props](2026-12-07-map-props.md) — prop tiles joined to the obstacles, depth by ground line, shadow layer exported apart, Tiled tile objects from an image-collection tileset · props, tree, stump, depth, tiled, obstacles
 - [Welp side and back walks](2026-12-07-welp-side-and-back.md) — walk frame count read from the sheet, a right walk mirrored into the frame store, checking a new drawing's colours before export · whelp, art, sprite, mirror, walk, recolour
 - [Trials from Tiled](2026-12-07-trials-from-tiled.md) — a pure Tiled-to-`TrialDef` importer using the game's own checks, `HAND_TRIALS` and `IMPORTED_TRIALS`, a deterministic hand-written PNG, headless Tiled for verification · tiled, trials, maps, import, test

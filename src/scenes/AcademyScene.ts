@@ -14,6 +14,7 @@ import { GoalPanel } from "../entities/GoalPanel";
 import { HudStrip } from "../entities/Hud";
 import { Obstacles } from "../entities/Obstacles";
 import { Props } from "../entities/Props";
+import { drawGround } from "../entities/Ground";
 import { mapSolids } from "../state/props";
 import { ChestContext, ChestPage } from "../entities/ChestPage";
 import { ShopContext, ShopPage } from "../entities/ShopPage";
@@ -406,6 +407,7 @@ export class AcademyScene extends Phaser.Scene {
     this.pickTarget = pickTarget;
 
     const groundGraphics = this.drawMap();
+    const painted = this.map.ground ? [drawGround(this, this.map.ground, grid.cols, grid.rows)] : [];
     this.obstacles = new Obstacles(this, this.map.obstacles);
     const props = new Props(this, this.map.props ?? []);
     this.creatureStates = this.freshCreatureStates();
@@ -444,7 +446,7 @@ export class AcademyScene extends Phaser.Scene {
     ]);
     // Rule: any new map-space object must be added to this ignore list, or the HUD camera draws a copy on the strip.
     // Whelp sprites and HUD strips are added as each whelp is made (addWhelp).
-    this.hudCamera.ignore([groundGraphics, ...this.obstacles.objects, ...props.objects, ...this.creatures.flatMap((c) => c.objects)]);
+    this.hudCamera.ignore([groundGraphics, ...painted, ...this.obstacles.objects, ...props.objects, ...this.creatures.flatMap((c) => c.objects)]);
 
     // One whelp per member of the party (same-screen-multiplayer-01), showing that member's progress (Academy and
     // Trials 01, REQ-94). On a map with dorm rooms, each whelp appears on its own room's spawn tile, by join

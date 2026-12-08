@@ -1,6 +1,7 @@
 // Turns Tiled maps into Trials (Trials from Tiled). Pure functions with no Phaser or file system import: the caller
 // hands in each file's text. The rules are the game's own (state/obstacles, state/creature, state/trials); this adds
 // only what Tiled needs. Conventions for the maps: references/documents/trials-in-tiled.md.
+import { GROUND_TILE_COUNT } from "../config/ground";
 import { ITEMS, itemDef } from "../config/items";
 import { TILE_SIZE } from "../config/map";
 import type { MapCreatureSpawn, MapTile } from "../config/maps";
@@ -31,8 +32,11 @@ export interface ImportResult {
 
 const TERRAIN_LAYER = "obstacles";
 const MARKER_LAYER = "markers";
-// Optional: a map with no props needs no such layer.
+// Optional: a map with no props or painted ground needs no such layer.
 const PROP_LAYER = "props";
+const GROUND_LAYER = "ground";
+// The one tileset ground may be painted from.
+const GROUND_TILESET = "field.tsx";
 const TERRAIN_KINDS = ["wall", "tree", "rock"] as const;
 type TerrainKind = (typeof TERRAIN_KINDS)[number];
 const MARKER_TYPES = ["start", "monster", "boss"] as const;
@@ -156,17 +160,59 @@ function kindLookup(map: TiledMap, readTileset: ReadTileset, report: Report): ((
   };
 }
 
-function readTerrain(map: TiledMap, layer: TiledLayer, readTileset: ReadTileset, report: Report): ObstaclePlacement[] {
+// The raw tile ids of a tile layer, one per map tile, or null when the layer cannot be read.
+function tileData(map: TiledMap, layer: TiledLayer, name: string, report: Report): number[] | null {
   if (layer.type !== "tilelayer") {
-    report("it must be a tile layer.", TERRAIN_LAYER);
-    return [];
+    report("it must be a tile layer.", name);
+    return null;
   }
   if (layer.compression || layer.encoding === "base64" || !Array.isArray(layer.data)) {
-    report('its data is encoded or compressed. In Tiled, set Map > Map Properties > Tile Layer Format to "CSV" and save.', TERRAIN_LAYER);
-    return [];
+    report('its data is encoded or compressed. In Tiled, set Map > Map Properties > Tile Layer Format to "CSV" and save.', name);
+    return null;
   }
   if (layer.width !== map.width || layer.height !== map.height || layer.data.length !== map.width * map.height) {
-    report(`its size does not match the ${map.width}x${map.height} map. Resize the map with Map > Resize Map.`, TERRAIN_LAYER);
+    report(`its size does not match the ${map.width}x${map.height} map. Resize the map with Map > Resize Map.`, name);
+    return null;
+  }
+  return layer.data as number[];
+}
+
+// The painted ground as field tiles counted from 1, 0 for none (Ground tiles, REQ-GROUND-4). Only the first bad tile of each sort is reported,
+// since one wrong stamp can cover the whole map.
+function readGround(map: TiledMap, layer: TiledLayer, report: Report): number[] {
+  const data = tileData(map, layer, GROUND_LAYER, report);
+  if (!data) {
+    return [];
+  }
+  const sets = [...(map.tilesets ?? [])].sort((a, b) => b.firstgid - a.firstgid);
+  const said = new Set<string>();
+  return data.map((raw, i) => {
+    if (raw === 0) {
+      return 0;
+    }
+    const gid = (raw & GID_MASK) >>> 0;
+    const set = sets.find((s) => s.firstgid <= gid);
+    const tile = set ? gid - set.firstgid + 1 : 0;
+    let problem = "";
+    if (gid !== raw >>> 0) {
+      problem = "a tile is flipped or turned, which the game cannot draw. Undo that.";
+    } else if (set?.source?.replace(/^.*\//, "") !== GROUND_TILESET || tile > GROUND_TILE_COUNT) {
+      problem = `a tile is not from the field tileset. Paint the ground only with maps/${GROUND_TILESET}.`;
+    }
+    if (!problem) {
+      return tile;
+    }
+    if (!said.has(problem)) {
+      said.add(problem);
+      report(problem, GROUND_LAYER, { col: i % map.width, row: Math.floor(i / map.width) });
+    }
+    return 0;
+  });
+}
+
+function readTerrain(map: TiledMap, layer: TiledLayer, readTileset: ReadTileset, report: Report): ObstaclePlacement[] {
+  const data = tileData(map, layer, TERRAIN_LAYER, report);
+  if (!data) {
     return [];
   }
   const kindOf = kindLookup(map, readTileset, report);
@@ -174,7 +220,7 @@ function readTerrain(map: TiledMap, layer: TiledLayer, readTileset: ReadTileset,
     return [];
   }
   const obstacles: ObstaclePlacement[] = [];
-  (layer.data as number[]).forEach((raw, i) => {
+  data.forEach((raw, i) => {
     const gid = (raw & GID_MASK) >>> 0;
     if (gid === 0) {
       return;
@@ -418,8 +464,8 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
 
   // A layer the importer does not read would be lost without a word, so one with anything in it is an error.
   for (const layer of map.layers) {
-    if (layer.name !== TERRAIN_LAYER && layer.name !== MARKER_LAYER && layer.name !== PROP_LAYER && !isEmpty(layer)) {
-      report(`it is not read. Put terrain on "${TERRAIN_LAYER}", points on "${MARKER_LAYER}" and props on "${PROP_LAYER}", then delete this layer.`, layer.name);
+    if (layer.name !== TERRAIN_LAYER && layer.name !== MARKER_LAYER && layer.name !== PROP_LAYER && layer.name !== GROUND_LAYER && !isEmpty(layer)) {
+      report(`it is not read. Put terrain on "${TERRAIN_LAYER}", points on "${MARKER_LAYER}", props on "${PROP_LAYER}" and ground on "${GROUND_LAYER}", then delete this layer.`, layer.name);
     }
   }
   const layerNamed = (name: string): TiledLayer | null => {
@@ -437,6 +483,9 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
   const markerLayer = layerNamed(MARKER_LAYER);
   const propLayer = map.layers.some((l) => l.name === PROP_LAYER) ? layerNamed(PROP_LAYER) : null;
   const props = propLayer ? readProps(map, propLayer, readTileset, report) : [];
+  const groundLayer = map.layers.some((l) => l.name === GROUND_LAYER) ? layerNamed(GROUND_LAYER) : null;
+  const ground = groundLayer ? readGround(map, groundLayer, report) : [];
+  const painted = ground.some((t) => t !== 0);
   const obstacles = terrainLayer ? readTerrain(map, terrainLayer, readTileset, report) : [];
   const markers = markerLayer ? readMarkers(map, markerLayer, report) : { start: null, monsters: [], boss: null };
 
@@ -487,7 +536,7 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
     id,
     name,
     description,
-    map: { name: mapName, cols: map.width, rows: map.height, obstacles, ...(props.length > 0 ? { props } : {}), start: markers.start, creatureSpawns: markers.monsters, safe: false },
+    map: { name: mapName, cols: map.width, rows: map.height, obstacles, ...(props.length > 0 ? { props } : {}), ...(painted ? { ground } : {}), start: markers.start, creatureSpawns: markers.monsters, safe: false },
     ...(markers.boss ? { boss: markers.boss } : {}),
     goals: goals as TrialGoalType[],
     rewardItems,
@@ -529,6 +578,9 @@ export function importTiled(files: readonly TiledFile[], readTileset: ReadTilese
 export function renderImportedTrials(trials: readonly TrialDef[]): string {
   const list = (items: readonly unknown[], indent: string): string =>
     items.length === 0 ? "[]" : `[\n${items.map((i) => `${indent}  ${JSON.stringify(i)},\n`).join("")}${indent}]`;
+  // One map row to a line.
+  const groundRows = (ground: readonly number[], cols: number): string[] =>
+    Array.from({ length: ground.length / cols }, (_, row) => `        ${ground.slice(row * cols, (row + 1) * cols).join(", ")},`);
   const entries = trials.map((t) =>
     [
       "  {",
@@ -541,6 +593,7 @@ export function renderImportedTrials(trials: readonly TrialDef[]): string {
       `      rows: ${t.map.rows},`,
       `      obstacles: ${list(t.map.obstacles, "      ")},`,
       ...(t.map.props ? [`      props: ${list(t.map.props, "      ")},`] : []),
+      ...(t.map.ground ? ["      ground: [", ...groundRows(t.map.ground, t.map.cols), "      ],"] : []),
       `      start: ${JSON.stringify(t.map.start)},`,
       `      creatureSpawns: ${list(t.map.creatureSpawns, "      ")},`,
       "      safe: false,",

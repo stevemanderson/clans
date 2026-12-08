@@ -7,6 +7,7 @@ import { validateCreatureSpawns } from "./creature";
 import { eightNeighbors } from "./fixtures";
 import { createBlockedTiles, GridSize } from "./obstacles";
 import { mapSolids } from "./props";
+import { GROUND_TILE_COUNT } from "../config/ground";
 import { validateObstacles } from "./obstacles";
 
 export function gridOf(map: MapDef): GridSize {
@@ -118,6 +119,15 @@ function validateShopkeeper(map: MapDef, blocked: ReadonlySet<string>, grid: Gri
 // A safe map cannot have creature spawns. Every error names the map
 // (Academy and Trials 02 edge cases), since every map shares these checks.
 export function validateMap(map: MapDef): void {
+  if (map.ground) {
+    if (map.ground.length !== map.cols * map.rows) {
+      throw new Error(`${map.name}: its ground has ${map.ground.length} tiles; a ${map.cols}x${map.rows} map needs ${map.cols * map.rows}.`);
+    }
+    const unknown = map.ground.find((t) => !Number.isInteger(t) || t < 0 || t > GROUND_TILE_COUNT);
+    if (unknown !== undefined) {
+      throw new Error(`${map.name}: its ground uses tile ${unknown}; the field set has 1 to ${GROUND_TILE_COUNT}, and 0 for none.`);
+    }
+  }
   const grid = gridOf(map);
   validateObstacles(mapSolids(map), grid, map.start, map.name);
   const blocked = createBlockedTiles(mapSolids(map));

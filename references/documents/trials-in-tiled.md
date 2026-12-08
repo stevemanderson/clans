@@ -15,13 +15,20 @@ For a new map: **File > New > New Map**, with orientation Orthogonal, tile layer
 
 ## Layers
 
-A map has `obstacles` and `markers`, and may have `props`, with these names. Any other layer with something on it is an error.
+A map has `obstacles` and `markers`, and may have `ground` and `props`, with these names. Any other layer with something on it is an error.
 
 | Layer | Type | Holds |
 |---|---|---|
+| `ground` | tile layer, optional, below `obstacles` | painted ground, for looks only |
 | `obstacles` | tile layer | wall, tree and rock tiles; it may be empty |
 | `markers` | object layer | the start, monsters and boss, as points |
 | `props` | object layer, optional | the dead tree and the stump |
+
+## Ground
+
+Add the tileset `maps/field.tsx` with **Map > Add External Tileset**. Make a tile layer named `ground`, drag it to the bottom of the layer list and paint on it. Use only the field tiles there, and do not flip or turn them. Unpainted tiles keep the plain ground.
+
+The tiles are 8 across and 3 down. The left four columns are the scalloped patch and the right four the smooth one: corners and edges around the outside, middle tiles inside. The set has no inner corners, so make patches rectangular.
 
 ## Props
 

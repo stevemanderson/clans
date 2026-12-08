@@ -96,6 +96,7 @@ export class Whelp {
     };
     this.sprite = scene.add.image(this.position.x, this.position.y, this.looks.key);
     this.glow = scene.add.graphics().setVisible(false);
+    this.sortByGround();
   }
 
   // Shows the whelp's effect colour this frame (Status effects 02, REQ-118), or none. Hidden while the whelp is down.
