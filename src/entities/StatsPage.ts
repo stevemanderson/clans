@@ -93,6 +93,8 @@ export class StatsPage implements MenuPage {
       specs.push({ kind: "line", text: resistLine(kind, gear.resist[kind]), tone: "muted" });
     }
     specs.push({ kind: "rule" }, { kind: "row", label: "Points to spend", value: `${stats.unspentPoints}`, tone: stats.unspentPoints > 0 ? "accent" : "text" });
+    // Earned from Trial goals (Skill tree 01); nothing spends them until the Skills tab.
+    specs.push({ kind: "row", label: "Skill points", value: `${this.context.skillPoints}`, tone: this.context.skillPoints > 0 ? "accent" : "text" });
     return this.rows.set(specs, this.row, maxWidth, fontPx);
   }
 

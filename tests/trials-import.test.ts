@@ -96,6 +96,14 @@ fails("a monster with no enemy", marker("monster", 2, 2), "tile 2,2", '"enemy"')
 fails("REQ-TILED-4: an unknown goal", (m) => setProperty(m, "goals", "survive"), '"survive"');
 fails("a missing name", (m) => setProperty(m, "name", undefined), '"name"');
 fails("a missing order", (m) => setProperty(m, "order", undefined), '"order"');
+{
+  const paid = run([fixture((m) => setProperty(m, "skillPoints", "defeat-the-boss: 3, defeat-all-monsters:0"))]).trials[0];
+  check("REQ-TREE-1: skill points are read from the map", JSON.stringify(paid?.skillPoints) === '{"defeat-the-boss":3,"defeat-all-monsters":0}', JSON.stringify(paid?.skillPoints));
+  check("REQ-TREE-1: and written to the imported file", paid !== undefined && renderImportedTrials([paid]).includes('skillPoints: {"defeat-the-boss":3'));
+}
+fails("REQ-TREE-1: negative skill points", (m) => setProperty(m, "skillPoints", "defeat-the-boss:-1"), '"skillPoints"');
+fails("REQ-TREE-1: skill points for no goal", (m) => setProperty(m, "skillPoints", "win:1"), '"skillPoints"');
+fails("REQ-TREE-1: skill points with no amount", (m) => setProperty(m, "skillPoints", "defeat-the-boss"), '"skillPoints"');
 fails("a negative restock", (m) => setProperty(m, "restockGold", -1), '"restockGold"');
 fails("a reward with no count", (m) => setProperty(m, "rewards", "sword"), "item:count");
 fails("REQ-TILED-6: a spawn on a wall", marker("monster", 3, 4, "blob"), 'layer "markers", tile 3,4');

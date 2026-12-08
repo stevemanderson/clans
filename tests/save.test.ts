@@ -35,6 +35,7 @@ function goodSession(): SessionRecord {
   party[0].gold = 12;
   party[0].stats.hp = 3;
   party[1].skill = "heal";
+  party[0].earnedGoals.push("training-ground:defeat-all-monsters");
   return sessionRecord("s-1", "Friday group", 1_700_000_000_000, new Set(["training-ground"]), new Set(["blob"]), createShop(), [
     seatRecord(party[0]),
     seatRecord(party[1], "c-1"),
@@ -43,6 +44,7 @@ function goodSession(): SessionRecord {
 function goodCharacter(): CharacterRecord {
   const m = createParty(["keyboard"], ["cursed"])[0];
   m.skill = "raise-dead";
+  m.earnedGoals.push("brute-den:defeat-the-boss");
   m.stats.level = 4;
   m.chest[0] = { item: itemDef("wooden-shield"), count: 1 };
   return characterRecord("c-1", "Ember", m);
@@ -95,8 +97,14 @@ check("hp above the stage's total is trimmed on load, not refused", (() => { con
 refuses("a sex that is not male or female", "character", (r) => (r.sex = "other"), "sex");
 refuses("a missing sex", "character", (r) => delete r.sex, "sex");
 refuses("a guest seat's sex that is not male or female", "session", (r) => (r.seats[0].member.sex = "other"), "seats[0].member.sex");
+check("a version 2 character loads with no earned goals", (() => { const r: any = clone(goodCharacter()); delete r.earnedGoals; r.version = 2; const l: any = loadCharacter(r); return l.ok && l.record.earnedGoals.length === 0 && l.record.version === SAVE_VERSION; })());
+check("a version 2 session's guest loads with no earned goals", (() => { const r: any = clone(goodSession()); delete r.seats[0].member.earnedGoals; r.version = 2; const l: any = loadSession(r); return l.ok && l.record.seats[0].member.earnedGoals.length === 0; })());
+check("a goal of a Trial that has gone still loads", (() => { const r: any = goodCharacter(); r.earnedGoals = ["removed map:defeat-the-boss"]; return validateCharacter(r).ok; })());
+refuses("an unknown goal type", "character", (r) => (r.earnedGoals = ["brute-den:win"]), "earnedGoals[0]");
+refuses("a goal with no Trial", "character", (r) => (r.earnedGoals = [":defeat-the-boss"]), "earnedGoals[0]");
+refuses("a goal earned twice", "character", (r) => (r.earnedGoals = ["a:defeat-the-boss", "a:defeat-the-boss"]), "earnedGoals[1]");
 check("a version 2 character round-trips with its sex", (() => { const r: any = goodCharacter(); r.sex = "female"; const v: any = validateCharacter(clone(r)); return v.ok && v.record.sex === "female"; })());
-check("a version 1 character loads as male", (() => { const r: any = clone(goodCharacter()); delete r.sex; r.version = 1; const l: any = loadCharacter(r); return l.ok && l.record.sex === "male" && l.record.version === 2; })());
+check("a version 1 character loads as male", (() => { const r: any = clone(goodCharacter()); delete r.sex; r.version = 1; const l: any = loadCharacter(r); return l.ok && l.record.sex === "male" && l.record.version === SAVE_VERSION; })());
 check("a version 1 session's guest seats load as male", (() => { const r: any = clone(goodSession()); r.version = 1; for (const s of r.seats) { if (s.member) delete s.member.sex; } const l: any = loadSession(r); return l.ok && l.record.seats.every((s: any) => !s.member || s.member.sex === "male"); })());
 refuses("negative gold", "character", (r) => (r.gold = -1), "gold");
 refuses("gold that is text", "character", (r) => (r.gold = "9"), "gold");

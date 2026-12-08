@@ -2,7 +2,9 @@
 // the completed set (Academy and Trials 10, REQ-87, REQ-97). Pure functions with no Phaser import.
 import { ItemDef, itemDef, ITEMS } from "../config/items";
 import { TRIAL_GOAL_TYPES, TrialDef, TrialGoalType, TRIALS } from "../config/trials";
+import { EARNED_GOAL_MAX } from "../config/save";
 import { validateCreatureSpawns } from "./creature";
+import { goalKey } from "./skillPoints";
 import { createBlockedTiles } from "./obstacles";
 import { mapSolids } from "./props";
 import { validateMap } from "./maps";
@@ -54,6 +56,18 @@ function validateTrial(trial: TrialDef, items: readonly ItemDef[]): void {
     // With nothing to defeat, the goal would be met on the first frame and the Trial would end at once (REQ-87).
     if (goal === "defeat-all-monsters" && trial.map.creatureSpawns.length === 0 && !trial.boss) {
       throw new Error('the goal "defeat-all-monsters" needs at least one monster or a boss. Add one in config/trials.ts.');
+    }
+  }
+  // An earned goal is saved as goalKey(), which the save checker caps: a longer one would stop the group being saved.
+  if (trial.goals.some((goal) => goalKey(trial.id, goal).length > EARNED_GOAL_MAX)) {
+    throw new Error("its id is too long to save an earned goal under. Shorten the id.");
+  }
+  for (const [goal, points] of Object.entries(trial.skillPoints ?? {})) {
+    if (!(trial.goals as readonly string[]).includes(goal)) {
+      throw new Error(`it sets skill points for "${goal}", which is not one of its goals. Fix it in config/trials.ts.`);
+    }
+    if (!Number.isInteger(points) || points < 0) {
+      throw new Error(`the skill points for "${goal}" must be a whole number of 0 or more, not ${points}. Fix it in config/trials.ts.`);
     }
   }
   for (const reward of trial.rewardItems) {

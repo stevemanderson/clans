@@ -4,12 +4,13 @@
 
 // The format version of every record the game writes now. Raise it when a saved field changes, and add an upgrade step for the old one
 // (UPGRADE_STEPS in state/save.ts). A record with a higher version than this is refused.
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // What changed in each version, for the reference document.
 export const SAVE_VERSION_HISTORY: readonly { version: number; note: string }[] = [
   { version: 1, note: "First format: a session record and a character record." },
   { version: 2, note: "Every whelp state (a character, a guest seat) holds a sex, male or female. An older record is given male." },
+  { version: 3, note: "Every whelp state holds the Trial goals it has earned skill points for. An older record has none." },
 ];
 
 // The difficulty values a session can hold. One for now; a later PRD adds more with no change to the format (Persistence, Design).
@@ -32,6 +33,8 @@ export const MAX_LEVEL = 1000;
 export const MAX_XP = 10_000_000;
 export const MAX_STAT = 100_000;
 export const MAX_GOLD = 1_000_000_000;
+export const MAX_EARNED_GOALS = 1000;
+export const EARNED_GOAL_MAX = 200;
 
 // The storage names. The browser store uses these for its IndexedDB database and its local storage key prefix.
 export const SAVE_DB_NAME = "clans-saves";
@@ -63,6 +66,8 @@ function whelpFields(record: SavedField["record"], base: string): SavedField[] {
     f("stats.level", "integer", `1 to ${MAX_LEVEL}`),
     f("stats.xp", "integer", `0 to ${MAX_XP}`),
     f("stats.unspentPoints", "integer", `0 to ${MAX_STAT}`),
+    f("earnedGoals", "array", `at most ${MAX_EARNED_GOALS} Trial goals`),
+    f("earnedGoals[]", "string", `a Trial id, a colon and a goal type, at most ${EARNED_GOAL_MAX} characters, each once. The Trial need not still exist`),
     f("inventory", "object", "the bag and the equipped items"),
     f("inventory.bag", "array", "one entry per bag cell"),
     f("inventory.equipped", "object", "one entry per equipment slot in config/equipment.ts"),

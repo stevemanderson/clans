@@ -40,6 +40,8 @@ export interface MenuContext {
   gold: number;
   // The effects on the opener's whelp when the menu opened (Support magic 02, REQ-SUP-10). The Stats tab lists haste while it lasts.
   effects: ActiveEffects;
+  // The opener's skill points (Skill tree 01). The Stats tab shows them.
+  skillPoints: number;
   // The opener's device, for the Controls tab (controls-remap REQ-REMAP-1).
   controls: ControlsContext;
 }

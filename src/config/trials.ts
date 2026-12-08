@@ -13,6 +13,9 @@ import { WHELP_SPAWN_COL, WHELP_SPAWN_ROW } from "./whelp";
 export const TRIAL_GOAL_TYPES = ["defeat-all-monsters", "defeat-the-boss"] as const;
 export type TrialGoalType = (typeof TRIAL_GOAL_TYPES)[number];
 
+// The skill points a goal pays when its Trial does not say (Skill tree 01, REQ-TREE-1).
+export const DEFAULT_GOAL_SKILL_POINTS = 1;
+
 // One reward: an item id from config/items.ts and how many of it. Each player gets every reward the first time the
 // group completes the Trial (Academy and Trials 13, REQ-91; giveTrialRewards() in state/rewards.ts).
 export interface TrialReward {
@@ -40,6 +43,9 @@ export interface TrialDef {
   boss?: MapCreatureSpawn;
   // One or more.
   goals: readonly TrialGoalType[];
+  // Optional: the skill points a goal pays, a whole number of 0 or more, once per whelp (Skill tree 01). A goal not named
+  // pays DEFAULT_GOAL_SKILL_POINTS.
+  skillPoints?: Readonly<Partial<Record<TrialGoalType, number>>>;
   rewardItems: readonly TrialReward[];
   // Optional: what each completed run adds to the shop. A Trial without one changes nothing there.
   shopRestock?: ShopRestock;

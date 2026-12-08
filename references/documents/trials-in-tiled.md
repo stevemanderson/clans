@@ -58,6 +58,7 @@ Open **Map > Map Properties** and add these as custom properties.
 | `description` | yes | the line under the name |
 | `goals` | yes | `defeat-all-monsters`, `defeat-the-boss`, or both with a comma |
 | `rewards` | yes | `item:count` with commas, such as `whelp-scale:5, sword:1` |
+| `skillPoints` | no | skill points a goal pays, once per whelp, as `goal:points` with commas, such as `defeat-the-boss:2`. A goal not named pays 1 |
 | `order` | yes | a whole number; imported Trials are listed by it, after the written ones |
 | `id` | no | defaults to the file name |
 | `restockGold` | no | gold added to the shop on each completion |

@@ -62,7 +62,7 @@ export function grantRunXp(runXp: number[], player: number, stats: WhelpStats, a
 export const SHOP_RESTOCK_TEXT = "The shop has new stock";
 
 // The text of the results or failure screen (REQ-90, REQ-92): the Trial's name, the outcome, the run's time, and one
-// line per player with the XP gained in this run. Under each player's XP line, the reward items they got and where
+// line per player with the XP gained in this run, and the skill points its goals paid (Skill tree 01), if any. Under each player's XP line, the reward items they got and where
 // each went (Academy and Trials 13, REQ-91): empty, so no line shows, on a failure or when they got none.
 export interface RunSummary {
   trialName: string;
@@ -81,12 +81,13 @@ export function runSummary(
   runXp: readonly number[],
   rewards: readonly (readonly RewardGrant[])[] = [],
   shopRestocked = false,
+  skillPoints: readonly number[] = [],
 ): RunSummary {
   return {
     trialName,
     heading: outcome === "complete" ? "Trial complete" : "Trial failed",
     time: `Time ${formatTrialTime(elapsedSec)}`,
-    players: runXp.map((xp, i) => `Player ${i + 1}  +${xp} XP`),
+    players: runXp.map((xp, i) => `Player ${i + 1}  +${xp} XP${outcome === "complete" && skillPoints[i] ? `  +${skillPoints[i]} SP` : ""}`),
     items: runXp.map((_, i) => (outcome === "complete" ? rewardLine(rewards[i] ?? []) : "")),
     shopLine: outcome === "complete" && shopRestocked ? SHOP_RESTOCK_TEXT : "",
   };

@@ -2,7 +2,7 @@
 
 Status: draft (work in progress). 2026-12-08
 
-> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Do not build from it until the proposals are agreed.
+> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Earning SP is agreed and is slice 01. Agree the node, tab and tree proposals before building slice 02.
 
 ### Problem
 A whelp's skills come only from its clan, and nothing grows. A skill is a row on the Stats tab among the one to three that were handed over, and meeting a Trial's goals does nothing for it. The design has always been a skill tree with many skills, magic among them.
@@ -55,7 +55,7 @@ flowchart LR
 - **More clans are coming.** A tree is data, and the tab, rules and checks name no clan.
 - **No respec.** An unlocked node stays unlocked.
 
-**Proposed: earning SP**
+**Decided: earning SP**
 - A goal pays **once per whelp**. Replaying the Trial pays nothing more.
 - It pays when the Trial is **completed**, to every whelp in the party, downed or not. A goal met in a failed run pays nothing.
 - What has been earned is recorded **on the whelp**, not the session. Reward items are tracked by session, but doing that here would let a character earn the same goal again in each new session.
@@ -152,7 +152,8 @@ All names, costs and numbers are placeholders to tune. "Start" nodes are unlocke
 - **A guest** earns and spends like a character, and keeps it in the session's seat.
 - **An existing character with a second skill equipped** keeps it. Its cost counts against SP earned later.
 - **A goal added to a Trial** can be earned by completing that Trial again.
-- **A removed Trial or node** needs a save upgrade step, as removed items and Trials do now.
+- **A removed Trial** leaves its earned goals in the record, paying nothing, so removing a map never makes a whelp unloadable.
+- **A removed node** needs a save upgrade step, as removed items do now.
 - **Saved HP** limits must allow for Max HP passives, or a healthy whelp's record is refused.
 - **Touch and mouse:** a tap or click moves the cursor to a node, and a second one confirms, so a thumb never unlocks by accident.
 - **Network play** (drafted, not built): whichever series is built second covers the Skills tab for a remote player.
@@ -177,14 +178,11 @@ Each slice ships and merges alone.
 Between 01 and 02 SP is earned with nothing to spend it on.
 
 ### Open Questions
-1. Are the proposals above right, including the five trees?
-2. Should changing a goal's amount apply to whelps that already earned it? The proposal says yes. Keeping what was paid instead means storing the amount with each earned goal.
+1. Are the node and Skills tab proposals right, including the five trees?
 
 ### Where to start
-Not ready to build. When it is, slice 01 starts here.
-- `src/config/trials.ts` (`TrialDef`, `goals`): where the payout is set. `src/state/trials.ts:41` holds the goal checks.
-- `src/state/tiled-import.ts:503`: reads the `goals` map property. `references/documents/trials-in-tiled.md` documents the properties.
-- `src/scenes/AcademyScene.ts:827` (completion, `giveTrialRewards`): grant beside the reward items. `src/state/trialRun.ts` (`runSummary`) is the results text.
-- `src/state/party.ts` (`PartyMember`, `createPartyMember`): where earned goals live.
-- `src/config/save.ts` (`SAVE_VERSION`) and `src/state/save.ts` (`UPGRADE_STEPS`, `toWhelpState`, `fromWhelpState`): the save change. Run `npm run saved-data:doc`.
-- For slice 02: `src/config/clans.ts` (`skills`), `src/state/party.ts` (`equipSkill`, `swapSkill`), `src/config/menu-tabs.ts`, and `src/entities/ChestPage.ts` as the model for a grid with a cursor.
+Slice 01 is built: `src/state/skillPoints.ts` holds payout, earning and the balance, and `PartyMember.earnedGoals` is saved (version 3). Slice 02 starts here.
+- `src/state/skillPoints.ts` (`skillPoints`): subtract the cost of unlocked nodes, never below zero.
+- `src/config/clans.ts` (`skills`) and `src/state/party.ts` (`equipSkill`, `swapSkill`): the list and equip rules the tree builds on.
+- `src/config/save.ts` (`SAVE_VERSION`) and `src/state/save.ts` (`UPGRADE_STEPS`): unlocked nodes are version 4.
+- `src/config/menu-tabs.ts` for the tab, `src/entities/ChestPage.ts` as the model for a grid with a cursor, and `src/entities/StatsPage.ts` for the Skill row to remove.

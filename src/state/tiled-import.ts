@@ -506,6 +506,17 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
       report(`unknown goal "${goal}" in the map property "goals". Use: ${TRIAL_GOAL_TYPES.join(", ")}.`);
     }
   }
+  // Optional: `goal:points` with commas, such as `defeat-the-boss:2`. A goal not named pays the default.
+  const skillPoints: Partial<Record<TrialGoalType, number>> = {};
+  for (const part of text(property(map.properties, "skillPoints")).split(",").map((p) => p.trim()).filter(Boolean)) {
+    const [goal = "", amount = "", ...rest] = part.split(":").map((p) => p.trim());
+    const points = amount ? wholeNumber(amount) : null;
+    if (!goals.includes(goal) || points === null || points < 0 || rest.length > 0 || goal in skillPoints) {
+      report(`bad entry "${part}" in the map property "skillPoints". Write goal:points, once for each of the map's goals you want to change, with points 0 or more.`);
+    } else {
+      skillPoints[goal as TrialGoalType] = points;
+    }
+  }
   if (property(map.properties, "rewards") === undefined) {
     report('the map property "rewards" is missing. Add it in Map > Map Properties.');
   }
@@ -539,6 +550,7 @@ function importMap(source: TiledFile, readTileset: ReadTileset, errors: string[]
     map: { name: mapName, cols: map.width, rows: map.height, obstacles, ...(props.length > 0 ? { props } : {}), ...(painted ? { ground } : {}), start: markers.start, creatureSpawns: markers.monsters, safe: false },
     ...(markers.boss ? { boss: markers.boss } : {}),
     goals: goals as TrialGoalType[],
+    ...(Object.keys(skillPoints).length > 0 ? { skillPoints } : {}),
     rewardItems,
     ...(gold > 0 || restockItems.length > 0 ? { shopRestock: { gold, items: restockItems } } : {}),
   };
@@ -600,6 +612,7 @@ export function renderImportedTrials(trials: readonly TrialDef[]): string {
       "    },",
       ...(t.boss ? [`    boss: ${JSON.stringify(t.boss)},`] : []),
       `    goals: ${JSON.stringify(t.goals)},`,
+      ...(t.skillPoints ? [`    skillPoints: ${JSON.stringify(t.skillPoints)},`] : []),
       `    rewardItems: ${JSON.stringify(t.rewardItems)},`,
       ...(t.shopRestock ? [`    shopRestock: ${JSON.stringify(t.shopRestock)},`] : []),
       "  },",

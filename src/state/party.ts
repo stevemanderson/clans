@@ -24,6 +24,8 @@ export interface PartyMember {
   // Male or female (Growth stages, REQ-8). Chosen when the character is made; it picks the body drawn and changes nothing else.
   sex: Sex;
   stats: WhelpStats;
+  // The Trial goals this whelp has earned skill points for, as goalKey() writes them (Skill tree 01, REQ-TREE-2). Each once.
+  earnedGoals: string[];
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
   chest: (BagStack | null)[];
@@ -47,6 +49,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number, clan: str
     skill: clanSkillIds(found)[0] ?? null,
     sex,
     stats: createWhelpStats(),
+    earnedGoals: [],
     inventory: createStartingInventory(),
     chest: createChest(),
     gold: START_GOLD,

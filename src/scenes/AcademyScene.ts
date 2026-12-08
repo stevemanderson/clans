@@ -91,6 +91,7 @@ import { TrialDef, TRIALS } from "../config/trials";
 import { goalProgress, GoalProgress, markCompleted, trialComplete, trialDefeats, validateTrials } from "../state/trials";
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { giveTrialRewards, RewardGrant } from "../state/rewards";
+import { earnTrialGoals, skillPoints } from "../state/skillPoints";
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
@@ -424,7 +425,7 @@ export class AcademyScene extends Phaser.Scene {
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.
-    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], sex: "male", outline: 0xffffff, gold: 0, effects: NO_EFFECTS, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
+    this.menuContext = { inventory: createInventory(), stats: createWhelpStats(), gearAtOpen: whelpTotals(createWhelpStats(), createStartingInventory()), seen: this.seen, clan: CLANS[0], skill: null, skills: [], sex: "male", outline: 0xffffff, gold: 0, effects: NO_EFFECTS, skillPoints: 0, controls: { device: KEYBOARD_DEVICE, padId: null, raw: [] } }; // Swapped for the opener's stats, inventory, gear, clan and gold, and the group's latest seen set, when the menu opens.
     this.menu = new PauseMenu(this, this.menuContext);
     this.chestContext = { chest: [], bag: [], clan: CLANS[0] }; // Swapped for the opener's chest and bag when a chest opens (REQ-79).
     this.chest = new ChestPage(this, this.chestContext);
@@ -605,6 +606,8 @@ export class AcademyScene extends Phaser.Scene {
     this.menuContext.stats = owner.whelp.stats;
     this.menuContext.inventory = owner.whelp.inventory;
     this.menuContext.gearAtOpen = whelpTotals(owner.whelp.stats, owner.whelp.inventory, owner.clan);
+    // The players are in party order.
+    this.menuContext.skillPoints = skillPoints(this.party[this.players.indexOf(owner)]!);
     this.menuContext.seen = this.seen;
     this.menuContext.clan = owner.clan;
     this.menuContext.skill = owner.skillDef;
@@ -827,7 +830,9 @@ export class AcademyScene extends Phaser.Scene {
     this.completedOnReturn = markCompleted(this.completed, trial.id);
     const rewards = giveTrialRewards(this.party, trial.rewardItems, !this.completed.has(trial.id));
     const restocked = restockShop(this.shop, trial.shopRestock);
-    this.showResults(trial, "complete", rewards, restocked);
+    // Per whelp, not per group: a character new to a Trial the group has done still earns its goals (Skill tree 01).
+    const points = earnTrialGoals(this.party, trial);
+    this.showResults(trial, "complete", rewards, restocked, points);
   }
 
   // The Trial failed (REQ-98): every whelp is down. The failure screen shows (Academy and Trials 12, REQ-92), and once
@@ -840,12 +845,12 @@ export class AcademyScene extends Phaser.Scene {
 
   // Opens the results or failure screen with the run's time and each player's XP gained (REQ-90, REQ-92). Play stops
   // from this frame: update() returns before anything moves while the phase is "results" or "failed".
-  private showResults(trial: TrialDef, outcome: TrialOutcome, rewards: RewardGrant[][] = [], shopRestocked = false): void {
+  private showResults(trial: TrialDef, outcome: TrialOutcome, rewards: RewardGrant[][] = [], shopRestocked = false, points: readonly number[] = []): void {
     this.phase = outcome === "complete" ? "results" : "failed";
     // update() skips the HUD on the frame the Trial ends, and play stays frozen after it, so draw the strips once
     // here: they show under the screen with this frame's final HP and XP, not the frame before's.
     this.updateHud();
-    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp, rewards, shopRestocked), outcome === "complete");
+    this.results.open(runSummary(trial.name, outcome, this.trialSeconds, this.runXp, rewards, shopRestocked, points), outcome === "complete");
   }
 
   // Any joined device's confirm press dismisses the screen and sends the group home (REQ-93). A press, not a held
