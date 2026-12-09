@@ -2,7 +2,7 @@
 
 Status: draft (work in progress). 2026-12-08
 
-> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Earning SP is agreed and is slice 01. Agree the node, tab and tree proposals before building slice 02.
+> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Slices 01 (earning SP) and 02 (trees and the Skills tab) are agreed. Agree the upgrade and passive proposals before slices 03 and 04.
 
 ### Problem
 A whelp's skills come only from its clan, and nothing grows. A skill is a row on the Stats tab among the one to three that were handed over, and meeting a Trial's goals does nothing for it. The design has always been a skill tree with many skills, magic among them.
@@ -62,15 +62,19 @@ flowchart LR
 - A whelp's SP is **worked out, not stored**: what its earned goals pay now, less the cost of its unlocked nodes, never below zero. Changing an amount or a cost therefore applies to every whelp, and nothing unlocked is taken away.
 - Today's 8 Trials hold 9 goals, so 9 SP can be earned. Each tree costs about 12, so a whelp has to choose.
 
-**Proposed: nodes**
+**Decided: nodes**
 - Each node has a **cost**, a list of **requirements** (all must be unlocked) and a **row and column** for drawing and cursor movement.
+- A node with no requirements costs 0 and is always unlocked. A save holds only the nodes bought.
+- A clan with **no tree** gets one made from its skill list, every skill unlocked at no cost.
+- Raise Dead, Heal and Haste cost 1, 1 and 2 SP. A whelp from before the tree keeps the skill it carries.
+
+**Proposed: upgrades and passives**
 - An **upgrade** names one skill and a list of changes, each a numeric field and an amount to **add** (`raise-dead`, `minionLimit`, `+1`). A negative amount shortens a cooldown or charge.
 - A **passive** is one of the four clan attribute kinds (`on-hit-effect`, `weapon-bonus`, `skill-cooldown`, `minion-life`) or a new `stat-bonus` (Max HP, Attack, Defence or Speed).
 - The **same kind adds together**: Shadow's 25% poison with a +10% passive is one 35% roll.
-- A clan with **no tree** gets one made from its skill list, every skill unlocked at no cost.
 
-**Proposed: the Skills tab**
-- The tree is drawn as a grid: unlocked nodes lit, available nodes outlined, locked ones dim. A line under it gives the node's name, what it does, its cost and what it needs, and the tab shows the SP held.
+**Decided: the Skills tab**
+- The tree is drawn as a grid: unlocked nodes lit, available nodes outlined, locked ones dim, the equipped skill marked `*`. A line under it gives the node's name, what it does, its cost and what it needs, and the tab shows the SP held.
 - Confirm on an available node unlocks it. Confirm on an unlocked skill equips it. Cancel closes the menu as on other tabs.
 
 ### The first trees (Proposed)
@@ -178,11 +182,10 @@ Each slice ships and merges alone.
 Between 01 and 02 SP is earned with nothing to spend it on.
 
 ### Open Questions
-1. Are the node and Skills tab proposals right, including the five trees?
+1. Are the upgrade and passive proposals right, including their nodes in the five trees?
 
 ### Where to start
-Slice 01 is built: `src/state/skillPoints.ts` holds payout, earning and the balance, and `PartyMember.earnedGoals` is saved (version 3). Slice 02 starts here.
-- `src/state/skillPoints.ts` (`skillPoints`): subtract the cost of unlocked nodes, never below zero.
-- `src/config/clans.ts` (`skills`) and `src/state/party.ts` (`equipSkill`, `swapSkill`): the list and equip rules the tree builds on.
-- `src/config/save.ts` (`SAVE_VERSION`) and `src/state/save.ts` (`UPGRADE_STEPS`): unlocked nodes are version 4.
-- `src/config/menu-tabs.ts` for the tab, `src/entities/ChestPage.ts` as the model for a grid with a cursor, and `src/entities/StatsPage.ts` for the Skill row to remove.
+Slices 01 and 02 are built. Slice 03 (upgrades) starts here.
+- `src/config/skill-trees.ts` (`TreeNode`): add the `upgrade` kind. `src/state/skillTree.ts` (`validateSkillTrees`) holds the checks, and assumes today that every node is a skill (`id === skill`).
+- `src/state/skill.ts` (`findSkill`): the scene's skill definitions come from here. An upgraded definition has to be built per whelp where `skillDef` is set in `src/scenes/AcademyScene.ts` (and again after a menu closes, `applySkillChoice`).
+- `src/entities/SkillsPage.ts`: names nodes by their skill. An upgrade node needs its own name and a line saying what it does.

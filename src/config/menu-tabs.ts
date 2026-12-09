@@ -7,6 +7,7 @@ import { BestiaryPage } from "../entities/BestiaryPage";
 import { ControlsPage } from "../entities/ControlsPage";
 import { InventoryPage } from "../entities/InventoryPage";
 import { MenuContext, MenuPage } from "../entities/MenuPage";
+import { SkillsPage } from "../entities/SkillsPage";
 import { StatsPage } from "../entities/StatsPage";
 
 export interface MenuTab {
@@ -19,6 +20,7 @@ export interface MenuTab {
 export const MENU_TABS: readonly MenuTab[] = [
   { label: "Inventory", create: (scene, context) => new InventoryPage(scene, context) },
   { label: "Stats", create: (scene, context) => new StatsPage(scene, context) },
+  { label: "Skills", create: (scene, context) => new SkillsPage(scene, context) },
   { label: "Bestiary", create: (scene, context) => new BestiaryPage(scene, context) },
   { label: "Controls", create: (scene, context) => new ControlsPage(scene, context) },
   { label: "Aim", create: (scene, context) => new AimPage(scene, context) },

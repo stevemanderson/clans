@@ -2,7 +2,7 @@
 // A whelp records the goals it has earned, and its points are worked out from the Trial table, never stored: tuning
 // what a goal pays reaches every whelp that earned it.
 import { DEFAULT_GOAL_SKILL_POINTS, TrialDef, TrialGoalType, TRIALS } from "../config/trials";
-import type { Party, PartyMember } from "./party";
+import type { Party } from "./party";
 
 // How an earned goal is recorded: the Trial's id, a colon, the goal type. A goal type holds no colon, so the last one divides them.
 export function goalKey(trialId: string, goal: TrialGoalType): string {
@@ -14,8 +14,8 @@ export function goalSkillPoints(trial: TrialDef, goal: TrialGoalType): number {
   return trial.skillPoints?.[goal] ?? DEFAULT_GOAL_SKILL_POINTS;
 }
 
-// The points a whelp's earned goals pay now. A goal of a Trial that has gone, or that no longer has it, pays nothing.
-export function skillPoints(member: Pick<PartyMember, "earnedGoals">, trials: readonly TrialDef[] = TRIALS): number {
+// The points a whelp's earned goals pay now, before anything is spent (skillBalance() in skillTree.ts). A goal of a Trial that has gone, or that no longer has it, pays nothing.
+export function earnedPoints(member: { earnedGoals: readonly string[] }, trials: readonly TrialDef[] = TRIALS): number {
   const earned = new Set(member.earnedGoals);
   let total = 0;
   for (const trial of trials) {

@@ -13,6 +13,8 @@ export const PALETTE = {
   panel: 0x141826,
   edge: 0x2c3450,
   accent: 0x7fd1ff,
+  // A cursor that must stand apart from accent outlines (the Skills tab).
+  highlight: 0xffd479,
   hp: 0xd9485f,
   frame: 0x1a1020,
   // The panel's bevel: a lighter line on the top and left inside edge, a darker one on the bottom and right.

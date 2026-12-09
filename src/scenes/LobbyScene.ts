@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { validateSkillTrees } from "../state/skillTree";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
@@ -76,6 +77,7 @@ export class LobbyScene extends Phaser.Scene {
     // The clan table is checked before the lobby offers it (Clans 01, REQ-124).
     validateSkills();
     validateClans();
+    validateSkillTrees();
     this.joined = [];
     this.messageSec = 0;
     this.quietUntil = 0;

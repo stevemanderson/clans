@@ -315,25 +315,6 @@ export function findSkill(id: string, table: readonly SkillDef[] = SKILLS): Skil
   return skill;
 }
 
-// The skill a step left or right from `currentId` in the clan's list, wrapping at either end (Raise Dead 02, REQ-171). A current
-// skill that is not in the list (or none) gives the first, and an empty list gives null.
-export function cycleSkill(ids: readonly string[], currentId: string | null, step: 1 | -1): string | null {
-  if (ids.length === 0) {
-    return null;
-  }
-  const at = currentId === null ? -1 : ids.indexOf(currentId);
-  if (at < 0) {
-    return ids[0];
-  }
-  return ids[(at + step + ids.length) % ids.length];
-}
-
-// The Skill row's value on the Stats tab: the name between `<` and `>` when there is a choice to make, as the clan's choice and
-// the lobby's clan row read (Raise Dead 02, REQ-171).
-export function skillRowText(name: string): string {
-  return `< ${name} >`;
-}
-
 function isFullCircle(def: SkillDef): def is SkillDef & { kind: "sweep" } {
   return def.kind === "sweep" && def.halfAngleDeg >= 180;
 }

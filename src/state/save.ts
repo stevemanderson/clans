@@ -2,6 +2,7 @@
 // that names the field, and an upgrader for older versions. Plain functions with no Phaser or browser import, so every rule runs
 // under the Node tests. A record is untrusted data (a person can edit what is in their browser): it is upgraded, then checked
 // field by field, and either comes back whole or is refused, never half-loaded. Limits and the version are in config/save.ts.
+import { isFree, treeFor } from "./skillTree";
 import { TRIAL_GOAL_TYPES } from "../config/trials";
 import { Clan, CLANS } from "../config/clans";
 import { STAGES } from "../config/stages";
@@ -53,6 +54,7 @@ export interface WhelpState {
   skill: string | null;
   stats: WhelpStats;
   earnedGoals: string[];
+  unlocked: string[];
   inventory: InventoryRecord;
   chest: (StackRecord | null)[];
   gold: number;
@@ -335,7 +337,7 @@ function clanId(v: unknown, path: string, t: SaveTables): Clan {
   return t.clans.find((c) => c.id === id)!;
 }
 
-const WHELP_KEYS = ["sex", "skill", "stats", "earnedGoals", "inventory", "chest", "gold"] as const;
+const WHELP_KEYS = ["sex", "skill", "stats", "earnedGoals", "unlocked", "inventory", "chest", "gold"] as const;
 
 function whelpState(o: Record<string, unknown>, path: string, clan: Clan, t: SaveTables): WhelpState {
   const at = (k: string): string => (path ? `${path}.${k}` : k);
@@ -343,11 +345,18 @@ function whelpState(o: Record<string, unknown>, path: string, clan: Clan, t: Sav
   if (o.skill !== null) {
     skill = oneOf(o.skill, at("skill"), clanSkillIds(clan), `a skill of the ${clan.id} clan`);
   }
+  const unlocked = idSet(o.unlocked, at("unlocked"), treeFor(clan).map((n) => n.id), `a node of the ${clan.id} skill tree`);
+  // A tree repriced since the save must not leave a whelp carrying a skill it has not unlocked: it keeps the skill.
+  const carried = treeFor(clan).find((n) => n.skill === skill);
+  if (carried && !isFree(carried) && !unlocked.includes(carried.id)) {
+    unlocked.push(carried.id);
+  }
   return {
     sex: oneOf(o.sex, at("sex"), SEXES, "male or female") as Sex,
     skill,
     stats: stats(o.stats, at("stats")),
     earnedGoals: earnedGoals(o.earnedGoals, at("earnedGoals")),
+    unlocked,
     inventory: inventory(o.inventory, at("inventory"), t),
     chest: grid(o.chest, at("chest"), t.chestCells, t),
     gold: int(o.gold, at("gold"), 0, MAX_GOLD),
@@ -456,6 +465,7 @@ export type UpgradeStep = (record: Record<string, unknown>) => Record<string, un
 
 // The steps by the version they upgrade from. A game update that changes a field adds a step
 // here and raises SAVE_VERSION, and one that removes an item or Trial adds a step that uses retireItems or retireIds.
+// retireIds only rewrites a top-level field: removing a skill tree node must also walk a session's seats[].member.unlocked.
 export const UPGRADE_STEPS: Record<RecordKind, Record<number, UpgradeStep>> = {
   // Version 2 added the sex (Growth stages, REQ-9): every older whelp is male. A guest seat's whelp is `member`.
   session: {
@@ -468,14 +478,30 @@ export const UPGRADE_STEPS: Record<RecordKind, Record<number, UpgradeStep>> = {
       ...r,
       seats: Array.isArray(r.seats) ? r.seats.map((seat) => withNoGoals(seat, "member")) : r.seats,
     }),
+    // Version 4 added the bought tree nodes (Skill tree 02). A guest's clan is on its seat.
+    3: (r) => ({
+      ...r,
+      seats: Array.isArray(r.seats) ? r.seats.map((seat) => (isObject(seat) && isObject(seat.member) ? { ...seat, member: withUnlocked(seat.member, seat.clan) } : seat)) : r.seats,
+    }),
   },
-  character: { 1: (r) => withDefaultSex(r) as Record<string, unknown>, 2: (r) => withNoGoals(r) as Record<string, unknown> },
+  character: { 1: (r) => withDefaultSex(r) as Record<string, unknown>, 2: (r) => withNoGoals(r) as Record<string, unknown>, 3: (r) => withUnlocked(r, r.clan) },
 };
 
 // A copy of `holder` (or of its `key` field, when given) with the default fields added where it holds none. Anything that is not an object is left for
 // the checker to refuse.
 function withDefaultSex(holder: unknown, key?: string): unknown {
   return withDefaults(holder, { sex: DEFAULT_SEX }, key);
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+// A whelp from before the skill tree keeps the skill it carries: that skill's node is unlocked, if it is not free.
+function withUnlocked(whelp: Record<string, unknown>, clanId: unknown): Record<string, unknown> {
+  const clan = CLANS.find((c) => c.id === clanId);
+  const node = clan && treeFor(clan).find((n) => n.skill === whelp.skill);
+  return { unlocked: node && !isFree(node) ? [node.id] : [], ...whelp };
 }
 
 function withNoGoals(holder: unknown, key?: string): unknown {
@@ -609,12 +635,13 @@ function bagStack(s: StackRecord | null): BagStack | null {
 }
 
 // A member's own state as saved: plain data with the items by id, sharing nothing with the member.
-export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "inventory" | "chest" | "gold">): WhelpState {
+export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "unlocked" | "inventory" | "chest" | "gold">): WhelpState {
   return {
     sex: member.sex,
     skill: member.skill,
     stats: { ...member.stats },
     earnedGoals: [...member.earnedGoals],
+    unlocked: [...member.unlocked],
     inventory: {
       bag: member.inventory.bag.map(stackRecord),
       equipped: Object.fromEntries(Object.entries(member.inventory.equipped).map(([slot, item]) => [slot, item ? item.id : null])),
@@ -625,7 +652,7 @@ export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats"
 }
 
 // A checked whelp state back as the party record's own fields. Only for a state that passed validation, as it looks items up by id.
-export function fromWhelpState(state: WhelpState): Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "inventory" | "chest" | "gold"> {
+export function fromWhelpState(state: WhelpState): Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "unlocked" | "inventory" | "chest" | "gold"> {
   const inventory: Inventory = {
     bag: state.inventory.bag.map(bagStack),
     equipped: Object.fromEntries(Object.entries(state.inventory.equipped).map(([slot, id]) => [slot, id ? itemDef(id) : null])),
@@ -633,7 +660,7 @@ export function fromWhelpState(state: WhelpState): Pick<PartyMember, "sex" | "sk
   const stats = { ...state.stats };
   // A stage table tuned down since the save must not leave hp above the Max HP total.
   stats.hp = Math.min(stats.hp, maxHpTotal(stats));
-  return { sex: state.sex, skill: state.skill, stats, earnedGoals: [...state.earnedGoals], inventory, chest: state.chest.map(bagStack), gold: state.gold };
+  return { sex: state.sex, skill: state.skill, stats, earnedGoals: [...state.earnedGoals], unlocked: [...state.unlocked], inventory, chest: state.chest.map(bagStack), gold: state.gold };
 }
 
 export function characterRecord(id: string, name: string, member: PartyMember): CharacterRecord {

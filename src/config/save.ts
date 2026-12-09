@@ -4,13 +4,14 @@
 
 // The format version of every record the game writes now. Raise it when a saved field changes, and add an upgrade step for the old one
 // (UPGRADE_STEPS in state/save.ts). A record with a higher version than this is refused.
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 // What changed in each version, for the reference document.
 export const SAVE_VERSION_HISTORY: readonly { version: number; note: string }[] = [
   { version: 1, note: "First format: a session record and a character record." },
   { version: 2, note: "Every whelp state (a character, a guest seat) holds a sex, male or female. An older record is given male." },
   { version: 3, note: "Every whelp state holds the Trial goals it has earned skill points for. An older record has none." },
+  { version: 4, note: "Every whelp state holds the skill tree nodes it has bought. An older whelp has the node of the skill it carries, if that node is not free." },
 ];
 
 // The difficulty values a session can hold. One for now; a later PRD adds more with no change to the format (Persistence, Design).
@@ -68,6 +69,8 @@ function whelpFields(record: SavedField["record"], base: string): SavedField[] {
     f("stats.unspentPoints", "integer", `0 to ${MAX_STAT}`),
     f("earnedGoals", "array", `at most ${MAX_EARNED_GOALS} Trial goals`),
     f("earnedGoals[]", "string", `a Trial id, a colon and a goal type, at most ${EARNED_GOAL_MAX} characters, each once. The Trial need not still exist`),
+    f("unlocked", "array", "the skill tree nodes bought"),
+    f("unlocked[]", "string", "a node id of the clan's tree (config/skill-trees.ts), each once"),
     f("inventory", "object", "the bag and the equipped items"),
     f("inventory.bag", "array", "one entry per bag cell"),
     f("inventory.equipped", "object", "one entry per equipment slot in config/equipment.ts"),

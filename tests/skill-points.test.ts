@@ -1,7 +1,7 @@
 // Skill tree 01: what a Trial goal pays, earning it once per whelp, and the balance worked out from the Trial table. Run with `npm test`.
 import { TrialDef, TRIALS } from "../src/config/trials";
 import { createParty } from "../src/state/party";
-import { earnTrialGoals, skillPoints } from "../src/state/skillPoints";
+import { earnTrialGoals, earnedPoints } from "../src/state/skillPoints";
 import { runSummary } from "../src/state/trialRun";
 import { validateTrials } from "../src/state/trials";
 
@@ -16,14 +16,14 @@ const paying = (points: TrialDef["skillPoints"]): TrialDef => ({ ...gauntlet, sk
 
 {
   const party = createParty(["keyboard", "pad0"]);
-  check("REQ-TREE-3: a new whelp has no skill points", skillPoints(party[0]) === 0);
+  check("REQ-TREE-3: a new whelp has no skill points", earnedPoints(party[0]) === 0);
   check("REQ-TREE-2: every whelp gains 1 for each goal", earnTrialGoals(party, gauntlet).join() === "2,2");
-  check("REQ-TREE-2: a second completion pays nothing", earnTrialGoals(party, gauntlet).join() === "0,0" && skillPoints(party[0]) === 2);
+  check("REQ-TREE-2: a second completion pays nothing", earnTrialGoals(party, gauntlet).join() === "0,0" && earnedPoints(party[0]) === 2);
   const late = createParty(["keyboard"])[0];
   check("REQ-TREE-2: a whelp new to the Trial still earns beside one that has", earnTrialGoals([party[0], late], gauntlet).join() === "0,2");
-  check("REQ-TREE-3: a changed amount reaches goals already earned", skillPoints(party[0], [paying({ "defeat-the-boss": 5 })]) === 6);
-  check("REQ-TREE-3: a Trial that has gone pays nothing", skillPoints(party[0], []) === 0);
-  check("REQ-TREE-3: a goal a Trial no longer has pays nothing", skillPoints(party[0], [{ ...gauntlet, goals: ["defeat-the-boss"] }]) === 1);
+  check("REQ-TREE-3: a changed amount reaches goals already earned", earnedPoints(party[0], [paying({ "defeat-the-boss": 5 })]) === 6);
+  check("REQ-TREE-3: a Trial that has gone pays nothing", earnedPoints(party[0], []) === 0);
+  check("REQ-TREE-3: a goal a Trial no longer has pays nothing", earnedPoints(party[0], [{ ...gauntlet, goals: ["defeat-the-boss"] }]) === 1);
 }
 check("REQ-TREE-1: a goal can pay more, or nothing", earnTrialGoals(createParty(["keyboard"]), paying({ "defeat-the-boss": 3, "defeat-all-monsters": 0 })).join() === "3");
 

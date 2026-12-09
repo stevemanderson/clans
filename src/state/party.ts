@@ -6,6 +6,7 @@ import { Clan, CLANS } from "../config/clans";
 import { DEFAULT_SEX, Sex } from "../config/sex";
 import { START_GOLD } from "../config/items";
 import { clanSkillIds, findClan } from "./clans";
+import { hasSkill } from "./skillTree";
 import { interruptSkill, SkillState } from "./skill";
 import { BagStack, createChest, createStartingInventory, Inventory } from "./inventory";
 import { createWhelpStats, WhelpStats } from "./whelpStats";
@@ -19,13 +20,15 @@ export interface PartyMember {
   // The clan id picked in the lobby (Clans 01, REQ-127), from config/clans.ts. Set once; it does not change after the lobby.
   clan: string;
   // The id of the skill in this member's skill slot (Clan skills 01, REQ-133), or null when the slot is empty. The clan's first skill
-  // when the member is made, and later one of the clan's own skills only, chosen on the Stats tab (Raise Dead 02, REQ-170).
+  // when the member is made, and later any it has unlocked, chosen on the Skills tab (Skill tree 02).
   skill: string | null;
   // Male or female (Growth stages, REQ-8). Chosen when the character is made; it picks the body drawn and changes nothing else.
   sex: Sex;
   stats: WhelpStats;
   // The Trial goals this whelp has earned skill points for, as goalKey() writes them (Skill tree 01, REQ-TREE-2). Each once.
   earnedGoals: string[];
+  // The ids of the skill tree nodes bought (Skill tree 02, REQ-TREE-5). Free nodes are always unlocked and not listed.
+  unlocked: string[];
   inventory: Inventory;
   // The room chest only this member can open (Academy and Trials 05, REQ-79). Starts empty and lives in memory.
   chest: (BagStack | null)[];
@@ -50,6 +53,7 @@ export function createPartyMember(device: DeviceId, joinIndex: number, clan: str
     sex,
     stats: createWhelpStats(),
     earnedGoals: [],
+    unlocked: [],
     inventory: createStartingInventory(),
     chest: createChest(),
     gold: START_GOLD,
@@ -67,18 +71,18 @@ export function findMember(party: Party, device: DeviceId): PartyMember | undefi
   return party.find((m) => m.device === device);
 }
 
-// Puts one of the member's clan's skills in its slot (Raise Dead 02, REQ-170). Returns false and changes nothing for a skill that is not
-// in the clan's list, so the slot never holds a skill the clan does not have.
+// Puts a skill the member has unlocked in its slot (Raise Dead 02, REQ-170; Skill tree 02, REQ-TREE-5). Returns false and changes nothing
+// for any other skill, so the slot never holds a skill its clan's tree has not given it.
 export function equipSkill(member: PartyMember, skillId: string, clans: readonly Clan[] = CLANS): boolean {
-  if (!clanSkillIds(findClan(member.clan, clans)).includes(skillId)) {
+  if (!hasSkill(member, skillId, clans)) {
     return false;
   }
   member.skill = skillId;
   return true;
 }
 
-// Applies the skill picked on the Stats tab when the menu closes (Raise Dead 02, REQ-172, REQ-173). `currentId` is what the whelp holds now.
-// Returns null and changes nothing when nothing was picked, the pick is what it holds already, or the clan does not have it. Otherwise the
+// Applies the skill picked on the Skills tab when the menu closes (Raise Dead 02, REQ-172, REQ-173). `currentId` is what the whelp holds now.
+// Returns null and changes nothing when nothing was picked, the pick is what it holds already, or the member has not unlocked it. Otherwise the
 // member's slot takes it and the whelp's skill state is returned, with any charge ended and no cooldown started and a running cooldown kept,
 // so a swap is never a free reset.
 export function swapSkill(member: PartyMember, currentId: string | null, chosenId: string | null, state: SkillState, clans: readonly Clan[] = CLANS): SkillState | null {

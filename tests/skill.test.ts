@@ -16,7 +16,7 @@ import { createAimState, steerAim } from "../src/state/aim";
 import { clanAttributeLines, clanChoiceText, clanMinionLife, clanSkillDef, clanSkillIds, findClan, stepClanChoice, validateClans } from "../src/state/clans";
 import { hudModel } from "../src/state/hud";
 import { createParty, createPartyMember, equipSkill, swapSkill } from "../src/state/party";
-import { refundCooldown, skillMarkerTiles, skillRingTiles, cycleSkill, skillRowText, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
+import { refundCooldown, skillMarkerTiles, skillRingTiles, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../src/state/skill";
 import { resistTo, scaleEffect } from "../src/state/armour";
 import { validateWeapons } from "../src/state/weapons";
 import { WEAPONS } from "../src/config/weapons";
@@ -388,19 +388,6 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("two members keep their own choice", real.skill === second.skill && real !== second);
 }
 
-// REQ-171: cycling wraps at both ends, and the row reads between < and >.
-{
-  const ids = ["a", "b", "c"];
-  check("right goes to the next skill", cycleSkill(ids, "a", 1) === "b");
-  check("left goes to the previous skill", cycleSkill(ids, "c", -1) === "b");
-  check("right past the last wraps to the first", cycleSkill(ids, "c", 1) === "a");
-  check("left past the first wraps to the last", cycleSkill(ids, "a", -1) === "c");
-  check("a current skill that is not listed gives the first", cycleSkill(ids, "z", 1) === "a" && cycleSkill(ids, null, -1) === "a");
-  check("one skill cycles to itself", cycleSkill(["a"], "a", 1) === "a");
-  check("no skills gives none", cycleSkill([], "a", 1) === null);
-  check("the row reads between < and >", skillRowText("Fireball") === "< Fireball >");
-}
-
 // REQ-172: the pick is applied when the menu closes, once, and only if it is a change to one of the clan's own skills.
 {
   const two = { ...CLANS[2], id: "two", name: "Two", skills: ["fireball", "power-swipe"] };
@@ -450,7 +437,7 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
   check("an HP share of zero fails and names the skill", throwsWith(() => validateSkills(bad({ hpFraction: 0 })), "Raise Dead in config/skills.ts needs an HP share"));
   check("an HP share above one fails and names the skill", throwsWith(() => validateSkills(bad({ hpFraction: 1.5 })), "Raise Dead"));
   check("Cursed starts on Fireball", clanSkillIds(findClan("cursed"))[0] === "fireball" && createPartyMember("keyboard", 0, "cursed").skill === "fireball");
-  check("Cursed can equip Raise Dead and not Lightning", (() => { const m = createPartyMember("keyboard", 0, "cursed"); return equipSkill(m, "raise-dead") && !equipSkill(m, "lightning") && m.skill === "raise-dead"; })());
+  check("Cursed can equip Raise Dead once unlocked, and never Lightning", (() => { const m = createPartyMember("keyboard", 0, "cursed"); const locked = !equipSkill(m, "raise-dead"); m.unlocked.push("raise-dead"); return locked && equipSkill(m, "raise-dead") && !equipSkill(m, "lightning") && m.skill === "raise-dead"; })());
   const started = run(run(idle(), 4, true).s, 1, false).s;
   check("a use starts the cooldown", started.cooldownSec === DEF.cooldownSec);
   check("a use that did nothing is refunded its cooldown, keeping the rest", refundCooldown(started).cooldownSec === 0 && refundCooldown(started).phase === "idle" && refundCooldown(started).blocked === started.blocked);
@@ -573,7 +560,6 @@ function run(start: SkillState, frames: number, held: boolean, canCharge = true)
 
   const mystic = findClan("mystic");
   check("Mystic's skill list is Arcane Nova, Heal, then Haste (REQ-SUP-12)", mystic.skills?.join() === "arcane-nova,heal,haste");
-  check("a Mystic's Stats tab cycles the three", cycleSkill(clanSkillIds(mystic), "heal", 1) === "haste" && cycleSkill(clanSkillIds(mystic), "haste", 1) === "arcane-nova" && cycleSkill(clanSkillIds(mystic), "arcane-nova", -1) === "haste");
 
   const rgb = (col: number): number[] => [(col >> 16) & 255, (col >> 8) & 255, col & 255];
   const apart = (x: number, y: number): number => Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i]));

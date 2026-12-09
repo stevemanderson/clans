@@ -1,0 +1,126 @@
+// Skill tree rules (Skill tree 02, REQ-TREE-3 to REQ-TREE-5): the tree of a clan, what a whelp has unlocked, its points left
+// and unlocking, and the table's checks. Pure functions with no Phaser import.
+import { Clan, CLANS } from "../config/clans";
+import { SKILL_TREES, TreeNode } from "../config/skill-trees";
+import { SKILLS, SkillDef } from "../config/skills";
+import { clanSkillIds, findClan } from "./clans";
+import { earnedPoints } from "./skillPoints";
+
+type Trees = Readonly<Record<string, readonly TreeNode[]>>;
+
+// What the rules read of a party member.
+export interface TreeMember {
+  clan: string;
+  earnedGoals: readonly string[];
+  // The ids of the nodes bought. Free nodes are not listed: they are always unlocked.
+  unlocked: string[];
+}
+
+// The clan's tree. A clan with no entry gets one from its skill list, every skill free, in one row.
+export function treeFor(clan: Pick<Clan, "id" | "skills">, trees: Trees = SKILL_TREES): readonly TreeNode[] {
+  return trees[clan.id] ?? clanSkillIds(clan).map((id, i) => ({ id, kind: "skill" as const, skill: id, cost: 0, needs: [], row: 1, col: i + 1, does: "" }));
+}
+
+export function isFree(node: TreeNode): boolean {
+  return node.cost === 0 && node.needs.length === 0;
+}
+
+export function isUnlocked(member: Pick<TreeMember, "unlocked">, node: TreeNode): boolean {
+  return isFree(node) || member.unlocked.includes(node.id);
+}
+
+// The points a whelp has left: what its goals pay now, less what its bought nodes cost now, never below zero.
+export function skillBalance(member: TreeMember, tree: readonly TreeNode[] = treeFor(findClan(member.clan))): number {
+  const spent = tree.reduce((sum, n) => sum + (member.unlocked.includes(n.id) ? n.cost : 0), 0);
+  return Math.max(0, earnedPoints(member) - spent);
+}
+
+// Unlocked; available (every requirement unlocked, whether or not it can be paid for); or locked.
+export type NodeState = "unlocked" | "available" | "locked";
+
+export function nodeState(member: Pick<TreeMember, "unlocked">, node: TreeNode, tree: readonly TreeNode[]): NodeState {
+  if (isUnlocked(member, node)) {
+    return "unlocked";
+  }
+  const met = node.needs.every((id) => tree.some((n) => n.id === id && isUnlocked(member, n)));
+  return met ? "available" : "locked";
+}
+
+// Buys a node, all or nothing: returns false and changes nothing unless it is available and the whelp has its cost.
+export function unlockNode(member: TreeMember, nodeId: string, tree: readonly TreeNode[] = treeFor(findClan(member.clan))): boolean {
+  const node = tree.find((n) => n.id === nodeId);
+  if (!node || nodeState(member, node, tree) !== "available" || skillBalance(member, tree) < node.cost) {
+    return false;
+  }
+  member.unlocked.push(node.id);
+  return true;
+}
+
+// Whether an unlocked node of the clan's tree grants this skill.
+export function hasSkill(member: Pick<TreeMember, "clan" | "unlocked">, skillId: string, clans: readonly Clan[] = CLANS, trees: Trees = SKILL_TREES): boolean {
+  return treeFor(findClan(member.clan, clans), trees).some((n) => n.skill === skillId && isUnlocked(member, n));
+}
+
+// The line under the tree about the node the cursor is on: where it stands, and what confirm would do.
+export function nodeStatusText(member: TreeMember, node: TreeNode, tree: readonly TreeNode[], equipped: string | null, nameOf: (id: string) => string): string {
+  const state = nodeState(member, node, tree);
+  if (state === "unlocked") {
+    return node.skill === equipped ? "Equipped" : "Unlocked: confirm to equip";
+  }
+  if (state === "locked") {
+    const missing = node.needs.filter((id) => !tree.some((n) => n.id === id && isUnlocked(member, n)));
+    return `Locked (${node.cost} SP): needs ${missing.map(nameOf).join(" and ")}`;
+  }
+  return skillBalance(member, tree) >= node.cost ? `Confirm to unlock for ${node.cost} SP` : `Costs ${node.cost} SP: not enough`;
+}
+
+// Checks every tree at startup (REQ-TREE-4). Every error names the clan and the node.
+export function validateSkillTrees(trees: Trees = SKILL_TREES, clans: readonly Clan[] = CLANS, skills: readonly SkillDef[] = SKILLS): void {
+  for (const [clanId, tree] of Object.entries(trees)) {
+    const clan = clans.find((c) => c.id === clanId);
+    if (!clan) {
+      throw new Error(`config/skill-trees.ts has a tree for "${clanId}", which is no clan in config/clans.ts.`);
+    }
+    const fail = (node: string, problem: string): never => {
+      throw new Error(`The ${clanId} skill tree, node "${node}": ${problem} Fix config/skill-trees.ts.`);
+    };
+    const byId = new Map<string, TreeNode>();
+    const cells = new Set<string>();
+    const granted = new Set<string>();
+    for (const node of tree) {
+      if (byId.has(node.id)) fail(node.id, "its id is used twice.");
+      byId.set(node.id, node);
+      if (node.id !== node.skill) fail(node.id, "a skill node's id must be its skill's id.");
+      if (!skills.some((s) => s.id === node.skill)) fail(node.id, `there is no skill "${node.skill}".`);
+      if (!clanSkillIds(clan).includes(node.skill)) fail(node.id, `"${node.skill}" is not in the clan's skill list.`);
+      granted.add(node.skill);
+      if (!Number.isInteger(node.cost) || node.cost < 0) fail(node.id, "its cost must be a whole number of 0 or more.");
+      if (!Number.isInteger(node.row) || !Number.isInteger(node.col) || node.row < 1 || node.col < 1) fail(node.id, "its row and column must be whole numbers of 1 or more.");
+      const cell = `${node.row},${node.col}`;
+      if (cells.has(cell)) fail(node.id, `another node is already at row ${node.row}, column ${node.col}.`);
+      cells.add(cell);
+      if (node.needs.length === 0 && node.cost !== 0) fail(node.id, "it has no requirements, so nothing leads to it; it must cost 0 or require a node.");
+      if (new Set(node.needs).size !== node.needs.length) fail(node.id, "it requires a node twice.");
+    }
+    // Every chain of requirements must end at a node with none, so a cycle is refused.
+    const done = new Set<string>();
+    const visit = (node: TreeNode, path: Set<string>): void => {
+      if (done.has(node.id)) return;
+      if (path.has(node.id)) fail(node.id, "its requirements lead back to itself.");
+      path.add(node.id);
+      for (const id of node.needs) {
+        const needed = byId.get(id);
+        if (!needed) fail(node.id, `it requires "${id}", which is no node of this tree.`);
+        else visit(needed, path);
+      }
+      path.delete(node.id);
+      done.add(node.id);
+    };
+    tree.forEach((node) => visit(node, new Set()));
+    for (const id of clanSkillIds(clan)) {
+      if (!granted.has(id)) fail(id, "the clan has this skill but no node grants it.");
+    }
+    const first = clanSkillIds(clan)[0];
+    if (first !== undefined && !isFree(byId.get(first)!)) fail(first, "the clan's first skill must be free and require nothing.");
+  }
+}

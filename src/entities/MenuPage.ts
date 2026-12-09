@@ -3,6 +3,7 @@ import type { Sex } from "../config/sex";
 import type { Clan } from "../config/clans";
 import type { SkillDef } from "../config/skills";
 import type { Inventory } from "../state/inventory";
+import type { PartyMember } from "../state/party";
 import type { ActiveEffects } from "../state/effects";
 import type { DeviceId } from "../state/players";
 import type { RawPress } from "../state/layout";
@@ -14,7 +15,8 @@ import type { Band } from "../state/menuPanel";
 export const MENU_DEPTH = 100;
 export const MENU_TEXT_DEPTH = MENU_DEPTH + 1;
 
-// What the game lends the pause menu's pages. Pages read it. The one change a page makes is the Stats page spending a point (PRD 11).
+// What the game lends the pause menu's pages. Pages read it. The changes a page makes are spending a stat point (PRD 11), unlocking a skill node
+// and picking a skill (Skill tree 02).
 // `stats` and `inventory` belong to the whelp whose device opened the menu (same-screen-multiplayer-01, REQ-36; -03, REQ-32),
 // so the scene swaps both when the menu opens.
 export interface MenuContext {
@@ -28,11 +30,9 @@ export interface MenuContext {
   seen: ReadonlySet<string>;
   // The opener's clan (Clans 01, REQ-127). The Stats tab shows its name and attributes (Clans 02, REQ-128).
   clan: Clan;
-  // The opener's equipped skill, or null when its slot is empty (Clan skills 01, REQ-133). The Stats tab shows its name.
+  // The opener's equipped skill, or null when its slot is empty (Clan skills 01, REQ-133). The Stats tab shows its name, the Skills
+  // tab changes it, and the scene reads it back when the menu closes.
   skill: SkillDef | null;
-  // Every skill the opener's clan has, in order (Raise Dead 02, REQ-171). With more than one, the Stats tab's Skill row changes `skill` among them,
-  // and the scene reads it back when the menu closes.
-  skills: readonly SkillDef[];
   // The opener's sex and join colour, which the Inventory tab's whelp preview is drawn with (Inventory preview, REQ-PREVIEW-1).
   sex: Sex;
   outline: number;
@@ -40,8 +40,8 @@ export interface MenuContext {
   gold: number;
   // The effects on the opener's whelp when the menu opened (Support magic 02, REQ-SUP-10). The Stats tab lists haste while it lasts.
   effects: ActiveEffects;
-  // The opener's skill points (Skill tree 01). The Stats tab shows them.
-  skillPoints: number;
+  // The opener's party record, for its skill points and unlocked nodes (Skill tree 02). The Skills tab buys nodes on it.
+  member: PartyMember;
   // The opener's device, for the Controls tab (controls-remap REQ-REMAP-1).
   controls: ControlsContext;
 }

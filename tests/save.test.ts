@@ -35,6 +35,7 @@ function goodSession(): SessionRecord {
   party[0].gold = 12;
   party[0].stats.hp = 3;
   party[1].skill = "heal";
+  party[0].unlocked.push("power-swipe");
   party[0].earnedGoals.push("training-ground:defeat-all-monsters");
   return sessionRecord("s-1", "Friday group", 1_700_000_000_000, new Set(["training-ground"]), new Set(["blob"]), createShop(), [
     seatRecord(party[0]),
@@ -44,6 +45,7 @@ function goodSession(): SessionRecord {
 function goodCharacter(): CharacterRecord {
   const m = createParty(["keyboard"], ["cursed"])[0];
   m.skill = "raise-dead";
+  m.unlocked.push("raise-dead");
   m.earnedGoals.push("brute-den:defeat-the-boss");
   m.stats.level = 4;
   m.chest[0] = { item: itemDef("wooden-shield"), count: 1 };
@@ -97,6 +99,11 @@ check("hp above the stage's total is trimmed on load, not refused", (() => { con
 refuses("a sex that is not male or female", "character", (r) => (r.sex = "other"), "sex");
 refuses("a missing sex", "character", (r) => delete r.sex, "sex");
 refuses("a guest seat's sex that is not male or female", "session", (r) => (r.seats[0].member.sex = "other"), "seats[0].member.sex");
+check("a version 3 character carrying a bought skill keeps it unlocked", (() => { const r: any = clone(goodCharacter()); delete r.unlocked; r.version = 3; const l: any = loadCharacter(r); return l.ok && l.record.unlocked.join() === "raise-dead" && l.record.skill === "raise-dead"; })());
+check("a version 3 character on its starting skill has bought nothing", (() => { const r: any = clone(goodCharacter()); delete r.unlocked; r.skill = "fireball"; r.version = 3; const l: any = loadCharacter(r); return l.ok && l.record.unlocked.length === 0; })());
+check("a version 3 guest keeps its skill unlocked", (() => { const r: any = clone(goodSession()); r.seats[0].clan = "mystic"; const m = r.seats[0].member; m.skill = "haste"; delete m.unlocked; r.version = 3; const l: any = loadSession(r); return l.ok && l.record.seats[0].member.unlocked.join() === "haste"; })());
+check("a carried skill whose node is paid is unlocked on load", (() => { const r: any = goodCharacter(); r.unlocked = []; const v: any = validateCharacter(clone(r)); return v.ok && v.record.unlocked.join() === "raise-dead"; })());
+refuses("a node of another clan's tree", "character", (r) => (r.unlocked = ["haste"]), "unlocked[0]");
 check("a version 2 character loads with no earned goals", (() => { const r: any = clone(goodCharacter()); delete r.earnedGoals; r.version = 2; const l: any = loadCharacter(r); return l.ok && l.record.earnedGoals.length === 0 && l.record.version === SAVE_VERSION; })());
 check("a version 2 session's guest loads with no earned goals", (() => { const r: any = clone(goodSession()); delete r.seats[0].member.earnedGoals; r.version = 2; const l: any = loadSession(r); return l.ok && l.record.seats[0].member.earnedGoals.length === 0; })());
 check("a goal of a Trial that has gone still loads", (() => { const r: any = goodCharacter(); r.earnedGoals = ["removed map:defeat-the-boss"]; return validateCharacter(r).ok; })());
