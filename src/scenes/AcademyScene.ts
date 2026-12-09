@@ -54,7 +54,7 @@ import {
 import { aimSettings } from "../input/aimSettings";
 import { aimKind } from "../state/aimSettings";
 import { AimState, createAimState, mouseAimDir, nearestCreatureDir, nearestInAim, stepAutoAim, steerAim } from "../state/aim";
-import { refundCooldown, skillMarkerTiles, skillRingTiles, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, findSkill, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
+import { refundCooldown, skillMarkerTiles, skillRingTiles, boltEnd, boltTargets, burstTargets, chargeFraction, createSkillState, interruptSkill, isCharging, skillDamage, SkillState, stepSkill, sweepTargets, validateSkills } from "../state/skill";
 import { SkillDef } from "../config/skills";
 import { TOUCH_DEVICE } from "../config/players";
 import { touchControls } from "../input/TouchControls";
@@ -92,7 +92,7 @@ import { goalProgress, GoalProgress, markCompleted, trialComplete, trialDefeats,
 import { firstHitPerCreature, FrameHit } from "../state/credit";
 import { giveTrialRewards, RewardGrant } from "../state/rewards";
 import { earnTrialGoals } from "../state/skillPoints";
-import { validateSkillTrees } from "../state/skillTree";
+import { skillDefFor, validateSkillTrees } from "../state/skillTree";
 import { createRunXp, formatTrialTime, grantRunXp, groupWiped, runSummary, tickTrialTimer, TrialOutcome, trialOutcome } from "../state/trialRun";
 import { RespawnTimer, randomRespawnSec, tickRespawn } from "../state/respawn";
 import { validateXpTable } from "../state/xp";
@@ -631,17 +631,27 @@ export class AcademyScene extends Phaser.Scene {
 
   // The skill picked on the Skills tab reaches the whelp when the menu closes (Raise Dead 02, REQ-172). The party member's slot takes it
   // only if it has unlocked it, and the whelp's skill changes with it. The slot keeps its running cooldown and any charge
-  // ends with none started, so a swap is never a free reset (REQ-173). The same choice changes nothing.
+  // ends with none started, so a swap is never a free reset (REQ-173). The same choice changes nothing, except that an upgrade bought
+  // meanwhile reaches the skill it changes (Skill tree 03, REQ-TREE-6).
   private applySkillChoice(owner: Player): void {
     const chosen = this.menuContext.skill;
     const member = findMember(this.party, owner.device);
-    const next = member ? swapSkill(member, owner.skillDef?.id ?? null, chosen?.id ?? null, owner.skill) : null;
-    if (!chosen || !next) {
+    if (!member) {
       return;
     }
-    owner.skillDef = chosen;
-    owner.skill = next;
-    owner.charge.hide();
+    const next = swapSkill(member, owner.skillDef?.id ?? null, chosen?.id ?? null, owner.skill);
+    if (chosen && next) {
+      owner.skillDef = skillDefFor(member, chosen.id);
+      owner.skill = next;
+      owner.charge.hide();
+    } else if (owner.skillDef) {
+      owner.skillDef = skillDefFor(member, owner.skillDef.id);
+      // An upgrade can change the charge time, so a charge begun before the menu opened ends with none started, as a swap's does.
+      if (isCharging(owner.skill)) {
+        owner.skill = interruptSkill(owner.skill);
+        owner.charge.hide();
+      }
+    }
   }
 
   // One chest at a time, like the pause menu (Academy and Trials 05, REQ-79). Only the owner's device drives it,
@@ -1879,7 +1889,7 @@ export class AcademyScene extends Phaser.Scene {
 }
 
 function newPlayer(owner: number, member: PartyMember, whelp: Whelp, charge: SkillCharge): Player {
-  const skillDef = member.skill === null ? null : findSkill(member.skill);
+  const skillDef = member.skill === null ? null : skillDefFor(member, member.skill);
   return {
     device: member.device,
     owner,

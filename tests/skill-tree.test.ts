@@ -1,8 +1,9 @@
 // Skill tree 02: the shipped trees, what a whelp has unlocked and can buy, equipping, the table's checks and the tab's layout. Run with `npm test`.
 import { CLANS } from "../src/config/clans";
-import { SKILL_TREES, TreeNode } from "../src/config/skill-trees";
+import { SKILL_TREES, SkillNode, TreeNode, UpgradeNode } from "../src/config/skill-trees";
 import { createPartyMember, equipSkill } from "../src/state/party";
-import { nodeState, nodeStatusText, skillBalance, treeFor, unlockNode, validateSkillTrees } from "../src/state/skillTree";
+import { SKILLS } from "../src/config/skills";
+import { nodeName, nodeState, nodeStatusText, skillBalance, skillDefFor, treeFor, unlockNode, upgradedSkill, validateSkillTrees } from "../src/state/skillTree";
 import { treeLayout } from "../src/state/skillTreeLayout";
 
 let failures = 0;
@@ -48,7 +49,7 @@ const bad = (name: string, tree: readonly TreeNode[], node: string): void => {
   }
   check(`refused: ${name}`, message.includes("cursed") && message.includes(`"${node}"`), message || "no error");
 };
-const change = (patch: Partial<TreeNode>): TreeNode[] => [cursed[0], { ...cursed[1], ...patch }];
+const change = (patch: Partial<SkillNode>): TreeNode[] => [cursed[0], { ...(cursed[1] as SkillNode), ...patch }];
 bad("an unknown skill", change({ id: "nope", skill: "nope" }), "nope");
 bad("another clan's skill", change({ id: "heal", skill: "heal" }), "heal");
 bad("a requirement that names no node", change({ needs: ["nope"] }), "raise-dead");
@@ -60,8 +61,40 @@ bad("two nodes in one cell", change({ row: 1 }), "raise-dead");
 bad("a skill with no node", [cursed[0]], "raise-dead");
 bad("a first skill that is not free", [{ ...cursed[0], cost: 1, needs: ["raise-dead"] }, { ...cursed[1], cost: 0, needs: [] }], "fireball");
 
+// REQ-TREE-6, REQ-TREE-9: upgrades.
+const horde = SKILL_TREES.cursed.find((n) => n.id === "horde") as UpgradeNode;
+const upgrade = (patch: Partial<UpgradeNode>): TreeNode[] => [cursed[0], cursed[1], { ...horde, ...patch }];
 {
-  const tree = SKILL_TREES.mystic;
+  const base = SKILLS.find((s) => s.id === "raise-dead") as any;
+  const m = createPartyMember("keyboard", 0, "cursed");
+  check("a skill with nothing unlocked is a copy of the table's entry", skillDefFor(m, "raise-dead") !== base && JSON.stringify(skillDefFor(m, "raise-dead")) === JSON.stringify(base));
+  m.earnedGoals.push(...goals, "blob-swarm:defeat-all-monsters", "twin-brutes:defeat-all-monsters");
+  unlockNode(m, "raise-dead");
+  check("an upgrade is in force only once it is unlocked", (skillDefFor(m, "raise-dead") as any).minionLimit === 3);
+  check("an upgrade is bought like a skill, for its cost", unlockNode(m, "horde") && skillBalance(m) === 1);
+  const up = skillDefFor(m, "raise-dead") as any;
+  check("it adds to every number it names", up.minionLimit === 4 && up.maxRaised === 4 && up.id === "raise-dead");
+  check("the table is left as it was", base.minionLimit === 3 && base.maxRaised === 3);
+  check("an upgrade changes only its own skill", JSON.stringify(skillDefFor(m, "fireball")) === JSON.stringify(SKILLS.find((s) => s.id === "fireball")));
+  check("it counts while another skill is carried", m.skill === "fireball" && (skillDefFor(m, "raise-dead") as any).minionLimit === 4);
+  check("a negative amount shortens", (upgradedSkill(SKILLS.find((s) => s.id === "power-swipe")!, [{ field: "cooldownSec", add: -1 }]) as any).cooldownSec === 3);
+  const tree = treeFor(CLANS.find((c) => c.id === "cursed")!);
+  check("an upgrade shows its own name, a skill its skill's", nodeName(horde) === "Horde" && nodeName(tree[1]) === "Raise Dead");
+  check("an unlocked upgrade says so, and is not equipped", nodeStatusText(m, horde, tree, "fireball", String) === "Unlocked" && !equipSkill(m, "horde"));
+}
+bad("an upgrade of a skill no node grants", upgrade({ target: "heal" }), "horde");
+bad("an upgrade of a number the skill lacks", upgrade({ changes: [{ field: "nope", add: 1 }] }), "horde");
+bad("an upgrade of a number that is not one", upgrade({ changes: [{ field: "kind", add: 1 }] }), "horde");
+bad("an upgrade that changes nothing", upgrade({ changes: [{ field: "minionLimit", add: 0 }] }), "horde");
+bad("an upgrade with no changes", upgrade({ changes: [] }), "horde");
+bad("an upgrade that needs nothing", upgrade({ needs: [] }), "horde");
+bad("an upgrade with no name", upgrade({ name: " " }), "horde");
+bad("an upgrade that leaves the skill invalid", upgrade({ changes: [{ field: "minionLimit", add: -3 }] }), "horde");
+bad("upgrades that together leave it invalid", [cursed[0], cursed[1], { ...horde, changes: [{ field: "hpFraction", add: 0.3 }] }, { ...horde, id: "horde-2", row: 4, needs: ["horde"], changes: [{ field: "hpFraction", add: 0.3 }] }], "raise-dead");
+bad("an unknown node kind", [cursed[0], { ...cursed[1], kind: "magic" } as unknown as TreeNode], "raise-dead");
+
+{
+  const tree = SKILL_TREES.mystic.filter((n) => n.kind === "skill");
   const l = treeLayout(tree, 600, 20);
   check("the layout stacks the rows without overlap", l.rects.length === 3 && l.rects[1].y >= l.rects[0].y + l.rects[0].height && l.height === l.rects[2].y + l.rects[2].height);
   check("a single column is centred", Math.abs(l.rects[0].x + l.rects[0].width / 2 - 300) <= 1);

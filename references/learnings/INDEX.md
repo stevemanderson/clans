@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Skill tree 03: Upgrade nodes](2026-12-09-skill-tree-03-upgrades.md) — a node union with the upgrade's skill called `target`, one skillDefFor() the scene rebuilds on menu close, add-only changes checked alone and together · skill-tree, upgrades, skills
 - [Skill tree 02: Trees and the Skills tab](2026-12-08-skill-tree-02-skills-tab.md) — a tree per clan, free nodes unstored, the tab equips through the old menu-close path, save version 4, driving the game headless · skill-tree, menu, save, screenshot
 - [Skill tree 01: Skill points from Trial goals](2026-12-08-skill-tree-01-goal-points.md) — a goal pays points once per whelp, the balance is worked out from the Trial table, and earned goals are saved (version 3) without being checked against the Trials · skill-points, trials, save, tiled
 - [Ground tiles](2026-12-07-ground-tiles.md) — ground as a flat tile list baked into one texture, field tiles told by their tileset, depth above 1 for anything on the map, screenshotting a scene · ground, tiles, tiled, depth, tileset

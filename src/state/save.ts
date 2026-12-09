@@ -347,7 +347,7 @@ function whelpState(o: Record<string, unknown>, path: string, clan: Clan, t: Sav
   }
   const unlocked = idSet(o.unlocked, at("unlocked"), treeFor(clan).map((n) => n.id), `a node of the ${clan.id} skill tree`);
   // A tree repriced since the save must not leave a whelp carrying a skill it has not unlocked: it keeps the skill.
-  const carried = treeFor(clan).find((n) => n.skill === skill);
+  const carried = treeFor(clan).find((n) => n.kind === "skill" && n.skill === skill);
   if (carried && !isFree(carried) && !unlocked.includes(carried.id)) {
     unlocked.push(carried.id);
   }
@@ -500,7 +500,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
 // A whelp from before the skill tree keeps the skill it carries: that skill's node is unlocked, if it is not free.
 function withUnlocked(whelp: Record<string, unknown>, clanId: unknown): Record<string, unknown> {
   const clan = CLANS.find((c) => c.id === clanId);
-  const node = clan && treeFor(clan).find((n) => n.skill === whelp.skill);
+  const node = clan && treeFor(clan).find((n) => n.kind === "skill" && n.skill === whelp.skill);
   return { unlocked: node && !isFree(node) ? [node.id] : [], ...whelp };
 }
 

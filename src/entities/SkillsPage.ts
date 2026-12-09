@@ -5,7 +5,7 @@ import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { nearestInDirection, Point, tabAt, Rect } from "../state/menu";
 import type { RowSpec } from "../state/menuRows";
 import { findSkill } from "../state/skill";
-import { nodeState, nodeStatusText, skillBalance, treeFor, unlockNode } from "../state/skillTree";
+import { nodeName, nodeState, nodeStatusText, skillBalance, treeFor, unlockNode } from "../state/skillTree";
 import { treeLayout, TreeLayout } from "../state/skillTreeLayout";
 import { CURSOR_PX, EDGE_COLOR, FILLED_COLOR } from "./CellGrid";
 import { MENU_DEPTH, MENU_TEXT_DEPTH, MenuContext, MenuPage, MenuSize } from "./MenuPage";
@@ -65,8 +65,8 @@ export class SkillsPage implements MenuPage {
         return;
       }
       const state = nodeState(member, node, this.tree);
-      const name = findSkill(node.skill).name;
-      label.setFontSize(fontPx).setText(node.skill === equipped ? `* ${name}` : name);
+      const name = nodeName(node);
+      label.setFontSize(fontPx).setText(node.kind === "skill" && node.skill === equipped ? `* ${name}` : name);
       label.setColor(state === "locked" ? CSS.muted : CSS.text).setAlpha(state === "locked" ? 0.6 : 1);
       // A name wider than its box is squeezed to fit.
       label.setScale(Math.min(1, (this.layout.rects[i].width - 4) / Math.max(1, label.width)));
@@ -75,11 +75,11 @@ export class SkillsPage implements MenuPage {
     const specs: RowSpec[] = [{ kind: "row", label: "Skill points", value: `${balance}`, tone: balance > 0 ? "accent" : "text" }, { kind: "rule" }];
     const node = this.tree[this.cursor];
     if (node) {
-      specs.push({ kind: "line", text: findSkill(node.skill).name, tone: "accent" });
+      specs.push({ kind: "line", text: nodeName(node), tone: "accent" });
       if (node.does) {
         specs.push({ kind: "line", text: node.does, tone: "muted" });
       }
-      specs.push({ kind: "line", text: nodeStatusText(member, node, this.tree, equipped, (id) => findSkill(id).name) });
+      specs.push({ kind: "line", text: nodeStatusText(member, node, this.tree, equipped, (id) => { const needed = this.tree.find((n) => n.id === id); return needed ? nodeName(needed) : id; }) });
     } else {
       specs.push({ kind: "line", text: "This clan has no skills.", tone: "muted" });
     }
@@ -159,7 +159,10 @@ export class SkillsPage implements MenuPage {
       return;
     }
     if (nodeState(this.context.member, node, this.tree) === "unlocked") {
-      this.context.skill = findSkill(node.skill);
+      // An upgrade is in force once unlocked, so confirming it does nothing more. A skill is equipped.
+      if (node.kind === "skill") {
+        this.context.skill = findSkill(node.skill);
+      }
     } else {
       unlockNode(this.context.member, node.id, this.tree);
     }

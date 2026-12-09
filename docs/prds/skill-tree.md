@@ -2,7 +2,7 @@
 
 Status: draft (work in progress). 2026-12-08
 
-> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Slices 01 (earning SP) and 02 (trees and the Skills tab) are agreed. Agree the upgrade and passive proposals before slices 03 and 04.
+> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Slices 01 to 03 (earning SP, trees and the Skills tab, upgrades) are built. Agree the passive proposals before slice 04.
 
 ### Problem
 A whelp's skills come only from its clan, and nothing grows. A skill is a row on the Stats tab among the one to three that were handed over, and meeting a Trial's goals does nothing for it. The design has always been a skill tree with many skills, magic among them.
@@ -68,8 +68,11 @@ flowchart LR
 - A clan with **no tree** gets one made from its skill list, every skill unlocked at no cost.
 - Raise Dead, Heal and Haste cost 1, 1 and 2 SP. A whelp from before the tree keeps the skill it carries.
 
-**Proposed: upgrades and passives**
+**Decided: upgrades**
 - An **upgrade** names one skill and a list of changes, each a numeric field and an amount to **add** (`raise-dead`, `minionLimit`, `+1`). A negative amount shortens a cooldown or charge.
+- Upgrades apply to the skill first, then clan attributes. An upgrade counts while another skill is carried.
+
+**Proposed: passives**
 - A **passive** is one of the four clan attribute kinds (`on-hit-effect`, `weapon-bonus`, `skill-cooldown`, `minion-life`) or a new `stat-bonus` (Max HP, Attack, Defence or Speed).
 - The **same kind adds together**: Shadow's 25% poison with a +10% passive is one 35% roll.
 
@@ -185,7 +188,7 @@ Between 01 and 02 SP is earned with nothing to spend it on.
 1. Are the upgrade and passive proposals right, including their nodes in the five trees?
 
 ### Where to start
-Slices 01 and 02 are built. Slice 03 (upgrades) starts here.
-- `src/config/skill-trees.ts` (`TreeNode`): add the `upgrade` kind. `src/state/skillTree.ts` (`validateSkillTrees`) holds the checks, and assumes today that every node is a skill (`id === skill`).
-- `src/state/skill.ts` (`findSkill`): the scene's skill definitions come from here. An upgraded definition has to be built per whelp where `skillDef` is set in `src/scenes/AcademyScene.ts` (and again after a menu closes, `applySkillChoice`).
-- `src/entities/SkillsPage.ts`: names nodes by their skill. An upgrade node needs its own name and a line saying what it does.
+Slices 01 to 03 are built. Slice 04 (passives) starts here. Storm Call, Quick Call and the other nodes in the tables that need a passive are added with it.
+- `src/config/skill-trees.ts` (`TreeNode`): add a `passive` kind beside `skill` and `upgrade`, and `TREE_NODE_KINDS`. `src/state/skillTree.ts` (`validateSkillTrees`, `nodeName`) switches on the kind.
+- `src/config/clans.ts` (`ClanAttribute`) and `src/state/clans.ts` (`clanSkillDef`, `clanMinionLife`, `clanAttributeLines`): the clan attributes a passive reuses. A whelp's passives and its clan's attributes have to be read together wherever the clan's are read now, which is the new part.
+- `src/state/whelpStats.ts` and `src/state/totals.ts`: where Max HP, Attack, Defence and Speed totals are made, for a `stat-bonus` passive. `src/state/save.ts` (`stats`) bounds saved HP by the largest stage bonus, which a Max HP passive must be added to.
