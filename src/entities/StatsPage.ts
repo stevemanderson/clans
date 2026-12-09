@@ -52,7 +52,7 @@ export class StatsPage implements MenuPage {
     // Attack and Defence show their total with the gear's part and the growth stage's bonus in brackets (Status effects 03; Growth stages, REQ-5).
     // A total with a bonus is in the good colour, and the bracket says why, so the colour is never the only sign.
     const valueOf = (key: WhelpStatKey): string =>
-      statValueText(key, stats[key], key === "attack" ? gear.attackBonus : key === "defence" ? gear.defenceBonus : 0, stats.level);
+      statValueText(key, stats[key], (key === "attack" ? gear.attackBonus : key === "defence" ? gear.defenceBonus : 0) + (stats.bonus?.[key] ?? 0), stats.level);
     const specs: RowSpec[] = [];
     // The clan heads the page and takes no cursor row (Clans 01, REQ-127), with its attributes listed under it (Clans 02, REQ-128).
     specs.push({ kind: "line", text: `Clan: ${this.context.clan.name}` });

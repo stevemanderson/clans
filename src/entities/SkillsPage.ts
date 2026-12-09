@@ -5,6 +5,7 @@ import { CSS, FONT_FAMILY, PALETTE } from "../config/theme";
 import { nearestInDirection, Point, tabAt, Rect } from "../state/menu";
 import type { RowSpec } from "../state/menuRows";
 import { findSkill } from "../state/skill";
+import { refreshPassives, whelpClan } from "../state/passives";
 import { nodeName, nodeState, nodeStatusText, skillBalance, treeFor, unlockNode } from "../state/skillTree";
 import { treeLayout, TreeLayout } from "../state/skillTreeLayout";
 import { CURSOR_PX, EDGE_COLOR, FILLED_COLOR } from "./CellGrid";
@@ -164,7 +165,12 @@ export class SkillsPage implements MenuPage {
         this.context.skill = findSkill(node.skill);
       }
     } else {
-      unlockNode(this.context.member, node.id, this.tree);
+      if (unlockNode(this.context.member, node.id, this.tree) && node.kind === "passive") {
+        // A passive takes hold at once, so the Stats tab shows it. Max HP it adds raises current HP by the same, as a spent point does.
+        const member = this.context.member;
+        member.stats.hp += refreshPassives(member);
+        this.context.clan = whelpClan(member);
+      }
     }
   }
 

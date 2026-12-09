@@ -1,6 +1,6 @@
 # Skill tree 02: Trees and the Skills tab
 
-Slice 2 of [Skill tree](../../docs/prds/skill-tree.md): REQ-TREE-4, 5, 7, 8 and 10, and the unlocked-nodes part of REQ-TREE-9.
+Slice 2 of [Skill tree](../../docs/prds/completed/skill-tree.md): REQ-TREE-4, 5, 7, 8 and 10, and the unlocked-nodes part of REQ-TREE-9.
 
 ## What was built
 - `config/skill-trees.ts`: a tree per clan, skill nodes only. `state/skillTree.ts` has unlock, balance, node states and the startup checks; `state/skillTreeLayout.ts` places the boxes.

@@ -1,9 +1,11 @@
 // Skill tree rules (Skill tree 02, REQ-TREE-3 to REQ-TREE-5): the tree of a clan, what a whelp has unlocked, its points left
 // and unlocking, and the table's checks. Pure functions with no Phaser import.
 import { Clan, CLANS } from "../config/clans";
-import { SKILL_TREES, SkillChange, SkillNode, TREE_NODE_KINDS, TreeNode, UpgradeNode } from "../config/skill-trees";
+import { SKILL_TREES, SkillChange, TREE_NODE_KINDS, TreeNode, UpgradeNode } from "../config/skill-trees";
+import { WHELP_STAT_ORDER } from "../config/stats";
+import { WEAPONS } from "../config/weapons";
 import { SKILLS, SkillDef } from "../config/skills";
-import { clanSkillIds, findClan } from "./clans";
+import { clanSkillIds, findClan, validateClanAttribute } from "./clans";
 import { findSkill, validateSkills } from "./skill";
 import { earnedPoints } from "./skillPoints";
 
@@ -62,7 +64,7 @@ export function hasSkill(member: Pick<TreeMember, "clan" | "unlocked">, skillId:
   return treeFor(findClan(member.clan, clans), trees).some((n) => n.kind === "skill" && n.skill === skillId && isUnlocked(member, n));
 }
 
-// What the tab calls a node: its skill's name, or an upgrade's own.
+// What the tab calls a node: its skill's name, or an upgrade's or passive's own.
 export function nodeName(node: TreeNode): string {
   return node.kind === "skill" ? findSkill(node.skill).name : node.name;
 }
@@ -87,7 +89,7 @@ export function upgradedSkill(def: SkillDef, changes: readonly SkillChange[]): S
 export function nodeStatusText(member: TreeMember, node: TreeNode, tree: readonly TreeNode[], equipped: string | null, nameOf: (id: string) => string): string {
   const state = nodeState(member, node, tree);
   if (state === "unlocked") {
-    return node.kind === "upgrade" ? "Unlocked" : node.skill === equipped ? "Equipped" : "Unlocked: confirm to equip";
+    return node.kind !== "skill" ? "Unlocked" : node.skill === equipped ? "Equipped" : "Unlocked: confirm to equip";
   }
   if (state === "locked") {
     const missing = node.needs.filter((id) => !tree.some((n) => n.id === id && isUnlocked(member, n)));
@@ -118,10 +120,24 @@ export function validateSkillTrees(trees: Trees = SKILL_TREES, clans: readonly C
         if (!skills.some((s) => s.id === node.skill)) fail(node.id, `there is no skill "${node.skill}".`);
         if (!clanSkillIds(clan).includes(node.skill)) fail(node.id, `"${node.skill}" is not in the clan's skill list.`);
         granted.add(node.skill);
-      } else {
+      } else if (node.kind === "upgrade") {
         if (typeof node.name !== "string" || node.name.trim() === "") fail(node.id, "an upgrade needs a name.");
         if (node.needs.length === 0) fail(node.id, "an upgrade must require a node, or it would apply from the start.");
         if (node.changes.length === 0) fail(node.id, "an upgrade must change something.");
+      } else if (node.kind === "passive") {
+        if (typeof node.name !== "string" || node.name.trim() === "") fail(node.id, "a passive needs a name.");
+        if (node.needs.length === 0) fail(node.id, "a passive must require a node, or it would apply from the start.");
+        const effect = node.effect as { kind?: unknown; stat?: unknown; add?: unknown } | null;
+        if (effect?.kind === "stat-bonus") {
+          if (!(WHELP_STAT_ORDER as readonly unknown[]).includes(effect.stat)) fail(node.id, `it gives a bonus to "${String(effect.stat)}", which is no stat. Use ${WHELP_STAT_ORDER.join(", ")}.`);
+          if (!(typeof effect.add === "number" && Number.isFinite(effect.add) && effect.add > 0)) fail(node.id, "its stat bonus must be a number above 0.");
+        } else {
+          try {
+            validateClanAttribute(node.effect as never, "its effect", WEAPONS);
+          } catch (e) {
+            fail(node.id, `${(e as Error).message}`);
+          }
+        }
       }
       if (!Number.isInteger(node.cost) || node.cost < 0) fail(node.id, "its cost must be a whole number of 0 or more.");
       if (!Number.isInteger(node.row) || !Number.isInteger(node.col) || node.row < 1 || node.col < 1) fail(node.id, "its row and column must be whole numbers of 1 or more.");

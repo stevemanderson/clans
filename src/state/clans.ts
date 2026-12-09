@@ -19,7 +19,7 @@ export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly 
     }
     seen.add(c.id);
     for (const attr of c.attributes ?? []) {
-      validateAttribute(attr, c.name, weapons);
+      validateClanAttribute(attr, `Clan ${c.name} in config/clans.ts`, weapons);
     }
     // Raise Dead 02, REQ-169: the clan's skills, when it names any, are a list of known ids with no repeat.
     if (c.skills !== undefined && !Array.isArray(c.skills)) {
@@ -38,8 +38,8 @@ export function validateClans(clans: readonly Clan[] = CLANS, weapons: readonly 
   }
 }
 
-function validateAttribute(attr: ClanAttribute, clanName: string, weapons: readonly WeaponDef[]): void {
-  const owner = `Clan ${clanName} in config/clans.ts`;
+// Also checks a passive's effect (Skill tree 04). `owner` starts every error, e.g. `Clan Shadow in config/clans.ts`.
+export function validateClanAttribute(attr: ClanAttribute, owner: string, weapons: readonly WeaponDef[]): void {
   const kind = (attr as { kind?: unknown } | null)?.kind;
   if (!CLAN_ATTRIBUTE_KINDS.includes(kind as ClanAttribute["kind"])) {
     throw new Error(`${owner} has an attribute of unknown kind "${String(kind)}". Use ${CLAN_ATTRIBUTE_KINDS.map((k) => `"${k}"`).join(" or ")}.`);

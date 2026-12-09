@@ -7,6 +7,7 @@ import { TRIAL_GOAL_TYPES } from "../config/trials";
 import { Clan, CLANS } from "../config/clans";
 import { STAGES } from "../config/stages";
 import { maxHpTotal } from "./whelpStats";
+import { largestMaxHpBonus, statBonuses } from "./passives";
 import { DEFAULT_SEX, SEXES, Sex } from "../config/sex";
 import { ENEMY_TYPES } from "../config/enemy-types";
 import { EQUIPMENT_SLOTS } from "../config/equipment";
@@ -294,10 +295,10 @@ function stats(v: unknown, path: string): WhelpStats {
   // The growth stage's Max HP bonus is not stored, so a whelp at full health in a later stage holds more than maxHp (Growth stages, REQ-5).
   // The bound is the largest bonus any stage gives, not the level's own, so tuning the stage table never makes a saved character unloadable;
   // fromWhelpState trims hp to the Max HP total the stage really gives.
-  const maxHpWithStage = maxHp + Math.max(...STAGES.map((s) => s.bonus.maxHp));
+  const maxHpWithStage = maxHp + Math.max(...STAGES.map((s) => s.bonus.maxHp)) + largestMaxHpBonus();
   // Heal rounds up and nothing else makes a fraction, but hp only has to be a number between 0 and the maximum.
   if (typeof o.hp !== "number" || !Number.isFinite(o.hp) || o.hp < 0 || o.hp > maxHpWithStage) {
-    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp plus the largest stage Max HP bonus (${maxHpWithStage}), not ${describe(o.hp)}`);
+    throw new Refusal(`${path}.hp`, `must be from 0 to maxHp plus the largest stage and passive Max HP bonuses (${maxHpWithStage}), not ${describe(o.hp)}`);
   }
   return {
     maxHp,
@@ -639,7 +640,8 @@ export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats"
   return {
     sex: member.sex,
     skill: member.skill,
-    stats: { ...member.stats },
+    // The passive bonuses are worked out from the tree on load, never saved (Skill tree 04).
+    stats: { maxHp: member.stats.maxHp, hp: member.stats.hp, attack: member.stats.attack, defence: member.stats.defence, speed: member.stats.speed, level: member.stats.level, xp: member.stats.xp, unspentPoints: member.stats.unspentPoints },
     earnedGoals: [...member.earnedGoals],
     unlocked: [...member.unlocked],
     inventory: {
@@ -652,12 +654,14 @@ export function toWhelpState(member: Pick<PartyMember, "sex" | "skill" | "stats"
 }
 
 // A checked whelp state back as the party record's own fields. Only for a state that passed validation, as it looks items up by id.
-export function fromWhelpState(state: WhelpState): Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "unlocked" | "inventory" | "chest" | "gold"> {
+export function fromWhelpState(state: WhelpState, clan: string): Pick<PartyMember, "sex" | "skill" | "stats" | "earnedGoals" | "unlocked" | "inventory" | "chest" | "gold"> {
   const inventory: Inventory = {
     bag: state.inventory.bag.map(bagStack),
     equipped: Object.fromEntries(Object.entries(state.inventory.equipped).map(([slot, id]) => [slot, id ? itemDef(id) : null])),
   };
-  const stats = { ...state.stats };
+  const stats: WhelpStats = { ...state.stats };
+  // The passives' bonuses come from the tree, so the trim below counts them (Skill tree 04).
+  stats.bonus = statBonuses({ clan, unlocked: state.unlocked });
   // A stage table tuned down since the save must not leave hp above the Max HP total.
   stats.hp = Math.min(stats.hp, maxHpTotal(stats));
   return { sex: state.sex, skill: state.skill, stats, earnedGoals: [...state.earnedGoals], unlocked: [...state.unlocked], inventory, chest: state.chest.map(bagStack), gold: state.gold };

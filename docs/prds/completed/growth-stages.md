@@ -14,7 +14,7 @@ A whelp passes through three stages, Welp, Fledgling and Integrum, as its level 
 - **Designer (Steve):** tunes the stage levels and bonuses as config, and adds the female art later without a code change.
 
 ### Product Fit
-Finishes the growth thread from [Academy POC](academy-poc.md), whose out-of-scope list named "growth stages beyond Whelp", and gives levels past the table ([No level cap](no-level-cap.md)) a visible meaning. It sits beside the [Skill tree](../skill-tree.md), which may later gate tiers by stage. That is not done here.
+Finishes the growth thread from [Academy POC](academy-poc.md), whose out-of-scope list named "growth stages beyond Whelp", and gives levels past the table ([No level cap](no-level-cap.md)) a visible meaning. It sits beside the [Skill tree](skill-tree.md), which may later gate tiers by stage. That is not done here.
 
 ### User Journeys Affected
 Levelling up gains a third result, a stage change at set levels. Creating a character gains a sex choice.

@@ -84,6 +84,7 @@ import { createReadyState, isReady, markMustReenter, ReadyState, stepReady } fro
 import { createPartyMember, createParty, findMember, Party, PartyMember, swapSkill } from "../state/party";
 import { createShop, restockShop, Shop, validateShopConfig } from "../state/shop";
 import { clanHitEffects, clanMinionLife, clanSkillDef, findClan } from "../state/clans";
+import { refreshPassives, whelpClan } from "../state/passives";
 import { Clan, CLANS } from "../config/clans";
 import { allWhelpsReady, CountdownPresses, GroupPhase, resultsDismissedBy, stepCountdown, stepTrialSelect, TrialSelectPresses } from "../state/phase";
 import { COUNTDOWN_SEC } from "../config/countdown";
@@ -639,6 +640,9 @@ export class AcademyScene extends Phaser.Scene {
     if (!member) {
       return;
     }
+    // A passive bought meanwhile joins the clan's attributes (Skill tree 04, REQ-TREE-6). Its stat bonuses were set when it was bought.
+    refreshPassives(member);
+    owner.clan = whelpClan(member);
     const next = swapSkill(member, owner.skillDef?.id ?? null, chosen?.id ?? null, owner.skill);
     if (chosen && next) {
       owner.skillDef = skillDefFor(member, chosen.id);
@@ -1889,11 +1893,12 @@ export class AcademyScene extends Phaser.Scene {
 }
 
 function newPlayer(owner: number, member: PartyMember, whelp: Whelp, charge: SkillCharge): Player {
+  refreshPassives(member);
   const skillDef = member.skill === null ? null : skillDefFor(member, member.skill);
   return {
     device: member.device,
     owner,
-    clan: findClan(member.clan),
+    clan: whelpClan(member),
     effects: NO_EFFECTS,
     whelp,
     attack: createAttackState(),

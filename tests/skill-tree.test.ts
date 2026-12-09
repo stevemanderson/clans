@@ -1,6 +1,13 @@
 // Skill tree 02: the shipped trees, what a whelp has unlocked and can buy, equipping, the table's checks and the tab's layout. Run with `npm test`.
 import { CLANS } from "../src/config/clans";
-import { SKILL_TREES, SkillNode, TreeNode, UpgradeNode } from "../src/config/skill-trees";
+import { characterRecord, fromWhelpState, validateCharacter } from "../src/state/save";
+import { PassiveNode, SKILL_TREES, SkillNode, TreeNode, UpgradeNode } from "../src/config/skill-trees";
+import { largestMaxHpBonus, passivesOf, refreshPassives, statBonuses, whelpClan } from "../src/state/passives";
+import { clanAttackBonus, clanHitEffects, clanMinionLife, clanSkillDef } from "../src/state/clans";
+import { WEAPONS } from "../src/config/weapons";
+import { whelpTotals } from "../src/state/totals";
+import { createInventory } from "../src/state/inventory";
+import { maxHpTotal, moveSpeedPx } from "../src/state/whelpStats";
 import { createPartyMember, equipSkill } from "../src/state/party";
 import { SKILLS } from "../src/config/skills";
 import { nodeName, nodeState, nodeStatusText, skillBalance, skillDefFor, treeFor, unlockNode, upgradedSkill, validateSkillTrees } from "../src/state/skillTree";
@@ -101,6 +108,84 @@ bad("an unknown node kind", [cursed[0], { ...cursed[1], kind: "magic" } as unkno
   const wide = treeLayout([{ ...tree[0], col: 1 }, { ...tree[1], col: 3 }], 200, 20);
   check("a wide tree is fitted to the width", wide.width <= 200 && wide.rects[1].x + wide.rects[1].width <= 200);
 }
+// REQ-TREE-6: passives.
+{
+  const m = createPartyMember("keyboard", 0, "shadow");
+  const venom = SKILL_TREES.shadow.find((n) => n.id === "venom") as PassiveNode;
+  check("a passive is not in force until it is unlocked", passivesOf(m).length === 0 && whelpClan(m).attributes.length === 1);
+  m.unlocked.push("lightning", "venom", "fleet");
+  check("an unlocked passive is listed", passivesOf(m).map((n) => n.id).join() === "venom,fleet");
+  const clan = whelpClan(m);
+  const hit = clanHitEffects(clan);
+  check("the same kind adds: 25% poison and +10% is one 35% roll", hit.length === 1 && Math.abs(hit[0].chance - 0.35) < 1e-9);
+  check("the table's clan is left as it was", (CLANS.find((c) => c.id === "shadow")!.attributes[0] as any).effect.chance === 0.25 && venom.kind === "passive");
+  check("a stat bonus is summed per stat", statBonuses(m).speed === 1 && statBonuses(m).maxHp === undefined);
+  check("a stat bonus is not a clan attribute", clan.attributes.length === 1);
+  check("refreshing sets the bonus and reports the Max HP gained", refreshPassives(m) === 0 && m.stats.bonus?.speed === 1);
+  const speed = moveSpeedPx(m.stats);
+  m.stats.bonus = {};
+  check("Speed counts the bonus", speed > moveSpeedPx(m.stats));
+}
+{
+  const m = createPartyMember("keyboard", 0, "summoner");
+  m.unlocked.push("summon", "lasting-bond", "tough-hide");
+  check("minion life adds: the clan's 50% and the passive's 25% is 75%", clanMinionLife(whelpClan(m), 20) === 35 && clanMinionLife(CLANS.find((c) => c.id === "summoner")!, 20) === 30);
+  const before = m.stats.hp;
+  const gained = refreshPassives(m);
+  check("Max HP gained is reported and counts in the total", gained === 5 && maxHpTotal(m.stats) === maxHpTotal({ ...m.stats, bonus: {} }) + 5 && m.stats.hp === before);
+  check("the totals include it", whelpTotals(m.stats, createInventory()).maxHp === maxHpTotal(m.stats));
+  check("the largest Max HP bonus is the most a tree gives", largestMaxHpBonus() >= 5 && largestMaxHpBonus({}) === 0);
+}
+{
+  const m = createPartyMember("keyboard", 0, "drone");
+  m.unlocked.push("thick-scales", "weapon-master");
+  const sword = WEAPONS.find((w) => w.id === "sword")!;
+  check("weapon bonuses add: +50% and +25% on a sword is +75%", clanAttackBonus(whelpClan(m), sword) === Math.floor(sword.attackBonus * 1.75));
+  refreshPassives(m);
+  check("Defence counts the bonus", whelpTotals(m.stats, createInventory(), whelpClan(m)).defence === whelpTotals({ ...m.stats, bonus: {} }, createInventory(), whelpClan(m)).defence + 2);
+}
+{
+  const m = createPartyMember("keyboard", 0, "mystic");
+  m.unlocked.push("wide-nova", "focus");
+  const def = { cooldownSec: 10 };
+  check("cooldown shares add: 25% and 10% is 35%", Math.abs(clanSkillDef(whelpClan(m), def).cooldownSec - 6.5) < 1e-9);
+  const other = createPartyMember("keyboard", 0, "cursed");
+  check("a clan without the kind gains it", whelpClan(other).attributes.length === 0 && whelpClan({ ...other, unlocked: ["restless-dead"] }).attributes.length === 1);
+}
+{
+  const tree = SKILL_TREES.cursed;
+  const restless = tree.find((n) => n.id === "restless-dead") as PassiveNode;
+  const m = createPartyMember("keyboard", 0, "cursed");
+  check("a passive shows its name and says Unlocked", nodeName(restless) === "Restless Dead" && (m.unlocked.push("raise-dead", "restless-dead"), nodeStatusText(m, restless, tree, "fireball", String) === "Unlocked"));
+}
+{
+  const m = createPartyMember("keyboard", 0, "mystic");
+  m.unlocked.push("vigour");
+  refreshPassives(m);
+  m.stats.hp = maxHpTotal(m.stats);
+  const rec = characterRecord("c-1", "Test", m);
+  check("passive bonuses are not saved", !("bonus" in rec.stats));
+  const v = validateCharacter(JSON.parse(JSON.stringify(rec)));
+  const back = v.ok ? fromWhelpState(v.record, v.record.clan) : null;
+  check("a whelp at full HP with a Max HP passive loads at full HP", back !== null && back.stats.hp === m.stats.hp && maxHpTotal(back.stats) === m.stats.hp);
+}
+const passiveBad = (name: string, patch: Partial<PassiveNode>, node = "restless-dead"): void => {
+  const tree = SKILL_TREES.cursed.map((n) => (n.id === node ? ({ ...n, ...patch } as TreeNode) : n));
+  let message = "";
+  try {
+    validateSkillTrees({ cursed: tree });
+  } catch (e) {
+    message = (e as Error).message;
+  }
+  check(`refused: ${name}`, message.includes("cursed") && message.includes(`"${node}"`), message || "no error");
+};
+passiveBad("a passive with no name", { name: "" });
+passiveBad("a passive that needs nothing", { needs: [] });
+passiveBad("a stat bonus to no stat", { effect: { kind: "stat-bonus", stat: "luck" as never, add: 1 } });
+passiveBad("a stat bonus of nothing", { effect: { kind: "stat-bonus", stat: "maxHp", add: 0 } });
+passiveBad("a passive of unknown kind", { effect: { kind: "magic" } as never });
+passiveBad("a minion life share of zero", { effect: { kind: "minion-life", increase: 0 } });
+passiveBad("a weapon bonus for no weapon", { effect: { kind: "weapon-bonus", weapons: ["nope"], multiplier: 1.2 } });
 
 if (failures > 0) {
   console.log(`${failures} check(s) failed`);

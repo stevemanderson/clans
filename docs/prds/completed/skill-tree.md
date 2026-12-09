@@ -1,8 +1,7 @@
 # PRD: Skill tree
 
-Status: draft (work in progress). 2026-12-08
-
-> **This PRD is a work in progress.** What is settled is marked **Decided**. What is a proposal is marked **Proposed**, and may change. The requirement IDs are provisional (`REQ-TREE-n`). Slices 01 to 03 (earning SP, trees and the Skills tab, upgrades) are built. Agree the passive proposals before slice 04.
+Status: completed. 2026-12-09
+> Built as four slices: earning SP, trees and the Skills tab, upgrades, passives. Requirement IDs are `REQ-TREE-n`. Names, costs and numbers in the first trees are placeholders to tune in play.
 
 ### Problem
 A whelp's skills come only from its clan, and nothing grows. A skill is a row on the Stats tab among the one to three that were handed over, and meeting a Trial's goals does nothing for it. The design has always been a skill tree with many skills, magic among them.
@@ -15,7 +14,7 @@ Each clan has a skill tree. A whelp earns skill points (SP) by meeting Trial goa
 - **Designer (Steve):** sets what each Trial goal pays, and adds a node or a tree as config.
 
 ### Product Fit
-Finishes the thread started by [Clan skills](completed/clan-skills.md), which gave each clan one skill on one button, and [Raise Dead 02](completed/raise-dead-02-skill-choice.md), which gave a clan a list and a picker. The picker becomes the end of a longer path. It also gives Trial goals a lasting reward beside the first-completion items.
+Finishes the thread started by [Clan skills](clan-skills.md), which gave each clan one skill on one button, and [Raise Dead 02](raise-dead-02-skill-choice.md), which gave a clan a list and a picker. The picker becomes the end of a longer path. It also gives Trial goals a lasting reward beside the first-completion items.
 
 ### User Journeys Affected
 The pause menu gains a Skills tab, and completing a Trial gains a second reward.
@@ -72,16 +71,19 @@ flowchart LR
 - An **upgrade** names one skill and a list of changes, each a numeric field and an amount to **add** (`raise-dead`, `minionLimit`, `+1`). A negative amount shortens a cooldown or charge.
 - Upgrades apply to the skill first, then clan attributes. An upgrade counts while another skill is carried.
 
-**Proposed: passives**
-- A **passive** is one of the four clan attribute kinds (`on-hit-effect`, `weapon-bonus`, `skill-cooldown`, `minion-life`) or a new `stat-bonus` (Max HP, Attack, Defence or Speed).
-- The **same kind adds together**: Shadow's 25% poison with a +10% passive is one 35% roll.
+**Decided: passives**
+- A **passive** is one of the four clan attribute kinds (`on-hit-effect`, `weapon-bonus`, `skill-cooldown`, `minion-life`) or a new `stat-bonus` (Max HP, Attack, Defence or Speed, a flat amount above 0).
+- The **same kind adds together**: Shadow's 25% poison with a +10% passive is one 35% roll. A weapon bonus adds its percentage (+50% and +25% is +75%), a cooldown or minion life share adds, and a chance or share stays under its ceiling.
+- A clan attribute passive is merged into the clan's own, so every rule that reads the clan's attributes reads it. A stat bonus is worked out from the tree and held on the whelp's stats for the session, never saved.
+- A Max HP passive raises current HP by the same amount when bought, as a spent point does. Saved HP may be as high as Max HP plus the largest stage bonus plus the most Max HP any tree gives.
+- A passive takes hold the moment it is bought. An upgrade or a skill still reaches the whelp when the menu closes.
 
 **Decided: the Skills tab**
 - The tree is drawn as a grid: unlocked nodes lit, available nodes outlined, locked ones dim, the equipped skill marked `*`. A line under it gives the node's name, what it does, its cost and what it needs, and the tab shows the SP held.
 - Confirm on an available node unlocks it. Confirm on an unlocked skill equips it. Cancel closes the menu as on other tabs.
 
-### The first trees (Proposed)
-All names, costs and numbers are placeholders to tune. "Start" nodes are unlocked from the beginning. A cell is row, column.
+### The first trees (Decided, numbers to tune)
+All names, costs and numbers are placeholders to tune in play. "Start" nodes are unlocked from the beginning. A cell is row, column.
 
 **Shadow** (12 SP): lightning and poison
 
@@ -180,15 +182,16 @@ Each slice ships and merges alone.
 | 01 | SP from Trial goals: the amount on a Trial and in Tiled, earned goals on the whelp and in the save, shown on the results screen and Stats tab |
 | 02 | The tree table and checks, unlock and equip rules, the Skills tab, the Stats row retired, and unlocked nodes in the save. Trees hold skill nodes only |
 | 03 | Upgrade nodes and each tree's upgrades |
-| 04 | Passive nodes and each tree's passives |
+| 04 | Passive nodes and each tree's passives, with Storm Call and Quick Call that need one |
 
 Between 01 and 02 SP is earned with nothing to spend it on.
 
 ### Open Questions
-1. Are the upgrade and passive proposals right, including their nodes in the five trees?
+None.
 
 ### Where to start
-Slices 01 to 03 are built. Slice 04 (passives) starts here. Storm Call, Quick Call and the other nodes in the tables that need a passive are added with it.
-- `src/config/skill-trees.ts` (`TreeNode`): add a `passive` kind beside `skill` and `upgrade`, and `TREE_NODE_KINDS`. `src/state/skillTree.ts` (`validateSkillTrees`, `nodeName`) switches on the kind.
-- `src/config/clans.ts` (`ClanAttribute`) and `src/state/clans.ts` (`clanSkillDef`, `clanMinionLife`, `clanAttributeLines`): the clan attributes a passive reuses. A whelp's passives and its clan's attributes have to be read together wherever the clan's are read now, which is the new part.
-- `src/state/whelpStats.ts` and `src/state/totals.ts`: where Max HP, Attack, Defence and Speed totals are made, for a `stat-bonus` passive. `src/state/save.ts` (`stats`) bounds saved HP by the largest stage bonus, which a Max HP passive must be added to.
+The series is built. For a new kind of node or a new clan:
+- `src/config/skill-trees.ts`: `TreeNode` (`skill`, `upgrade`, `passive`), `TREE_NODE_KINDS` and the trees. A new clan needs an entry here, or gets a free tree made from its skill list.
+- `src/state/skillTree.ts`: unlock rules, `skillDefFor` (upgrades) and `validateSkillTrees`, which switches on the kind.
+- `src/state/passives.ts`: `whelpClan` merges passives into the clan, and `refreshPassives` sets the stat bonuses on `WhelpStats.bonus`, which `maxHpTotal`, `speedTotal` and `whelpTotals` add in.
+- `src/scenes/AcademyScene.ts`: `newPlayer` and `applySkillChoice` rebuild the whelp's clan and skill when it spawns and when the menu closes.

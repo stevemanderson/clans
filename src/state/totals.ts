@@ -49,14 +49,14 @@ export function whelpTotals(stats: WhelpStats, inv: Inventory, clan?: Clan, tabl
   const stage = stageBonus(stats.level);
   return {
     stage,
-    maxHp: stats.maxHp + stage.maxHp,
-    speed: stats.speed + stage.speed,
-    attack: stats.attack + attackBonus + stage.attack,
+    maxHp: stats.maxHp + stage.maxHp + (stats.bonus?.maxHp ?? 0),
+    speed: stats.speed + stage.speed + (stats.bonus?.speed ?? 0),
+    attack: stats.attack + attackBonus + stage.attack + (stats.bonus?.attack ?? 0),
     attackBonus,
     range: WHELP_BASE_RANGE + weapon.range,
     rangeBonus: weapon.range,
     effect: weapon.effect,
-    defence: stats.defence + defenceBonus + stage.defence,
+    defence: stats.defence + defenceBonus + stage.defence + (stats.bonus?.defence ?? 0),
     defenceBonus,
     resist: resistances(worn),
   };

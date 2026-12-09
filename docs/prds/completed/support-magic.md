@@ -13,7 +13,7 @@ Two support skills, **Heal** and **Haste**, that a whelp uses on its allies inst
 - **Designer (Steve):** adds a support skill, or tunes one, as config.
 
 ### Product Fit
-Follows [Mystic and Summoner clans](mystic-and-summoner-clans.md), which makes the Mystic and gives it an attack and a shorter skill cooldown, both of which suit casting support often. It adds a third purpose to skills: an attack skill hurts creatures, [Raise Dead](raise-dead.md) makes allies, and a support skill helps the whelps there already. [Skill tree](../skill-tree.md) will later make Heal and Haste nodes to unlock.
+Follows [Mystic and Summoner clans](mystic-and-summoner-clans.md), which makes the Mystic and gives it an attack and a shorter skill cooldown, both of which suit casting support often. It adds a third purpose to skills: an attack skill hurts creatures, [Raise Dead](raise-dead.md) makes allies, and a support skill helps the whelps there already. [Skill tree](skill-tree.md) will later make Heal and Haste nodes to unlock.
 
 ### User Journeys Affected
 Play, and the Stats tab's skill row, which already cycles a clan's skills when it has more than one.

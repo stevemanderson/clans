@@ -16,6 +16,9 @@ export interface WhelpStats {
   xp: number;
   // Stat points earned by reaching levels and not yet spent (PRD 11, REQ-33). Kept until spent.
   unspentPoints: number;
+  // Flat bonuses from the whelp's unlocked passives (Skill tree 04, REQ-TREE-6). Worked out from the tree and never saved: the scene
+  // and the Skills tab set it by refreshPassives(). The totals below and in totals.ts add it in.
+  bonus?: Partial<Record<WhelpStatKey, number>>;
 }
 
 export function createWhelpStats(): WhelpStats {
@@ -69,14 +72,14 @@ export function validateMoveSpeed(pxPerPoint: number = WHELP_PX_PER_SPEED_POINT)
   }
 }
 
-// The Max HP total: the points' Max HP plus the stage's bonus (Growth stages, REQ-4). Current HP is kept at or below it.
+// The Max HP total: the points' Max HP plus the stage's bonus (Growth stages, REQ-4) and the passives'. Current HP is kept at or below it.
 export function maxHpTotal(stats: WhelpStats): number {
-  return stats.maxHp + stageBonus(stats.level).maxHp;
+  return stats.maxHp + stageBonus(stats.level).maxHp + (stats.bonus?.maxHp ?? 0);
 }
 
 // The Speed total: the points' Speed plus the stage's bonus (Growth stages, REQ-4).
 export function speedTotal(stats: WhelpStats): number {
-  return stats.speed + stageBonus(stats.level).speed;
+  return stats.speed + stageBonus(stats.level).speed + (stats.bonus?.speed ?? 0);
 }
 
 // The whelp's movement in pixels per second, from its Speed total (PRD 15, REQ-50).

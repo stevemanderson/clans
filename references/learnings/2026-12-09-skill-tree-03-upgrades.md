@@ -1,6 +1,6 @@
 # Skill tree 03: Upgrade nodes
 
-Slice 3 of [Skill tree](../../docs/prds/skill-tree.md): REQ-TREE-6 (upgrades) and REQ-TREE-9.
+Slice 3 of [Skill tree](../../docs/prds/completed/skill-tree.md): REQ-TREE-6 (upgrades) and REQ-TREE-9.
 
 ## What was built
 - `TreeNode` is now a skill node or an upgrade node. An upgrade has a name, a target skill and a list of `{ field, add }` changes.

@@ -1,6 +1,6 @@
 # Skill tree 01: Skill points from Trial goals
 
-Slice 1 of [Skill tree](../../docs/prds/skill-tree.md): REQ-TREE-1 to 3, and the earned-goals part of REQ-TREE-9.
+Slice 1 of [Skill tree](../../docs/prds/completed/skill-tree.md): REQ-TREE-1 to 3, and the earned-goals part of REQ-TREE-9.
 
 ## What was built
 - A Trial may set `skillPoints` per goal (`config/trials.ts`; the optional `skillPoints` map property in Tiled). A goal not named pays `DEFAULT_GOAL_SKILL_POINTS`, 1.

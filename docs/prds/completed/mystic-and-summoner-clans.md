@@ -12,7 +12,7 @@ Two clans join the lobby's list. **Mystic** is a caster: its skill is an offensi
 - **Designer (Steve):** adds the clans, their skills and their numbers as config.
 
 ### Product Fit
-Finishes the first round of clans in the design brief and answers the "More clans come later, when Steve names them" note in [Clans](clans.md). Summoner reuses the minions that [Raise Dead](raise-dead.md) built, and Mystic is the clan the next PRD, Support magic, builds on. [Skill tree](../skill-tree.md) will later give each clan more to grow into.
+Finishes the first round of clans in the design brief and answers the "More clans come later, when Steve names them" note in [Clans](clans.md). Summoner reuses the minions that [Raise Dead](raise-dead.md) built, and Mystic is the clan the next PRD, Support magic, builds on. [Skill tree](skill-tree.md) will later give each clan more to grow into.
 
 ### User Journeys Affected
 The lobby's clan choice gains two entries, and play gains two skills. Nothing else changes.

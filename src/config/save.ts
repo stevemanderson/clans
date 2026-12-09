@@ -60,7 +60,7 @@ function whelpFields(record: SavedField["record"], base: string): SavedField[] {
     f("skill", "string or null", "a skill id in the clan's own skill list"),
     f("stats", "object", "the whelp's stats, below"),
     f("stats.maxHp", "integer", `1 to ${MAX_STAT}`),
-    f("stats.hp", "number", "0 to maxHp plus the largest growth stage Max HP bonus (config/stages.ts)"),
+    f("stats.hp", "number", "0 to maxHp plus the largest growth stage Max HP bonus (config/stages.ts) and the most Max HP any skill tree gives (config/skill-trees.ts)"),
     f("stats.attack", "integer", `0 to ${MAX_STAT}`),
     f("stats.defence", "integer", `0 to ${MAX_STAT}`),
     f("stats.speed", "integer", `0 to ${MAX_STAT}`),

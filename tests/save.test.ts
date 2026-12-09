@@ -1,6 +1,7 @@
 // Pins the saved formats and the store (Persistence 01): a good session and character are accepted and survive JSON, each wrong field is
 // refused naming the field, old versions upgrade and newer ones are refused, the store wrappers never throw, the browser store falls
 // back, and the reference document is current. Pure state only, so no Phaser or browser is loaded.
+import { largestMaxHpBonus } from "../src/state/passives";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createBrowserStore, createLocalStore, StorageLike } from "../src/storage/browserStore";
@@ -63,7 +64,7 @@ function goodCharacter(): CharacterRecord {
   check("a good character is accepted", vc.ok, vc.ok ? "" : vc.reason);
   check("a character survives a JSON round trip unchanged", vc.ok && JSON.stringify(vc.record) === JSON.stringify(c));
   check("a session holds the shared state and one entry per seat", s.completed[0] === "training-ground" && s.seen[0] === "blob" && s.seats.length === 2 && s.seats[0].member !== undefined && s.seats[1].characterId === "c-1");
-  const back = fromWhelpState(c);
+  const back = fromWhelpState(c, c.clan);
   check("a character's state comes back as items from the tables", back.inventory.equipped.weapon?.id === "bow" && back.skill === "raise-dead" && back.stats.level === 4);
   check("a restored shop holds the same stock", shopFromRecord(s.shop).stock.filter((x) => x).length === s.shop.stock.filter((x) => x).length);
 }
@@ -92,10 +93,10 @@ refuses("a non-weapon in the weapon slot", "character", (r) => (r.inventory.equi
 refuses("a wrong bag size", "character", (r) => r.inventory.bag.pop(), "inventory.bag");
 refuses("a level out of range", "character", (r) => (r.stats.level = 0), "stats.level");
 refuses("a fractional level", "character", (r) => (r.stats.level = 1.5), "stats.level");
-refuses("hp over max", "character", (r) => (r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + 1), "stats.hp");
+refuses("hp over max", "character", (r) => (r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + largestMaxHpBonus() + 1), "stats.hp");
 check("a full-HP character in a later stage loads (the stage's Max HP is not stored)", (() => { const r: any = goodCharacter(); r.stats.level = 25; r.stats.hp = r.stats.maxHp + stageBonus(25).maxHp; return validateCharacter(r).ok; })());
-refuses("hp over max plus the largest stage bonus", "character", (r) => { r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + 1; }, "stats.hp");
-check("hp above the stage's total is trimmed on load, not refused", (() => { const r: any = goodCharacter(); r.stats.level = 1; r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp; const v: any = validateCharacter(clone(r)); return v.ok && fromWhelpState(v.record).stats.hp === r.stats.maxHp; })());
+refuses("hp over max plus the largest stage bonus", "character", (r) => { r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp + largestMaxHpBonus() + 1; }, "stats.hp");
+check("hp above the stage's total is trimmed on load, not refused", (() => { const r: any = goodCharacter(); r.stats.level = 1; r.stats.hp = r.stats.maxHp + stageBonus(1000).maxHp; const v: any = validateCharacter(clone(r)); return v.ok && fromWhelpState(v.record, v.record.clan).stats.hp === r.stats.maxHp; })());
 refuses("a sex that is not male or female", "character", (r) => (r.sex = "other"), "sex");
 refuses("a missing sex", "character", (r) => delete r.sex, "sex");
 refuses("a guest seat's sex that is not male or female", "session", (r) => (r.seats[0].member.sex = "other"), "seats[0].member.sex");

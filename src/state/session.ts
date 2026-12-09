@@ -212,7 +212,7 @@ export function resumeSession(record: SessionRecord, devices: readonly (DeviceId
   }
   const seats = record.seats.map((seat, i): PartyMember | null => {
     if (seat.member) {
-      return { device: devices[i]!, color: WHELP_COLORS[seat.colorIndex], clan: seat.clan, ...fromWhelpState(seat.member) };
+      return { device: devices[i]!, color: WHELP_COLORS[seat.colorIndex], clan: seat.clan, ...fromWhelpState(seat.member, seat.clan) };
     }
     const character = characters.find((c) => c.id === seat.characterId);
     return character ? memberFromCharacter(character, devices[i]!, seat.colorIndex) : null;

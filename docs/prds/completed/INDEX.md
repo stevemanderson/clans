@@ -98,3 +98,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Welp side and back walks](welp-side-and-back.md) — the designer's 8-frame side walk, mirrored to the right, and the back walk with a tail · completed
 - [Map props: the dead tree and the stump](map-props.md) — drawings larger than a tile that block only at the base, drawn in depth order, placed in Tiled · completed
 - [Ground tiles](ground-tiles.md) — the designer's field tileset painted on a Trial's ground in Tiled · completed
+- [Skill tree](skill-tree.md) — skill points from Trial goals, a tree per clan and a Skills tab to unlock and equip · completed

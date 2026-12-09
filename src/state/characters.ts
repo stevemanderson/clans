@@ -41,7 +41,7 @@ export function renameCharacter(record: CharacterRecord, name: string): Checked<
 
 // REQ-PER-13: a chosen character as the seat's party member, with the seat's device and join colour, as it was saved.
 export function memberFromCharacter(record: CharacterRecord, device: DeviceId, joinIndex: number): PartyMember {
-  return { device, color: whelpColor(joinIndex), clan: record.clan, ...fromWhelpState(record), characterId: record.id };
+  return { device, color: whelpColor(joinIndex), clan: record.clan, ...fromWhelpState(record, record.clan), characterId: record.id };
 }
 
 // REQ-PER-15: the character as it is stored now, with a member's own state written over it. The stored record gives the id, name and clan, so
