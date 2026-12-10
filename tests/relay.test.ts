@@ -28,10 +28,12 @@ import {
 import { renderRelayDoc } from "../src/relay/relay-doc";
 
 let failures = 0;
+// Prints PASS as well as FAIL, as tests/party.test.ts does: scripts/run-tests.mjs counts the PASS lines, so a
+// suite that prints only failures reports no checks at all.
 function check(name: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
   if (!ok) {
     failures++;
-    console.log(`FAIL ${name}${detail ? ` -- ${detail}` : ""}`);
   }
 }
 
@@ -277,6 +279,45 @@ function alphabetRandom(startIndex = 0): () => number {
   for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 2; i++) edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0);
   const atEdge = edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: 60 }, 1000);
   check("R5 window edge starts new window", dropList(atEdge).length === 0 && frames(atEdge, "h").length === 1);
+
+  // The window is fixed, not sliding: it starts with the connection's first event and holds [start, start + window),
+  // so a burst that straddles an edge passes up to twice the limit inside a short real stretch. That is the cost of
+  // a fixed window and the reference says so; the test pins it, so a switch to a sliding window is a change of
+  // behaviour rather than a silent one.
+  const straddle = makeRelay();
+  connect(straddle, "h");
+  connect(straddle, "s");
+  const ids = createdId(straddle.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  straddle.handle({ kind: "join", connectionId: "s", id: ids, seats: 1 }, 0);
+  // The window opened at 0 holds the connect and the join plus 58 more, all inside [0, 1000).
+  let beforeDrops = 0;
+  let delivered = 0;
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 2; i++) {
+    const out = straddle.handle({ kind: "message", connectionId: "s", bytes: 1, payload: i }, 999);
+    beforeDrops += dropList(out).length;
+    delivered += frames(out, "h").length;
+  }
+  // At exactly the edge a new window opens, and the same allowance again: 60 more at t=1000, one ms after the last.
+  let afterDrops = 0;
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages; i++) {
+    const out = straddle.handle({ kind: "message", connectionId: "s", bytes: 1, payload: i }, 1000);
+    afterDrops += dropList(out).length;
+    delivered += frames(out, "h").length;
+  }
+  check("R5 burst straddling the edge is not dropped", beforeDrops === 0 && afterDrops === 0, `before=${beforeDrops} after=${afterDrops}`);
+  const limit = DEFAULT_RELAY_LIMITS.rateMaxMessages;
+  check(
+    "R5 a burst across the edge passes twice the limit",
+    delivered === 2 * limit - 2 && delivered > limit,
+    `delivered=${delivered} limit=${limit}`,
+  );
+  // The next event past the allowance is dropped, with the fixed window named in the reason.
+  const past = dropList(straddle.handle({ kind: "message", connectionId: "s", bytes: 1, payload: 99 }, 1000));
+  check(
+    "R5 past the second window the rate drop names the fixed window",
+    past.length === 1 && past[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS) && past[0].reason.includes("fixed window"),
+    JSON.stringify(past),
+  );
 }
 
 // REQ-RELAY-5 again: the limits reach every connection, not only the ones that have joined a session.
@@ -636,6 +677,64 @@ function alphabetRandom(startIndex = 0): () => number {
   }
   check("W9 beating joiner keeps its seat", relay4.seatsOf(id4)?.join(",") === "0,1");
 
+  // Only what a client *sends* counts as activity: a joiner that only ever receives forwarded frames from the host
+  // is still silent as far as the clock is concerned, and is dropped at the heartbeat period like one that sends
+  // nothing at all. Its seat is freed and the host told.
+  const relay5 = makeRelay();
+  connect(relay5, "h");
+  connect(relay5, "j");
+  const id5 = createdId(relay5.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  relay5.handle({ kind: "join", connectionId: "j", id: id5, seats: 1 }, 0);
+  // The host beats and forwards, so the session lives and the joiner is kept receiving right up to the deadline.
+  let received = 0;
+  for (let t = 1; t <= DEFAULT_RELAY_LIMITS.heartbeatMs - 1; t += Math.floor(DEFAULT_RELAY_LIMITS.heartbeatMs / 3)) {
+    relay5.handle({ kind: "heartbeat", connectionId: "h" }, t);
+    received += frames(relay5.handle({ kind: "message", connectionId: "h", bytes: 1, payload: t, seat: 1 }, t), "j").length;
+  }
+  check("W9 receiving joiner is kept while the host beats", relay5.seatsOf(id5)?.join(",") === "0,1", relay5.seatsOf(id5)?.join(","));
+  check("W9 the joiner really did receive frames", received > 0, String(received));
+  const receiveOut = relay5.tick(DEFAULT_RELAY_LIMITS.heartbeatMs);
+  const receiveDrops = dropList(receiveOut);
+  const receiveDrop = receiveDrops.find((d) => d.connection === "j");
+  check(
+    "W9 a joiner that only receives is dropped at the heartbeat period",
+    receiveDrop !== undefined && receiveDrop.reason === CONNECTION_IDLE_DROP_REASON,
+    JSON.stringify(receiveDrops),
+  );
+  check("W9 receiving joiner's seat freed", relay5.seatsOf(id5)?.join(",") === "0", relay5.seatsOf(id5)?.join(","));
+  check(
+    "W9 host told the receiving joiner left",
+    receiveDrops.length > 0 && frames(receiveOut, "h").some((f) => f.type === "seatFreed" && f.seats.join(",") === "1"),
+    JSON.stringify(frames(receiveOut, "h")),
+  );
+
+  // A joiner that sends its own heartbeat every period is kept past that point, however much it receives.
+  const relay6 = makeRelay();
+  connect(relay6, "h");
+  connect(relay6, "j");
+  const id6 = createdId(relay6.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  relay6.handle({ kind: "join", connectionId: "j", id: id6, seats: 1 }, 0);
+  for (let period = 1; period <= 3; period++) {
+    relay6.handle({ kind: "heartbeat", connectionId: "h" }, period * DEFAULT_RELAY_LIMITS.heartbeatMs);
+    relay6.handle({ kind: "heartbeat", connectionId: "j" }, period * DEFAULT_RELAY_LIMITS.heartbeatMs);
+  }
+  check(
+    "W9 a joiner beating every period is kept",
+    relay6.tick(3 * DEFAULT_RELAY_LIMITS.heartbeatMs + DEFAULT_RELAY_LIMITS.heartbeatMs - 1).length === 0 &&
+      relay6.seatsOf(id6)?.join(",") === "0,1",
+    relay6.seatsOf(id6)?.join(","),
+  );
+  // Then the joiner stops while the host carries on beating: one period of silence and the joiner goes, the session
+  // and the host's own seat stay.
+  relay6.handle({ kind: "heartbeat", connectionId: "h" }, 4 * DEFAULT_RELAY_LIMITS.heartbeatMs);
+  const stopBeating = dropList(relay6.tick(4 * DEFAULT_RELAY_LIMITS.heartbeatMs + DEFAULT_RELAY_LIMITS.heartbeatMs - 1));
+  check(
+    "W9 the beating joiner is dropped once it stops",
+    stopBeating.some((d) => d.connection === "j" && d.reason === CONNECTION_IDLE_DROP_REASON),
+    JSON.stringify(stopBeating),
+  );
+  check("W9 the host outlives its silent joiner", relay6.seatsOf(id6)?.join(",") === "0", relay6.seatsOf(id6)?.join(","));
+
   // Any later event resets the idle clock, same as the rate window does.
   const relay3 = makeRelay();
   connect(relay3, "active");
@@ -660,7 +759,14 @@ function alphabetRandom(startIndex = 0): () => number {
     connect(relay, `${hostile}-j`);
     const joined = relay.handle({ kind: "join", connectionId: `${hostile}-j`, id, seats: 1 }, 1);
     check(`W10 connectionId "${hostile}" told joined`, frames(joined, hostile).some((f) => f.type === "joined"));
-    check(`W10 connectionId "${hostile}" closes cleanly`, relay.handle({ kind: "close", connectionId: hostile }, 2).length >= 0);
+    // The host's close must actually close: the joiner is told the session is closed, and the session is gone.
+    const closed = relay.handle({ kind: "close", connectionId: hostile }, 2);
+    check(
+      `W10 connectionId "${hostile}" close tells the joiner`,
+      frames(closed, `${hostile}-j`).some((f) => f.type === "sessionClosed" && f.reason === "The host left the session"),
+      JSON.stringify(frames(closed, `${hostile}-j`)),
+    );
+    check(`W10 connectionId "${hostile}" session gone after close`, relay.seatsOf(id) === undefined, String(relay.seatsOf(id)));
   }
 }
 

@@ -111,8 +111,11 @@ export const SESSION_UNAVAILABLE_REASON = "Could not create a session, try again
 export function sizeDropReason(limits: RelayLimits): string {
   return `message size limit: ${limits.maxMessageBytes} bytes`;
 }
+// The rate limit is a *fixed* window, not a sliding one: the window starts with the connection's first event and
+// holds [startMs, startMs + rateWindowMs), so a burst that straddles an edge can pass up to twice the limit. The
+// reason says "fixed window" rather than "N messages per M ms", which reads as a rate a client could be held to.
 export function rateDropReason(limits: RelayLimits): string {
-  return `rate limit: ${limits.rateMaxMessages} messages per ${limits.rateWindowMs} ms`;
+  return `rate limit: fixed window of ${limits.rateWindowMs} ms, at most ${limits.rateMaxMessages} messages`;
 }
 
 // ---- Events in, effects out ----
@@ -317,8 +320,11 @@ export class RelayCore {
   // The clock tick: closes every live session whose host has sent nothing for the heartbeat period, tells each of
   // its joiners once, and drops the silent host's own connection, which is still open (REQ-RELAY-6). A joiner that
   // has sent nothing for the heartbeat period is dropped too, its seats freed and the host told as for any other
-  // leave, so a half-open joiner socket cannot hold a seat while the host stays alive; every event counts as
-  // activity, a joiner's heartbeat included. Drop records past the grace period go with it, so the map stays
+  // leave, so a half-open joiner socket cannot hold a seat while the host stays alive.
+  // Only what a client *sends* counts as activity — a frame the relay forwards to a joiner is not activity, so a
+  // joiner that only ever receives is dropped after the heartbeat period just like one that sends nothing at all.
+  // Every client, joiners as well as the host, must therefore send its own heartbeat more often than heartbeatMs.
+  // Drop records past the grace period go with it, so the map stays
   // bounded even when a dropped connection's `close` never arrives. A connection with no session of its own —
   // connected but never created or joined one — has no other clock, so it is dropped here too once it has sent
   // nothing for the heartbeat period, rather than held in `connected` and `rateWindows` for as long as the relay
@@ -349,7 +355,12 @@ export class RelayCore {
           continue;
         }
       }
-      const lastSeenMs = this.lastSeenAt.get(connectionId)!;
+      // A connection can be in `connected` with no last-seen entry only if a future path adds one without going
+      // through `rateTrip`; then there is no record of when it was last seen, and asserting one exists would throw
+      // out of `tick` and take every other session's cleanup with it. Treat it as seen now and seed the entry, so
+      // the connection is held for one more heartbeat period and then expires like any other.
+      const lastSeenMs = this.lastSeenAt.get(connectionId) ?? nowMs;
+      this.lastSeenAt.set(connectionId, lastSeenMs);
       if (nowMs - lastSeenMs >= this.limits.heartbeatMs) {
         effects.push(...this.dropFor(connectionId, CONNECTION_IDLE_DROP_REASON, nowMs));
       }
@@ -640,7 +651,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "create",
     direction: "client to relay",
     fields: "connectionId, seats",
-    note: "The host asks for a session and claims its local seats (1 to 4). Answers with created; a drawn ID that a live session already holds is retried (REQ-RELAY-1). Every event from a connection counts against its rate limit, create included (REQ-RELAY-5). A random source that cannot draw a unique ID within the attempt limit answers with error instead of throwing.",
+    note: `The host asks for a session and claims its local seats (1 to 4). Answers with created, or with an \`error\` — never a \`refused\` — for a seat count outside 1 to 4 (${SEATS_REASON}), a connection already in a session (${IN_SESSION_REASON}), or a random source that cannot draw a unique ID within the attempt limit (${SESSION_UNAVAILABLE_REASON}) instead of throwing. A drawn ID that a live session already holds is retried (REQ-RELAY-1). Every event from a connection counts against its rate limit, create included (REQ-RELAY-5).`,
   },
   {
     type: "join",
@@ -658,7 +669,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "heartbeat",
     direction: "client to relay",
     fields: "connectionId",
-    note: "Keeps the session alive, and the joiner that sends it alive with it. The host must send one within the heartbeat period or the session closes; a joiner that sends nothing for the heartbeat period is dropped and its seats freed, the host told, so a half-open joiner socket cannot hold a seat (REQ-RELAY-6). Every heartbeat counts against the rate limit whether or not the connection is in a session (REQ-RELAY-5).",
+    note: `Keeps the session alive, and the joiner that sends it alive with it. Only what a client sends counts as activity, so the host must send one within the heartbeat period or the session closes, and a joiner that sends nothing for the heartbeat period is dropped and its seats freed, the host told, so a half-open joiner socket cannot hold a seat (REQ-RELAY-6). A joiner that only ever receives forwarded frames is dropped just the same: every client, joiners as well as the host, must send its own heartbeat more often than the heartbeat period. Every heartbeat counts against the rate limit whether or not the connection is in a session (REQ-RELAY-5).`,
   },
   {
     type: "close",
@@ -682,13 +693,13 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "refused",
     direction: "relay to client",
     fields: "reason",
-    note: `A join was refused: ${NO_SUCH_SESSION_REASON} (unknown, closed or near-miss ID), ${PARTY_FULL_REASON}, ${SEATS_REASON} or ${IN_SESSION_REASON}.`,
+    note: `Only a \`join\` is ever refused: ${NO_SUCH_SESSION_REASON} (unknown, closed or near-miss ID), ${PARTY_FULL_REASON}, ${SEATS_REASON} or ${IN_SESSION_REASON}. Every other bad request comes back as an \`error\`.`,
   },
   {
     type: "error",
     direction: "relay to client",
     fields: "reason",
-    note: `A host message named a seat that is not in its session, or one the host holds itself (${NO_SUCH_SEAT_REASON}), or a create came from a connection already in a session (${IN_SESSION_REASON}). Sent to the host only; the message goes to nobody (REQ-RELAY-4).`,
+    note: `A \`create\` with a seat count outside 1 to 4 (${SEATS_REASON}), a create from a connection already in a session (${IN_SESSION_REASON}), a create whose random source cannot draw a unique ID (${SESSION_UNAVAILABLE_REASON}), or a host message naming a seat that is not in its session or one the host holds itself (${NO_SUCH_SEAT_REASON}). Only a \`join\` is refused; every other bad request is an error to the client that made it, and a message to a bad seat goes to nobody (REQ-RELAY-4).`,
   },
   {
     type: "forward",
