@@ -3,6 +3,7 @@
 // committed file differs from what this would write (REQ-RELAY-8), as tests/controls.test.ts does for the controls.
 import {
   DEFAULT_RELAY_LIMITS,
+  DROP_GRACE_MS,
   HOST_SILENT_REASON,
   IN_SESSION_REASON,
   MAX_SEATS,
@@ -16,6 +17,7 @@ import {
   SESSION_ID_ALPHABET,
   SESSION_ID_LENGTH,
   SEATS_REASON,
+  UNKNOWN_EVENT_DROP_REASON,
   rateDropReason,
   sizeDropReason,
 } from "./core";
@@ -54,14 +56,15 @@ export function renderRelayDoc(): string {
     "",
     tableRow(["Drop reason", "When"]),
     tableRow(["---", "---"]),
-    tableRow([`\`${ORIGIN_DROP_REASON}\``, "A connection whose origin is not on the allowed list; an empty list refuses every origin. The refusal leaves nothing behind for that connection."]),
+    tableRow([`\`${ORIGIN_DROP_REASON}\``, "A connection whose origin is not on the allowed list; an empty list refuses every origin. Like every drop, the refused connection is forgotten when its `close` arrives or after the grace period below, whichever comes first."]),
     tableRow([`\`${NOT_CONNECTED_DROP_REASON}\``, "Any event but `close` from a connection whose `connect` was never accepted, so its origin was never checked."]),
+    tableRow([`\`${UNKNOWN_EVENT_DROP_REASON}\``, "An event whose `kind` the relay does not know, from an event that carries a string `connectionId`. \`handle\` always answers with an array of effects and never throws: an event that is not an object, or whose \`connectionId\` is not a string, is ignored with no effects."]),
     tableRow([`\`${sizeDropReason(limits)}\``, "A connection that sends a message over the size limit (default), or whose byte count is not a finite non-negative number, whether or not it is in a session."]),
     tableRow([`\`${rateDropReason(limits)}\``, "A connection that sends more than the rate in any window (default): every event counts, connect, create, join, message and heartbeat alike. A message at exactly the window's edge starts a new window."]),
     tableRow([`\`${SESSION_CLOSED_DROP_REASON}\``, "A joiner, dropped after it is told its session is closed."]),
     tableRow([`\`${HOST_SILENT_REASON}\``, "The host's own connection, when the clock ticks and finds it silent past the heartbeat period."]),
     "",
-    "A dropped connection is remembered until its `close` arrives, and every event from it in between returns nothing: a client that broke a limit cannot carry on in a fresh rate window, and a joiner told its session is closed cannot keep asking. Everything the relay held for it — its seats, its session link and its rate window — goes with the drop.",
+    `A dropped connection is remembered until its \`close\` arrives or ${DROP_GRACE_MS} ms have passed since the drop — the grace period, \`DROP_GRACE_MS\` — whichever comes first, and every event from it in between returns nothing: a client that broke a limit cannot carry on in a fresh rate window, and a joiner told its session is closed cannot keep asking. The grace period bounds the memory a drop pins when the socket that broke a limit never sends \`close\`: \`tick\` forgets records older than it, and afterwards the connection ID is treated as a brand new one, which can do nothing until it connects again. Everything the relay held for it — its seats, its session link and its rate window — goes with the drop.`,
     "",
     "## Limits",
     "",

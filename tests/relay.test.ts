@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   DEFAULT_RELAY_LIMITS,
+  DROP_GRACE_MS,
   NOT_CONNECTED_DROP_REASON,
   NO_SUCH_SEAT_REASON,
   ORIGIN_DROP_REASON,
@@ -14,6 +15,7 @@ import {
   type RelayLimits,
   SESSION_ID_ALPHABET,
   SESSION_ID_LENGTH,
+  UNKNOWN_EVENT_DROP_REASON,
   rateDropReason,
   sizeDropReason,
 } from "../src/relay/core";
@@ -452,6 +454,79 @@ function alphabetRandom(startIndex = 0): () => number {
     check(`W5 bytes ${String(bytes)} dropped for size`, out.length === 1 && out[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(out));
     check(`W5 bytes ${String(bytes)} frees its seats`, relay.seatsOf(id)?.join(",") === "0", relay.seatsOf(id)?.join(","));
   }
+}
+
+// A drop record must not grow without bound: `close` clears it at once, and once the clock is past the grace
+// period — on a tick or on the connection's next event — the record is forgotten and the ID treated as a brand
+// new connection, so a client whose socket never closes cannot pin memory for ever.
+{
+  check("W6 grace default 60000", DROP_GRACE_MS === 60000);
+  const relay = makeRelay();
+  connect(relay, "g");
+  const flood: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    flood.push(...relay.handle({ kind: "join", connectionId: "g", id: "ZZZZZZ", seats: 1 }, 0));
+  }
+  const drops = dropList(flood);
+  check("W6 flood dropped once", drops.length === 1 && drops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(drops));
+  check("W6 drop recorded", relay.isDropped("g"));
+  // Within the grace period the connection is ignored as before, and neither an event nor a tick forgets the record.
+  check("W6 event inside grace ignored", relay.handle({ kind: "join", connectionId: "g", id: "ZZZZZZ", seats: 1 }, DROP_GRACE_MS - 1).length === 0);
+  check("W6 tick inside grace keeps record", relay.tick(DROP_GRACE_MS - 1).length === 0 && relay.isDropped("g"));
+  // Past the grace period the record goes, and the ID is a new connection that can do nothing until it connects.
+  relay.tick(DROP_GRACE_MS);
+  check("W6 tick past grace forgets record", !relay.isDropped("g"));
+  const fresh = dropList(relay.handle({ kind: "create", connectionId: "g", seats: 1 }, DROP_GRACE_MS, () => 0.5));
+  check("W6 after grace a new connection", fresh.length === 1 && fresh[0].reason === NOT_CONNECTED_DROP_REASON, JSON.stringify(fresh));
+  check("W6 the new drop is recorded too", relay.isDropped("g"));
+
+  // A drop followed by `close` clears the record at once, wherever in the grace period the close lands.
+  const closer = makeRelay();
+  connect(closer, "c");
+  dropList(closer.handle({ kind: "message", connectionId: "c", bytes: DEFAULT_RELAY_LIMITS.maxMessageBytes + 1, payload: {} }, 0));
+  check("W6 size drop recorded", closer.isDropped("c"));
+  check("W6 close clears at once", closer.handle({ kind: "close", connectionId: "c" }, 1).length === 0 && !closer.isDropped("c"));
+
+  // Many refused-origin connections that never close: one tick past the grace period forgets them all.
+  const refused = makeRelay(["https://only.example"]);
+  const many: string[] = [];
+  for (let i = 0; i < 50; i++) {
+    const id = `x${i}`;
+    many.push(id);
+    dropList(refused.handle({ kind: "connect", connectionId: id, origin: "https://evil.example" }, 0));
+  }
+  check("W6 every refused origin recorded", many.every((id) => refused.isDropped(id)));
+  refused.tick(DROP_GRACE_MS - 1);
+  check("W6 kept inside the grace period", many.every((id) => refused.isDropped(id)));
+  refused.tick(DROP_GRACE_MS);
+  check("W6 all forgotten past the grace period", many.every((id) => !refused.isDropped(id)));
+}
+
+// The event itself is wire data: `handle` always answers with an array of effects and never throws. An event that
+// is not an object, or whose `connectionId` is not a string, has no connection to name and returns no effects; a
+// `kind` the relay does not know is dropped with the reason named.
+{
+  const relay = makeRelay();
+  connect(relay, "h");
+  const malformed: unknown[] = [null, undefined, "close", 42, ["connect"], { kind: "connect", connectionId: 42 }, {}, { connectionId: null }];
+  for (const event of malformed) {
+    const label = JSON.stringify(event) ?? String(event);
+    let out: RelayEffect[] | undefined;
+    let threw = false;
+    try {
+      out = relay.handle(event as unknown as RelayEvent, 0);
+    } catch {
+      threw = true;
+    }
+    check(`W7 ${label} returns no effects and does not throw`, !threw && Array.isArray(out) && out.length === 0, `threw=${threw}`);
+    check(`W7 ${label} touches nothing`, relay.hasConnection("h") && !relay.isDropped("h"));
+  }
+  const bogus = relay.handle({ kind: "bogus", connectionId: "h" } as unknown as RelayEvent, 1);
+  check("W7 unknown kind returns an array", Array.isArray(bogus), JSON.stringify(bogus));
+  const bogusDrops = dropList(bogus);
+  check("W7 unknown kind dropped", bogusDrops.length === 1 && bogusDrops[0].connection === "h" && bogusDrops[0].reason === UNKNOWN_EVENT_DROP_REASON, JSON.stringify(bogusDrops));
+  check("W7 unknown kind sends nothing", frames(bogus, "h").length === 0);
+  check("W7 ignored after the drop", relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 2).length === 0);
 }
 
 // REQ-RELAY-7: core does no I/O; imports nothing from node/ws/phaser/DOM; no clock/random/DOM globals.

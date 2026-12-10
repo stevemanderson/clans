@@ -84,7 +84,14 @@ export const ORIGIN_DROP_REASON = "origin not allowed";
 // A connection that sends anything but `close` before its `connect` has been accepted: its origin was never
 // checked, so nothing it asks for is processed.
 export const NOT_CONNECTED_DROP_REASON = "not connected";
+// An event whose `kind` the relay does not know: `handle` always answers with an array of effects and never throws,
+// so an unrecognised kind is dropped with this reason named rather than passed through or thrown at.
+export const UNKNOWN_EVENT_DROP_REASON = "Unknown event";
 export const SESSION_CLOSED_DROP_REASON = "session closed";
+// How long a drop record stands when the dropped connection's `close` never arrives. `tick`, and the connection's
+// next event, forget records older than this, so the memory a drop pins is bounded even for a client whose socket
+// never closes; within the grace period the connection is ignored as any dropped one is.
+export const DROP_GRACE_MS = 60000;
 export function sizeDropReason(limits: RelayLimits): string {
   return `message size limit: ${limits.maxMessageBytes} bytes`;
 }
@@ -103,6 +110,10 @@ export type RelayEvent =
   | { kind: "message"; connectionId: string; bytes: number; payload: unknown; seat?: number }
   | { kind: "heartbeat"; connectionId: string }
   | { kind: "close"; connectionId: string };
+
+// The six kinds `handle` knows. The event is untrusted wire data, so a `kind` outside this set is dropped with
+// UNKNOWN_EVENT_DROP_REASON instead of reaching the switch as something the relay cannot answer for.
+const RELAY_EVENT_KINDS = new Set<string>(["connect", "create", "join", "message", "heartbeat", "close"]);
 
 // The frames the relay sends. Game payloads ride untouched in `forward.payload`: the relay knows no game rules.
 export type RelayFrame =
@@ -178,10 +189,13 @@ export class RelayCore {
   // The connections whose `connect` was accepted, and whose origin was therefore checked. Nothing else may ask for
   // anything: the socket layer hands the core whatever a client sent, so a field of an event is untrusted.
   private readonly connected = new Set<string>();
-  // The connections the relay has dropped. A drop does not close the socket, so the record outlives the drop and
-  // lasts until that connection's `close`: without it a dropped client would simply get a fresh rate window and
-  // carry on from there.
-  private readonly dropped = new Set<string>();
+  // When each connection the relay has dropped was dropped. A drop does not close the socket, so the record
+  // outlives the drop: without it a dropped client would simply get a fresh rate window and carry on from there.
+  // The record is cleared at once by that connection's `close`, or once the clock is past the grace period
+  // (DROP_GRACE_MS) without one — checked on every event and on every tick — so a client whose socket never
+  // closes cannot pin memory for ever. After the grace period the ID is treated as a brand new connection: its
+  // accepted connect went with the drop, so it can do nothing until it connects again.
+  private readonly droppedAt = new Map<string, number>();
 
   constructor(config: RelayConfig) {
     validateRelayConfig(config);
@@ -189,35 +203,53 @@ export class RelayCore {
     this.allowedOrigins = new Set(config.allowedOrigins);
   }
 
-  // One connection event, the clock and the random source in; the effects out: what to send and whom to drop.
+  // One connection event, the clock and the random source in; the effects out: what to send and whom to drop. The
+  // event itself is untrusted wire data, so this always answers with an array of effects and never throws.
   handle(event: RelayEvent, nowMs: number, random: () => number): RelayEffect[] {
-    const { connectionId } = event;
+    // `kind` and `connectionId` are wire data too: an event that is not an object, or whose `connectionId` is not a
+    // string, has no connection to name and returns no effects.
+    const wire = event as unknown as { kind?: unknown; connectionId?: unknown } | null;
+    if (wire === null || typeof wire !== "object" || typeof wire.connectionId !== "string") {
+      return [];
+    }
+    const connectionId = wire.connectionId as string;
     if (event.kind === "close") {
-      // The connection is gone, so everything the relay remembered about it goes too. The dropped record is cleared
+      // The connection is gone, so everything the relay remembered about it goes too. The drop record is cleared
       // after the close is handled, not before: a host closing its own session is forgotten by that same close, and
       // clearing first would leave the record behind for an ID the socket layer may hand out again.
-      const effects = this.removeConnection(connectionId);
-      this.dropped.delete(connectionId);
+      const effects = this.removeConnection(connectionId, nowMs);
+      this.droppedAt.delete(connectionId);
       return effects;
     }
-    // A dropped connection is ignored, whatever it sends next, until its close arrives: it has already been told
-    // why, and letting it start over would undo the drop.
-    if (this.dropped.has(connectionId)) {
-      return [];
+    const droppedAt = this.droppedAt.get(connectionId);
+    if (droppedAt !== undefined) {
+      if (nowMs - droppedAt < DROP_GRACE_MS) {
+        // A dropped connection is ignored, whatever it sends next, until its close arrives or the grace period ends
+        // the record: it has already been told why, and letting it start over would undo the drop.
+        return [];
+      }
+      // The grace period passed without a close: the record goes, and the ID is treated as a brand new connection.
+      this.droppedAt.delete(connectionId);
+    }
+    // An event whose kind the relay does not know is dropped with the reason named, rather than answered with
+    // undefined: only the six known kinds reach the switch below.
+    const kind = wire.kind;
+    if (typeof kind !== "string" || !RELAY_EVENT_KINDS.has(kind)) {
+      return this.dropFor(connectionId, UNKNOWN_EVENT_DROP_REASON, nowMs);
     }
     // REQ-RELAY-5: every event a connection sends counts against its rate window, whatever it is and whether or not
     // it is in a session — a client that has joined nothing must not be able to guess IDs with join as fast as it
     // likes. `close` is the one event left out: it ends the connection, and a drop after it would say nothing.
     if (this.rateTrip(connectionId, nowMs)) {
-      return this.dropFor(connectionId, rateDropReason(this.limits));
+      return this.dropFor(connectionId, rateDropReason(this.limits), nowMs);
     }
     if (event.kind === "connect") {
-      return this.onConnect(event);
+      return this.onConnect(event, nowMs);
     }
     // Nothing else is processed from a connection that never completed `connect`: its origin was never checked, so
     // it has no standing to create, join, send or beat. It is dropped, with the limit that was skipped named.
     if (!this.connected.has(connectionId)) {
-      return this.dropFor(connectionId, NOT_CONNECTED_DROP_REASON);
+      return this.dropFor(connectionId, NOT_CONNECTED_DROP_REASON, nowMs);
     }
     switch (event.kind) {
       case "create":
@@ -232,12 +264,19 @@ export class RelayCore {
   }
 
   // The clock tick: closes every live session whose host has sent nothing for the heartbeat period, tells each of
-  // its joiners once, and drops the silent host's own connection, which is still open (REQ-RELAY-6).
+  // its joiners once, and drops the silent host's own connection, which is still open (REQ-RELAY-6). Drop records
+  // past the grace period go with it, so the map stays bounded even when a dropped connection's `close` never
+  // arrives.
   tick(nowMs: number): RelayEffect[] {
+    for (const [connectionId, droppedAtMs] of this.droppedAt) {
+      if (nowMs - droppedAtMs >= DROP_GRACE_MS) {
+        this.droppedAt.delete(connectionId);
+      }
+    }
     const effects: RelayEffect[] = [];
     for (const session of [...this.sessions.values()]) {
       if (nowMs - session.lastHostActivityMs >= this.limits.heartbeatMs) {
-        effects.push(...this.closeSession(session, HOST_SILENT_REASON, true));
+        effects.push(...this.closeSession(session, HOST_SILENT_REASON, true, nowMs));
       }
     }
     return effects;
@@ -251,21 +290,28 @@ export class RelayCore {
   }
 
   // Whether the relay holds anything for this connection: an accepted connect, a session, or an open rate window —
-  // nothing else. A connection the relay dropped is not in here: the record that ignores it is a different thing,
-  // and both go away on its `close`. Read-only, so tests and the socket layer can watch what a refused connection
-  // left behind.
+  // nothing else. A connection the relay dropped is not in here: the drop record that ignores it is a different
+  // thing (see isDropped), and both go away on its `close` or, for the record, when the grace period passes.
+  // Read-only, so tests and the socket layer can watch what a refused connection left behind.
   hasConnection(connectionId: string): boolean {
     return this.connected.has(connectionId) || this.sessionOf.has(connectionId) || this.rateWindows.has(connectionId);
   }
 
+  // Whether the relay still holds a drop record for this connection: it was dropped and neither its `close` nor the
+  // grace period (DROP_GRACE_MS) has cleared the record yet. Read-only, so tests and the socket layer can watch
+  // what a drop left behind and when it is forgotten.
+  isDropped(connectionId: string): boolean {
+    return this.droppedAt.has(connectionId);
+  }
+
   // REQ-RELAY-5: a connection from an origin not on the list is refused, and an empty list refuses every origin.
   // The origin is wire data too: anything that is not a string on the list is refused, null included.
-  private onConnect(event: Extract<RelayEvent, { kind: "connect" }>): RelayEffect[] {
+  private onConnect(event: Extract<RelayEvent, { kind: "connect" }>, nowMs: number): RelayEffect[] {
     const { origin, connectionId } = event;
     if (typeof origin !== "string" || !this.allowedOrigins.has(origin)) {
       // Built with dropFor so the rate window the event just opened goes with the drop: a connection refused here
       // must leave no state behind, or rateWindows grows with every refused connection for ever.
-      return this.dropFor(connectionId, ORIGIN_DROP_REASON);
+      return this.dropFor(connectionId, ORIGIN_DROP_REASON, nowMs);
     }
     this.connected.add(connectionId);
     return [];
@@ -344,7 +390,7 @@ export class RelayCore {
     // a size check that can be skipped is no check at all.
     const { bytes } = event;
     if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0 || bytes > this.limits.maxMessageBytes) {
-      return this.dropFor(event.connectionId, sizeDropReason(this.limits));
+      return this.dropFor(event.connectionId, sizeDropReason(this.limits), nowMs);
     }
     const session = this.sessionFor(event.connectionId);
     if (session === undefined) {
@@ -403,7 +449,7 @@ export class RelayCore {
   // Frees a connection and everything it holds: its rate window, its seats and the host told of them, or the whole
   // session when it is the host's connection (REQ-RELAY-6). The session is removed at once, so its ID is refused
   // from then on and a close that arrives twice closes the session once and tells each joiner once.
-  private removeConnection(connectionId: string): RelayEffect[] {
+  private removeConnection(connectionId: string, nowMs: number): RelayEffect[] {
     this.connected.delete(connectionId);
     this.rateWindows.delete(connectionId);
     const sessionId = this.sessionOf.get(connectionId);
@@ -413,7 +459,7 @@ export class RelayCore {
     const session = this.sessions.get(sessionId)!;
     if (session.hostConnection === connectionId) {
       // The host asked for this one: its connection is already gone, so there is nothing to drop.
-      return this.closeSession(session, HOST_LEFT_REASON, false);
+      return this.closeSession(session, HOST_LEFT_REASON, false, nowMs);
     }
     const freed: number[] = [];
     session.seats.forEach((seat, i) => {
@@ -430,7 +476,7 @@ export class RelayCore {
   // Closes a live session for good: out of the map, every joiner told once and dropped (REQ-RELAY-6). `dropHost`
   // is for a close the host did not ask for: its connection is still open, so it is dropped too, with the reason
   // the session closed for, instead of being left connected to a session the core has forgotten.
-  private closeSession(session: Session, reason: string, dropHost: boolean): RelayEffect[] {
+  private closeSession(session: Session, reason: string, dropHost: boolean, nowMs: number): RelayEffect[] {
     this.sessions.delete(session.id);
     const joiners = new Set<string>();
     for (const seat of session.seats) {
@@ -440,11 +486,11 @@ export class RelayCore {
     }
     const effects: RelayEffect[] = [];
     for (const connectionId of joiners) {
-      this.forget(connectionId);
+      this.forget(connectionId, nowMs);
       effects.push(send(connectionId, { type: "sessionClosed", reason }));
       effects.push({ kind: "drop", connection: connectionId, reason: SESSION_CLOSED_DROP_REASON });
     }
-    this.forget(session.hostConnection);
+    this.forget(session.hostConnection, nowMs);
     if (dropHost) {
       effects.push({ kind: "drop", connection: session.hostConnection, reason });
     }
@@ -452,19 +498,21 @@ export class RelayCore {
   }
 
   // A connection dropped for breaking a limit: what it held goes first, then the drop with the limit named, and the
-  // connection is recorded as dropped so that whatever it sends before its socket closes is ignored.
-  private dropFor(connectionId: string, reason: string): RelayEffect[] {
-    this.dropped.add(connectionId);
-    return [...this.removeConnection(connectionId), { kind: "drop", connection: connectionId, reason }];
+  // drop is recorded with the time it happened, so whatever the connection sends is ignored until its `close`
+  // arrives or the grace period (DROP_GRACE_MS) ends the record — whichever comes first.
+  private dropFor(connectionId: string, reason: string, nowMs: number): RelayEffect[] {
+    this.droppedAt.set(connectionId, nowMs);
+    return [...this.removeConnection(connectionId, nowMs), { kind: "drop", connection: connectionId, reason }];
   }
 
   // Drops everything the relay holds for a connection that is being dropped rather than closed: its session link,
-  // its rate window and its accepted connect. The dropped record is left alone — that is the point of a drop.
-  private forget(connectionId: string): void {
+  // its rate window and its accepted connect, and records the drop with the time it happened. The record is left
+  // standing until the connection's `close` clears it or the grace period passes — that is the point of a drop.
+  private forget(connectionId: string, nowMs: number): void {
     this.sessionOf.delete(connectionId);
     this.rateWindows.delete(connectionId);
     this.connected.delete(connectionId);
-    this.dropped.add(connectionId);
+    this.droppedAt.set(connectionId, nowMs);
   }
 }
 
