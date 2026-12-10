@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Release: bump the version in package.json, commit it, then build and push the web image tagged
-# with that version.
+# Release: bump the version in package.json, commit it, then build and push the web and relay
+# images, both tagged with that version.
 #
 #   scripts/release.sh <version> <name>     e.g.  scripts/release.sh 0.1.0 "the shop"
 #
@@ -64,5 +64,9 @@ echo "building and pushing $REGISTRY/web:$V"
 docker build -f Dockerfile.web -t "$REGISTRY/web:$V" .
 docker push "$REGISTRY/web:$V"
 
+echo "building and pushing $REGISTRY/relay:$V"
+docker build -f Dockerfile.relay -t "$REGISTRY/relay:$V" .
+docker push "$REGISTRY/relay:$V"
+
 echo
-echo "released $V: image pushed. Next: git push main, set local version = '$V' in arbres, build-app, sync."
+echo "released $V: web and relay images pushed. Next: git push main, set local version = '$V' in arbres, build-app, sync."
