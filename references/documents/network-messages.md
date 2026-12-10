@@ -59,3 +59,27 @@ A dropped connection is remembered until its `close` arrives or 60000 ms have pa
 | Heartbeat | 15000 ms | A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too. A connection that has gone silent this long is dropped the same way, in a session or out: a joiner's drop frees its seats and tells the host, so a half-open joiner socket cannot hold a seat. Only what a client sends counts as activity, so **every client — joiners as well as the host — must send its own heartbeat more often than this**, whether or not it is receiving frames. |
 | Seats | 4 per session | Counted across every browser in the session; a join over the cap is refused and changes nothing. |
 | Session ID | 6 characters from the alphabet above | Chosen only from the injected random source, unique among live sessions, a collision retried. |
+
+## Wire format
+
+The socket layer (`server/index.ts`, Network play 01b) speaks JSON text frames, one object each, on `PORT` (default 8092). The connection ID is assigned by the server for each socket and is never read from a frame: any `connectionId` a client sends is ignored. A client sends only these four frames, and any other field is ignored:
+
+| Client frame | Becomes the event | Notes |
+| --- | --- | --- |
+| `{"type":"create","seats":n}` | `create` | The host asks for a session. |
+| `{"type":"join","id":s,"seats":n}` | `join` | A joiner asks to join session `id`. |
+| `{"type":"message","payload":…,"seat":n}` | `message` | `seat` is the host's, naming the seat the payload goes to. `bytes` is the raw frame's size, measured before it is parsed. |
+| `{"type":"heartbeat"}` | `heartbeat` | Every client sends one more often than the heartbeat period. |
+
+The `connect` event is made by the server when the socket opens, from the request's `Origin` header (`null` when there is none), and `close` when the socket closes or errors. A client cannot send either. The relay's frames (`created`, `joined`, `refused`, `error`, `forward`, `seatFreed`, `sessionClosed`) are sent as JSON exactly as in the table above.
+
+A connection whose unsent backlog passes 262144 bytes, because its peer has stopped reading, is dropped with the reason `send backlog` instead of buffered. A binary frame, a frame that is not a JSON object and a `type` outside the four are dropped with the reason `bad frame`. Every drop closes the socket with code 1008 and the reason, cut to 123 bytes, and terminates it if it has not closed after one second. A frame over the hard ceiling of 65536 bytes is never buffered: the socket is closed with code 1009. A frame over the core's size limit and under the ceiling is dropped by the socket layer with the core's size reason. The limit applies to every frame, because create, join and heartbeat frames carry client-controlled fields too, not only `message`.
+
+| Environment variable | Default | Rule |
+| --- | --- | --- |
+| `PORT` | 8092 | The port to listen on. |
+| `ALLOWED_ORIGINS` | empty | A comma-separated list of origins, each `scheme://host[:port]` with no path and no trailing slash (`null` and `*` are refused). Empty or unset refuses every origin; a bad entry stops the start. |
+| `MAX_CONNECTIONS` | 200 | Open sockets at most. An upgrade over it is refused with HTTP 503. |
+| `TICK_MS` | 1000 | How often the core's clock is ticked, with the real clock. |
+
+Plain HTTP `GET /healthz` answers 200 `ok`; any other plain HTTP request is 404. The log has a line per connect, drop and close with the connection ID and the drop reason, and never a payload, a session ID or an origin.

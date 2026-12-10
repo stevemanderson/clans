@@ -9,6 +9,7 @@ Each series is built one slice at a time, in the order listed.
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Network play](network-play.md) — series overview: a host starts a session and shares its ID, up to four seats join from other browsers, and the host's browser owns the game · draft
 - [Network play 01: The relay](network-play-01-relay.md) — the relay service: sessions with an ID, join by ID, the four-seat cap, limits, and a test client · draft
+- [Network play 01b: Relay sockets](network-play-01b-relay-sockets.md) — the relay's rules behind a WebSocket service and its own image, with the game untouched · draft
 - [Network play 02: Host, join and the lobby](network-play-02-host-join-lobby.md) — Host and Join on the start screen, and remote seats in the lobby with clan select · draft
 - [Network play 03: Controls over the wire](network-play-03-controls-over-the-wire.md) — a joiner's controls sent to the host, validated, and read as a device · draft
 - [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft

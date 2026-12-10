@@ -41,6 +41,8 @@ try {
     format: "esm",
     outdir: outDir,
     logLevel: "warning",
+    // A suite that imports a CommonJS package such as ws needs require() in an ES module.
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   });
 } catch {
   // esbuild has already printed what it could not build.

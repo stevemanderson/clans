@@ -5,3 +5,4 @@ dist/
 tests/.build/
 scripts/.build/
 maps/*.tiled-session
+server/.build/

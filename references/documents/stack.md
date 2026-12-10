@@ -63,7 +63,8 @@ The game runs at `clans.arbres.home` (home network only) from the `clans` namesp
 - `src/config/`: shared constants with no Phaser import, such as the Academy map size (`map.ts`), the whelp's spawn and stats (`whelp.ts`) and the obstacle layout (`training-ground.ts`).
 - `src/state/`: game state with no Phaser import, such as the whelp's stats (`whelpStats.ts`).
 - `src/entities/`: Phaser objects that show game state, such as the whelp (`Whelp.ts`) and the obstacles (`Obstacles.ts`).
-- `src/relay/`: the relay's rules with no I/O (`core.ts`), the rules-only part of Network play 01: sessions by ID, seats and message routing. A later slice puts WebSockets in front of it.
+- `src/relay/`: the relay's rules with no I/O (`core.ts`), the rules-only part of Network play 01: sessions by ID, seats and message routing.
+- `server/`: the relay as a WebSocket service (`index.ts`, with its constants in `wire.ts`), Network play 01b. `npm run relay:build` bundles it with the core and `ws` into `server/.build/relay.mjs`, and `Dockerfile.relay` ships that file. Config is `PORT`, `ALLOWED_ORIGINS`, `MAX_CONNECTIONS` and `TICK_MS`; the wire is in `network-messages.md`.
 - `tests/`: checks for the pure state rules, run by `npm test`.
 
 ## Decisions to keep

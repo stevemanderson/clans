@@ -24,6 +24,17 @@ import {
   rateDropReason,
   sizeDropReason,
 } from "./core";
+import {
+  BAD_FRAME_REASON,
+  DEFAULT_MAX_CONNECTIONS,
+  DEFAULT_PORT,
+  DEFAULT_TICK_MS,
+  DROP_CLOSE_CODE,
+  MAX_BUFFERED_BYTES,
+  MAX_PAYLOAD_BYTES,
+  SEND_BACKLOG_REASON,
+  TOO_BIG_CLOSE_CODE,
+} from "../../server/wire";
 
 function tableRow(cells: readonly string[]): string {
   return `| ${cells.join(" | ")} |`;
@@ -81,6 +92,30 @@ export function renderRelayDoc(): string {
     tableRow(["Heartbeat", `${limits.heartbeatMs} ms`, "A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too. A connection that has gone silent this long is dropped the same way, in a session or out: a joiner's drop frees its seats and tells the host, so a half-open joiner socket cannot hold a seat. Only what a client sends counts as activity, so **every client — joiners as well as the host — must send its own heartbeat more often than this**, whether or not it is receiving frames."]),
     tableRow(["Seats", `${MAX_SEATS} per session`, "Counted across every browser in the session; a join over the cap is refused and changes nothing."]),
     tableRow(["Session ID", `${SESSION_ID_LENGTH} characters from the alphabet above`, "Chosen only from the injected random source, unique among live sessions, a collision retried."]),
+    "",
+    "## Wire format",
+    "",
+    `The socket layer (\`server/index.ts\`, Network play 01b) speaks JSON text frames, one object each, on \`PORT\` (default ${DEFAULT_PORT}). The connection ID is assigned by the server for each socket and is never read from a frame: any \`connectionId\` a client sends is ignored. A client sends only these four frames, and any other field is ignored:`,
+    "",
+    tableRow(["Client frame", "Becomes the event", "Notes"]),
+    tableRow(["---", "---", "---"]),
+    tableRow(["`{\"type\":\"create\",\"seats\":n}`", "`create`", "The host asks for a session."]),
+    tableRow(["`{\"type\":\"join\",\"id\":s,\"seats\":n}`", "`join`", "A joiner asks to join session `id`."]),
+    tableRow(["`{\"type\":\"message\",\"payload\":…,\"seat\":n}`", "`message`", "`seat` is the host's, naming the seat the payload goes to. `bytes` is the raw frame's size, measured before it is parsed."]),
+    tableRow(["`{\"type\":\"heartbeat\"}`", "`heartbeat`", "Every client sends one more often than the heartbeat period."]),
+    "",
+    "The `connect` event is made by the server when the socket opens, from the request's `Origin` header (`null` when there is none), and `close` when the socket closes or errors. A client cannot send either. The relay's frames (`created`, `joined`, `refused`, `error`, `forward`, `seatFreed`, `sessionClosed`) are sent as JSON exactly as in the table above.",
+    "",
+    `A connection whose unsent backlog passes ${MAX_BUFFERED_BYTES} bytes, because its peer has stopped reading, is dropped with the reason \`${SEND_BACKLOG_REASON}\` instead of buffered. A binary frame, a frame that is not a JSON object and a \`type\` outside the four are dropped with the reason \`${BAD_FRAME_REASON}\`. Every drop closes the socket with code ${DROP_CLOSE_CODE} and the reason, cut to 123 bytes, and terminates it if it has not closed after one second. A frame over the hard ceiling of ${MAX_PAYLOAD_BYTES} bytes is never buffered: the socket is closed with code ${TOO_BIG_CLOSE_CODE}. A frame over the core's size limit and under the ceiling is dropped by the socket layer with the core's size reason. The limit applies to every frame, because create, join and heartbeat frames carry client-controlled fields too, not only \`message\`.`,
+    "",
+    tableRow(["Environment variable", "Default", "Rule"]),
+    tableRow(["---", "---", "---"]),
+    tableRow(["`PORT`", `${DEFAULT_PORT}`, "The port to listen on."]),
+    tableRow(["`ALLOWED_ORIGINS`", "empty", "A comma-separated list of origins, each `scheme://host[:port]` with no path and no trailing slash (`null` and `*` are refused). Empty or unset refuses every origin; a bad entry stops the start."]),
+    tableRow(["`MAX_CONNECTIONS`", `${DEFAULT_MAX_CONNECTIONS}`, "Open sockets at most. An upgrade over it is refused with HTTP 503."]),
+    tableRow(["`TICK_MS`", `${DEFAULT_TICK_MS}`, "How often the core's clock is ticked, with the real clock."]),
+    "",
+    "Plain HTTP `GET /healthz` answers 200 `ok`; any other plain HTTP request is 404. The log has a line per connect, drop and close with the connection ID and the drop reason, and never a payload, a session ID or an origin.",
   ];
   return lines.join("\n");
 }

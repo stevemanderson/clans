@@ -1,0 +1,16 @@
+# The relay service (Network play 01b): WebSockets in front of src/relay/core.ts, bundled with ws into one file.
+# The build stage runs the tests and the typecheck, so an image is never pushed from a red tree.
+FROM docker.io/library/node:22.23.5-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm test && npm run relay:build
+
+FROM docker.io/library/node:22.23.5-alpine
+WORKDIR /srv
+COPY --from=build /app/server/.build/relay.mjs ./relay.mjs
+USER 1000:1000
+ENV PORT=8092
+EXPOSE 8092
+CMD ["node", "relay.mjs"]
