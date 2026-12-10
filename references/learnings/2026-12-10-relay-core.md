@@ -19,4 +19,4 @@
 
 **Files changed:** `src/relay/core.ts` (the rules and the message tables), `src/relay/relay-doc.ts` and `scripts/relay-doc.ts` (the generator), `tests/relay.test.ts` (all eight REQs, fake clock and random), `package.json` (`relay:doc`), `references/documents/network-messages.md` and its INDEX line, `docs/prds/relay-core.md` moved to completed.
 
-**Links:** [Relay core PRD](../../docs/prds/completed/relay-core.md), [Network play 01](../../docs/prds/network-play-01-relay.md), [Network messages reference](../documents/network-messages.md)
+**Links:** [Relay core PRD](../../docs/prds/completed/relay-core.md), [Network play 01](../../docs/prds/completed/network-play-01-relay.md), [Network messages reference](../documents/network-messages.md)

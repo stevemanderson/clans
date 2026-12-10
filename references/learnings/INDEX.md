@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Relay sockets](2026-12-10-relay-sockets.md) — the core behind WebSockets as its own bundled image: size limit on every frame, an error listener on refused upgrades, a backlog drop, and fail-closed config · relay, websocket, esbuild, security, docker
 - [Relay core](2026-12-10-relay-core.md) — events in, effects out: sessions by ID, four seats, host-and-joiner routing and the limits as pure rules over an injected clock and random source, with the network-messages reference generated and staleness-checked · relay, network, sessions, seats, docs, test
 - [Skill tree 04: Passive nodes](2026-12-09-skill-tree-04-passives.md) — passives merged into the clan's attributes so no rule changed, stat bonuses held on the stats and never saved, the same kind adds · skill-tree, passives, stat-bonus
 - [Skill tree 03: Upgrade nodes](2026-12-09-skill-tree-03-upgrades.md) — a node union with the upgrade's skill called `target`, one skillDefFor() the scene rebuilds on menu close, add-only changes checked alone and together · skill-tree, upgrades, skills
