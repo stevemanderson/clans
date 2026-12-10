@@ -7,47 +7,48 @@ The relay's rules with no sockets, the rules-only part of [Network play 01](../.
 ## Sessions and seats
 
 - A session ID is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no I, L, O, 0 or 1), drawn from the injected random source and unique among live sessions; a collision is retried.
-- A session holds at most 4 seats in total. The host claims its local seats when it creates the session and each joiner claims its seats when it joins (1 to 4 each). A join that would pass 4 is refused with `The party is full` and changes nothing; the first of two racing joiners gets the last seat.
-- A host message goes to the named seat's connection. A joiner's message goes only to the host, tagged with the joiner's first seat. A joiner never reaches another joiner or another session, whatever fields its message carries.
-- A session closes when its host's connection closes or the host sends nothing for 15000 ms. Every joiner is told with `sessionClosed` and dropped, and the ID is then refused as an unknown one.
+- A session holds at most 4 seats in total. The host claims its local seats when it creates the session and each joiner claims its seats when it joins (1 to 4 each). A join that would pass 4 is refused with `The party is full` and changes nothing; the first of two racing joiners gets the last seat. The seat count is checked before the ID is looked up, so a refusal never depends on whether the ID is live.
+- A host message goes to the named seat's connection, which must be a seat held by another connection — a seat the host holds itself is refused like any other seat it cannot send to. A joiner's message goes only to the host, tagged with the joiner's first seat. A joiner never reaches another joiner or another session, whatever fields its message carries.
+- A session closes when its host's connection closes or the host sends nothing for 15000 ms. Every joiner is told with `sessionClosed` and dropped, and the ID is then refused as an unknown one. A session closed for a silent host drops that host's connection too, since it is still open.
 
 ## Messages
 
 | Direction | Type | Fields | Notes |
 | --- | --- | --- | --- |
-| client to relay | `connect` | connectionId, origin | A connection arrives from an origin. An origin not on the allowed list is dropped at once, and an empty list drops every origin (REQ-RELAY-5). |
-| client to relay | `create` | connectionId, seats | The host asks for a session and claims its local seats (1 to 4). Answers with created; a drawn ID that a live session already holds is retried (REQ-RELAY-1). |
-| client to relay | `join` | connectionId, id, seats | A joiner asks to join the session id and claims its seats (1 to 4). Answers with joined, or refused (REQ-RELAY-2, REQ-RELAY-3). |
-| client to relay | `message` | connectionId, bytes, payload, seat (host only) | A game payload, forwarded untouched. The host names the seat the payload goes to; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). bytes is the frame size the size limit checks. |
-| client to relay | `heartbeat` | connectionId | Keeps the session alive. The host must send one within the heartbeat period; a joiner's heartbeat only keeps its own connection within the rate limit (REQ-RELAY-5, REQ-RELAY-6). |
+| client to relay | `connect` | connectionId, origin | A connection arrives from an origin. An origin not on the allowed list is dropped at once, and an empty list drops every origin (REQ-RELAY-5). It counts against the rate limit like every other event. |
+| client to relay | `create` | connectionId, seats | The host asks for a session and claims its local seats (1 to 4). Answers with created; a drawn ID that a live session already holds is retried (REQ-RELAY-1). Every event from a connection counts against its rate limit, create included (REQ-RELAY-5). |
+| client to relay | `join` | connectionId, id, seats | A joiner asks to join the session id and claims its seats (1 to 4). Answers with joined, or refused (REQ-RELAY-2, REQ-RELAY-3). The seat count is checked before the ID is looked up, so a refusal never depends on whether the ID is live. |
+| client to relay | `message` | connectionId, bytes, payload, seat (host only) | A game payload, forwarded untouched. The host names the seat the payload goes to, which must be a seat held by another connection; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). bytes is the frame size the size limit checks, session or not. |
+| client to relay | `heartbeat` | connectionId | Keeps the session alive. The host must send one within the heartbeat period; a joiner's heartbeat does nothing but stay counted, since every connection is rate limited whether or not it is in a session (REQ-RELAY-5, REQ-RELAY-6). |
 | client to relay | `close` | connectionId | The connection is gone. A joiner's seats are freed and the host is told with seatFreed; the host's closes the session (REQ-RELAY-6). |
 | relay to client | `created` | id, seats | To the host: the session ID and the seats the host holds. |
 | relay to client | `joined` | seats | To the host and to the joiner: the seats the joiner took (REQ-RELAY-2). |
 | relay to client | `refused` | reason | A join was refused: No such session (unknown, closed or near-miss ID), The party is full, Seats must be 1 to 4 or Already in a session. |
-| relay to client | `error` | reason | A host message named a seat that is not in its session (No such seat), or a create came from a connection already in a session (Already in a session). Sent to the host only; the message goes to nobody (REQ-RELAY-4). |
+| relay to client | `error` | reason | A host message named a seat that is not in its session, or one the host holds itself (No such seat), or a create came from a connection already in a session (Already in a session). Sent to the host only; the message goes to nobody (REQ-RELAY-4). |
 | relay to client | `forward` | fromSeat, toSeat, payload | A forwarded payload, untouched. fromSeat tags a joiner's message to the host with the joiner's first seat; toSeat names the joiner's seat for a host message (REQ-RELAY-4). |
 | relay to client | `seatFreed` | seats | A joiner left or was dropped and its seats are free. Sent to the host (REQ-RELAY-6). |
-| relay to client | `sessionClosed` | reason | The session is closed (The host left the session or The host stopped sending heartbeats). Sent to every joiner, who is dropped after it (REQ-RELAY-6). |
+| relay to client | `sessionClosed` | reason | The session is closed (The host left the session or The host stopped sending heartbeats). Sent to every joiner, who is dropped after it. A session closed for a silent host drops that host's connection too, with The host stopped sending heartbeats (REQ-RELAY-6). |
 
 ## Refusals, errors and drops
 
-A join with an unknown ID, a closed session's ID or one one character off a live one is refused with exactly `No such session`, so a near miss never reveals that a similar session exists. A join over the seat cap is refused with `The party is full`. A seat count outside 1 to 4 is refused with `Seats must be 1 to 4`, and a connection already in a session that tries to create or join again with `Already in a session`. A host message naming a seat that is not in its own session is an `error` (`No such seat`) to the host only, and goes to nobody.
+A join with an unknown ID, a closed session's ID or one one character off a live one is refused with exactly `No such session`, so a near miss never reveals that a similar session exists. A join over the seat cap is refused with `The party is full`. A seat count outside 1 to 4 is refused with `Seats must be 1 to 4` before the ID is looked up, so the same bad count gets the same answer for a live, an unknown and a near-miss ID; a connection already in a session that tries to create or join again is refused with `Already in a session`. A host message naming a seat that is not in its own session, or one the host holds itself, is an `error` (`No such seat`) to the host only, and goes to nobody.
 
 A connection that breaks a limit is dropped with the limit it broke named in the drop reason:
 
 | Drop reason | When |
 | --- | --- |
 | `origin not allowed` | A connection whose origin is not on the allowed list; an empty list refuses every origin. |
-| `message size limit: 4096 bytes` | A connection that sends a message over the size limit (default). |
-| `rate limit: 60 messages per 1000 ms` | A connection that sends more than the rate in any window (default). A message at exactly the window's edge starts a new window. |
+| `message size limit: 4096 bytes` | A connection that sends a message over the size limit (default), whether or not it is in a session. |
+| `rate limit: 60 messages per 1000 ms` | A connection that sends more than the rate in any window (default): every event counts, connect, create, join, message and heartbeat alike. A message at exactly the window's edge starts a new window. |
 | `session closed` | A joiner, dropped after it is told its session is closed. |
+| `The host stopped sending heartbeats` | The host's own connection, when the clock ticks and finds it silent past the heartbeat period. |
 
 ## Limits
 
 | Limit | Default | Rule |
 | --- | --- | --- |
-| Maximum message size | 4096 bytes | A connection that sends a message over this is dropped, with the limit named in the drop reason. |
-| Rate | 60 messages per 1000 ms | A connection that sends more in any window is dropped, with the limit named. A message at exactly the window's edge starts a new window. |
-| Heartbeat | 15000 ms | A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped. |
+| Maximum message size | 4096 bytes | A connection that sends a message over this is dropped, with the limit named in the drop reason, session or no session. |
+| Rate | 60 messages per 1000 ms | Every event a connection sends counts against it, in or out of a session, and a connection that goes over is dropped with the limit named. A message at exactly the window's edge starts a new window. |
+| Heartbeat | 15000 ms | A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too. |
 | Seats | 4 per session | Counted across every browser in the session; a join over the cap is refused and changes nothing. |
 | Session ID | 6 characters from the alphabet above | Chosen only from the injected random source, unique among live sessions, a collision retried. |

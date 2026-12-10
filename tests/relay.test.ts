@@ -97,6 +97,16 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R2 near-miss hides live session", relay.seatsOf(id)?.join(",") === "0,1");
   relay.handle({ kind: "close", connectionId: "h" }, 4);
   check("R2 closed id", refusal(relay.handle({ kind: "join", connectionId: "z", id, seats: 1 }, 5), "z") === "No such session");
+  // A refusal that depends on the seat count must not depend on the ID either, or a bad count would confirm a live one.
+  const leak = makeRelay();
+  const idL = createdId(leak.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  const nearL = idL.slice(0, 5) + (idL[5] === "A" ? "B" : "A");
+  const liveAnswer = refusal(leak.handle({ kind: "join", connectionId: "x", id: idL, seats: 0 }, 1), "x");
+  const unknownAnswer = refusal(leak.handle({ kind: "join", connectionId: "y", id: "ZZZZZZ", seats: 0 }, 2), "y");
+  const nearAnswer = refusal(leak.handle({ kind: "join", connectionId: "z", id: nearL, seats: 0 }, 3), "z");
+  check("R2 bad seat count same answer everywhere", liveAnswer === unknownAnswer && unknownAnswer === nearAnswer && liveAnswer === "Seats must be 1 to 4", `${liveAnswer}/${unknownAnswer}/${nearAnswer}`);
+  check("R2 five seats same answer everywhere", refusal(leak.handle({ kind: "join", connectionId: "x2", id: idL, seats: 5 }, 4), "x2") === refusal(leak.handle({ kind: "join", connectionId: "y2", id: "ZZZZZZ", seats: 5 }, 5), "y2"));
+  check("R2 refused joins change nothing", leak.seatsOf(idL)?.join(",") === "0", leak.seatsOf(idL)?.join(","));
 }
 
 // REQ-RELAY-3: at most 4 seats; host claims local seats at create; join passing four refused and changes nothing; race gives last seat to first caller.
@@ -138,6 +148,14 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R4 free seat error to host only", errorReason(freeSeat, "h") === "No such seat" && frames(freeSeat, "j1").length === 0 && frames(freeSeat, "h2").length === 0 && frames(freeSeat, "k1").length === 0);
   check("R4 out-of-range seat error", errorReason(relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {}, seat: 9 }, 8), "h") === "No such seat");
   check("R4 no seat error", errorReason(relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {} }, 9), "h") === "No such seat");
+  // A seat the host holds itself is not a destination: the payload would only come back to its sender.
+  const own = makeRelay();
+  const idO = createdId(own.handle({ kind: "create", connectionId: "h", seats: 3 }, 0, alphabetRandom()));
+  own.handle({ kind: "join", connectionId: "j1", id: idO, seats: 1 }, 1);
+  const echo = own.handle({ kind: "message", connectionId: "h", bytes: 10, payload: { echo: true }, seat: 2 }, 2);
+  check("R4 host's own seat refused", errorReason(echo, "h") === "No such seat" && frames(echo, "h").every((f) => f.type === "error"));
+  check("R4 host's own seat reaches nobody", frames(echo, "j1").length === 0);
+  check("R4 joiner seat still reachable", frames(own.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {}, seat: 3 }, 3), "j1").length === 1);
 }
 
 // REQ-RELAY-5: size, rate and origin limits; drop names the limit; empty origin list refuses all; window edge starts new window.
@@ -162,19 +180,68 @@ function alphabetRandom(startIndex = 0): () => number {
 
   const flood = makeRelay();
   const idf = createdId(flood.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  // Every event counts, the join included, so 59 messages fill a window of 60 (REQ-RELAY-5).
   flood.handle({ kind: "join", connectionId: "j", id: idf, seats: 1 }, 0);
   let flooded = 0;
-  for (let i = 0; i < 60; i++) flooded += dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0)).length;
-  check("R5 60 in window pass", flooded === 0);
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 1; i++) flooded += dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0)).length;
+  check("R5 60 events in window pass", flooded === 0);
   const over = dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: 60 }, 999));
-  check("R5 61st drop names rate limit", over.length === 1 && over[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
+  check("R5 61st event drop names rate limit", over.length === 1 && over[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
 
   const edge = makeRelay();
   const ide = createdId(edge.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   edge.handle({ kind: "join", connectionId: "j", id: ide, seats: 1 }, 0);
-  for (let i = 0; i < 60; i++) edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0);
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 1; i++) edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0);
   const atEdge = edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: 60 }, 1000);
   check("R5 window edge starts new window", dropList(atEdge).length === 0 && frames(atEdge, "h").length === 1);
+}
+
+// REQ-RELAY-5 again: the limits reach every connection, not only the ones that have joined a session.
+{
+  // A client guessing IDs: join is refused every time and still counts, so a flood of them is dropped.
+  const guesser = makeRelay();
+  let guessed: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    guessed = guesser.handle({ kind: "join", connectionId: "g", id: "AAAAAA", seats: 1 }, 0);
+  }
+  const gDrops = dropList(guessed);
+  check("R5 join flood dropped with rate reason", gDrops.length === 1 && gDrops[0].connection === "g" && gDrops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(gDrops));
+
+  // A connection in no session at all: its messages are still limited, and dropped for the rate.
+  const silent = makeRelay();
+  let loose: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    loose = silent.handle({ kind: "message", connectionId: "n", bytes: 1, payload: i }, 0);
+  }
+  const nDrops = dropList(loose);
+  check("R5 sessionless message flood dropped", nDrops.length === 1 && nDrops[0].connection === "n" && nDrops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(nDrops));
+
+  // create and heartbeat are limited too.
+  const maker = makeRelay();
+  let made: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    made = maker.handle({ kind: "create", connectionId: "c", seats: 1 }, 0, () => 0.5);
+  }
+  check("R5 create flood dropped", dropList(made).length === 1 && dropList(made)[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
+  const beater = makeRelay();
+  let beaten: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    beaten = beater.handle({ kind: "heartbeat", connectionId: "b" }, 0);
+  }
+  check("R5 sessionless heartbeat flood dropped", dropList(beaten).length === 1 && dropList(beaten)[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
+
+  // The size limit reaches a message from a connection in no session.
+  const big = dropList(makeRelay().handle({ kind: "message", connectionId: "n", bytes: 4097, payload: {} }, 0));
+  check("R5 oversized sessionless message dropped", big.length === 1 && big[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(big));
+
+  // A limit given as undefined keeps its default rather than switching itself off.
+  const undef = new RelayCore({ allowedOrigins: [ORIGIN], limits: { maxMessageBytes: undefined, heartbeatMs: undefined } });
+  const idU = createdId(undef.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  undef.handle({ kind: "join", connectionId: "j", id: idU, seats: 1 }, 0);
+  check("R5 undefined limit not over size", dropList(undef.handle({ kind: "message", connectionId: "j", bytes: DEFAULT_RELAY_LIMITS.maxMessageBytes, payload: {} }, 1)).length === 0);
+  const bigU = dropList(undef.handle({ kind: "message", connectionId: "j", bytes: DEFAULT_RELAY_LIMITS.maxMessageBytes + 1, payload: {} }, 2));
+  check("R5 undefined limit keeps default size", bigU.length === 1 && bigU[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(bigU));
+  check("R5 undefined heartbeat keeps default", undef.tick(DEFAULT_RELAY_LIMITS.heartbeatMs).length > 0);
 }
 
 // REQ-RELAY-6: close on host connection close or host silence past heartbeat; joiners told and dropped; ID then refused; joiner leaving frees seats and tells host.
@@ -187,6 +254,7 @@ function alphabetRandom(startIndex = 0): () => number {
   const closed = relay.handle({ kind: "close", connectionId: "h" }, 3);
   check("R6 joiners told closed", ["j1", "j2"].every((to) => frames(closed, to).some((f) => f.type === "sessionClosed" && f.reason === "The host left the session")));
   check("R6 joiners dropped", ["j1", "j2"].every((to) => dropList(closed).some((d) => d.connection === to && d.reason === "session closed")));
+  check("R6 host close drops nothing", !dropList(closed).some((d) => d.connection === "h"));
   check("R6 closes once", relay.handle({ kind: "close", connectionId: "h" }, 4).length === 0);
   check("R6 joiner close after close quiet", relay.handle({ kind: "close", connectionId: "j1" }, 5).length === 0);
   check("R6 id refused after close", refusal(relay.handle({ kind: "join", connectionId: "j3", id, seats: 1 }, 6), "j3") === "No such session");
@@ -207,6 +275,9 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R6 open just before heartbeat", silent.tick(14999).length === 0);
   const bySilence = silent.tick(15000);
   check("R6 silence past heartbeat closes", frames(bySilence, "j1").some((f) => f.type === "sessionClosed" && f.reason === "The host stopped sending heartbeats") && dropList(bySilence).some((d) => d.connection === "j1"));
+  // The silent host is still connected, so its connection is dropped too rather than left pointing at a session the core has forgotten.
+  const hostDrop = dropList(bySilence).find((d) => d.connection === "h");
+  check("R6 silent host dropped", hostDrop !== undefined && hostDrop.reason === "The host stopped sending heartbeats", JSON.stringify(dropList(bySilence)));
   check("R6 heartbeat default 15000", DEFAULT_RELAY_LIMITS.heartbeatMs === 15000);
 
   const beating = makeRelay();
