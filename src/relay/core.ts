@@ -2,7 +2,7 @@
 // Plain data in, plain data out (REQ-RELAY-7): every effect — a send, a drop — comes back as data, time and
 // randomness come in as arguments, and nothing here does any I/O or imports node, ws, phaser or the DOM. A later
 // slice puts WebSockets in front of this file; the plan is in docs/prds/network-play.md and
-// docs/prds/network-play-01-relay.md. The message and limit tables at the bottom are what `npm run relay:doc`
+// docs/prds/completed/network-play-01-relay.md. The message and limit tables at the bottom are what `npm run relay:doc`
 // renders into references/documents/network-messages.md.
 
 // ---- Sessions and seats ----

@@ -12,7 +12,7 @@ The start screen offers Same screen, Host a session and Join a session. Hosting 
 - **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
 
 ### Product Fit
-The second slice of [Network play](network-play.md). It uses the relay from [The relay](network-play-01-relay.md) and the lobby that exists.
+The second slice of [Network play](network-play.md). It uses the relay from [The relay](completed/network-play-01-relay.md) and the lobby that exists.
 
 ### User Journeys Affected
 A new step before the lobby, and remote seats in it. See the overview's diagram.
@@ -58,7 +58,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - How to type an ID on a pad is a design detail to settle at build time.
 
 ### Where to start
-Build after [The relay](network-play-01-relay.md) has merged.
+Build after [The relay](completed/network-play-01-relay.md) has merged.
 - `src/scenes/LobbyScene.ts`: `create` (line 36), the device slots stepped by `stepClanChoice` (lines 73 and 77), and the start at line 98. The start screen is a new scene registered in `src/main.ts` (line 21).
 - `src/config/players.ts` (`MAX_WHELPS`, `KEYBOARD_DEVICE`) and `src/state/players.ts` (`DeviceId`, `padDevice`, line 9 and 13): add a `remote:<seat>` device in the same shape.
 - `src/state/clans.ts`: `stepClanChoice` and `clanChoiceText` are pure, so a remote seat reuses them unchanged.

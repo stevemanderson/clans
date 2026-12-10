@@ -111,7 +111,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 
 | # | PRD | Adds |
 |---|---|---|
-| 01 | [The relay](network-play-01-relay.md) | The relay: sessions, IDs, join by ID, the four-seat cap, limits, and a test client |
+| 01 | [The relay](completed/network-play-01-relay.md) | The relay: sessions, IDs, join by ID, the four-seat cap, limits, and a test client |
 | 02 | [Host, join and the lobby](network-play-02-host-join-lobby.md) | Host and join on the start screen, and remote seats in the lobby with clan select |
 | 03 | [Controls over the wire](network-play-03-controls-over-the-wire.md) | Controls over the wire: a joiner's input drives its whelp on the host |
 | 04 | [Snapshots](network-play-04-snapshots.md) | Snapshots: the host sends the world, and a joiner draws it |

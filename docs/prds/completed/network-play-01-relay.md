@@ -1,7 +1,6 @@
 # PRD: Network play 01: The relay
 
-Status: draft. 2026-12-02
-
+Status: completed. 2026-12-02
 ### Problem
 The game is static files, so two browsers have no way to find each other.
 
@@ -9,10 +8,10 @@ The game is static files, so two browsers have no way to find each other.
 A small relay service that creates a session with a short ID, lets others join it by that ID up to four seats, and forwards messages between the host and its joiners, with limits that protect it.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The first slice of [Network play](network-play.md). It is a separate service and changes nothing in the game.
+The first slice of [Network play](../network-play.md). It is a separate service and changes nothing in the game.
 
 ### User Journeys Affected
 None yet. This slice has no screen. A scripted test client stands in for the browsers.
@@ -30,7 +29,7 @@ None yet. This slice has no screen. A scripted test client stands in for the bro
 - Saving anything. The relay holds sessions in memory only.
 
 ### Requirements
-Copied from the [overview](network-play.md), where the IDs are provisional until built.
+Copied from the [overview](../network-play.md), where the IDs are provisional until built.
 
 - **REQ-NET-1** A relay service creates a session on a host's request and returns an ID. The ID is short, unique among live sessions, and not guessable from the previous one.
 - **REQ-NET-2** A join with a valid ID adds the joiner to that session and tells the host. An unknown or closed ID is refused with a reason.

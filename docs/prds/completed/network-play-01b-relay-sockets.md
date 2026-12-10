@@ -1,9 +1,8 @@
 # PRD: Network play 01b: Relay sockets
 
-Status: draft. 2026-12-10
-
+Status: completed. 2026-12-10
 ### Problem
-The relay's rules exist ([Relay core](completed/relay-core.md)) but nothing can connect to them. There is no server, no image and no way for a browser to reach a session.
+The relay's rules exist ([Relay core](relay-core.md)) but nothing can connect to them. There is no server, no image and no way for a browser to reach a session.
 
 ### Goal
 A small WebSocket service that puts the relay core behind sockets: it turns each frame into a core event, runs the effects the core returns, ticks the core's clock, and ships as its own container image. The game does not change and still works with no relay.
@@ -13,7 +12,7 @@ A small WebSocket service that puts the relay core behind sockets: it turns each
 - **Players**, who never see this slice.
 
 ### Product Fit
-The socket half of slice 01 of [Network play](network-play.md). It finishes [The relay](network-play-01-relay.md), whose rules-only half is [Relay core](completed/relay-core.md). Slice 02 adds the game's client.
+The socket half of slice 01 of [Network play](../network-play.md). It finishes [The relay](network-play-01-relay.md), whose rules-only half is [Relay core](relay-core.md). Slice 02 adds the game's client.
 
 ### User Journeys Affected
 None. This slice has no screen.
