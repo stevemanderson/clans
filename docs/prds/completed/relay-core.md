@@ -1,9 +1,9 @@
 # PRD: Relay core
 
-Status: incomplete, stopped (budget_exhausted). 2026-12-10
+Status: completed
 
 ### Problem
-Network play ([overview](network-play.md)) needs a relay that creates sessions, seats up to four players, forwards messages between a host and its joiners, and protects itself. The rules are the part most likely to hide bugs, and they can be written and tested with no sockets at all.
+Network play ([overview](../network-play.md)) needs a relay that creates sessions, seats up to four players, forwards messages between a host and its joiners, and protects itself. The rules are the part most likely to hide bugs, and they can be written and tested with no sockets at all.
 
 ### Goal
 The relay's rules as plain TypeScript with no I/O: given a connection event, the clock and a random source, it returns what to send and whom to drop. A later slice puts WebSockets in front of it.

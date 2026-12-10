@@ -99,3 +99,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Map props: the dead tree and the stump](map-props.md) — drawings larger than a tile that block only at the base, drawn in depth order, placed in Tiled · completed
 - [Ground tiles](ground-tiles.md) — the designer's field tileset painted on a Trial's ground in Tiled · completed
 - [Skill tree](skill-tree.md) — skill points from Trial goals, a tree per clan and a Skills tab to unlock and equip · completed
+- [Relay core](relay-core.md) — the relay's rules with no sockets: a session by its 6-character ID, four seats, host-and-joiner routing and the limits · completed

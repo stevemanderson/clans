@@ -66,7 +66,6 @@ export function renderRelayDoc(): string {
     tableRow(["Heartbeat", `${limits.heartbeatMs} ms`, "A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped."]),
     tableRow(["Seats", `${MAX_SEATS} per session`, "Counted across every browser in the session; a join over the cap is refused and changes nothing."]),
     tableRow(["Session ID", `${SESSION_ID_LENGTH} characters from the alphabet above`, "Chosen only from the injected random source, unique among live sessions, a collision retried."]),
-    "",
   ];
   return lines.join("\n");
 }
