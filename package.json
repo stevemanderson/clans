@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "controls:doc": "esbuild scripts/controls-doc.ts --bundle --platform=node --format=esm --outfile=scripts/.build/controls-doc.mjs --log-level=warning && node scripts/.build/controls-doc.mjs",
     "saved-data:doc": "esbuild scripts/saved-data-doc.ts --bundle --platform=node --format=esm --outfile=scripts/.build/saved-data-doc.mjs --log-level=warning && node scripts/.build/saved-data-doc.mjs",
+    "relay:doc": "esbuild scripts/relay-doc.ts --bundle --platform=node --format=esm --outfile=scripts/.build/relay-doc.mjs --log-level=warning && node scripts/.build/relay-doc.mjs",
     "trials:import": "esbuild scripts/trials-import.ts --bundle --platform=node --format=esm --outfile=scripts/.build/trials-import.mjs --log-level=warning && node scripts/.build/trials-import.mjs",
     "trials:tileset": "esbuild scripts/trials-tileset.ts --bundle --platform=node --format=esm --outfile=scripts/.build/trials-tileset.mjs --log-level=warning && node scripts/.build/trials-tileset.mjs",
     "art:preview": "vite --open /preview.html",
