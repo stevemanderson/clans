@@ -647,26 +647,15 @@ function alphabetRandom(startIndex = 0): () => number {
   check("W11 whitespace-padded origin rejected", paddedOriginThrew);
 }
 
-// nowMs is the caller's own clock, not wire data: a non-finite one throws loudly rather than silently breaking
-// the comparisons that use it (NaN - x >= y is false everywhere).
+// nowMs is the caller's own clock, not wire data, but a non-finite one would silently break every comparison
+// against it (NaN - x >= y is false everywhere): `handle` and `tick` never throw, so both answer with no effects
+// instead.
 {
   const relay = makeRelay();
   connect(relay, "h");
   for (const bad of [NaN, Infinity, -Infinity]) {
-    let threw = false;
-    try {
-      relay.handle({ kind: "heartbeat", connectionId: "h" }, bad);
-    } catch {
-      threw = true;
-    }
-    check(`W12 handle rejects nowMs ${bad}`, threw);
-    let tickThrew = false;
-    try {
-      relay.tick(bad);
-    } catch {
-      tickThrew = true;
-    }
-    check(`W12 tick rejects nowMs ${bad}`, tickThrew);
+    check(`W12 handle gives no effects for nowMs ${bad}`, relay.handle({ kind: "heartbeat", connectionId: "h" }, bad).length === 0);
+    check(`W12 tick gives no effects for nowMs ${bad}`, relay.tick(bad).length === 0);
   }
 }
 

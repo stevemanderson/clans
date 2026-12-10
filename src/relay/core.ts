@@ -230,13 +230,13 @@ export class RelayCore {
     this.allowedOrigins = new Set(config.allowedOrigins);
   }
 
-  // One connection event, the clock and the random source in; the effects out: what to send and whom to drop. The
-  // event itself is untrusted wire data, so this always answers with an array of effects and never throws because
-  // of what it contains. `nowMs` is the caller's own clock, not wire data; a non-finite one throws loudly instead
-  // of silently breaking every comparison against it (see `tick`).
+  // One connection event, the clock and the random source in; the effects out: what to send and whom to drop. This
+  // always answers with an array of effects and never throws, whatever it is given: `nowMs` is the caller's own
+  // clock rather than wire data, but a non-finite one would silently break every comparison against it (NaN - x
+  // >= y is false everywhere), so it is treated as answered-with-nothing rather than left to misbehave quietly.
   handle(event: RelayEvent, nowMs: number, random: () => number): RelayEffect[] {
     if (!Number.isFinite(nowMs)) {
-      throw new Error(`relay: nowMs must be a finite number, got ${nowMs}`);
+      return [];
     }
     // `kind` and `connectionId` are wire data too: an event that is not an object, whose `connectionId` is not a
     // string, or whose `connectionId` is longer than the socket layer ever assigns, has no connection to name and
@@ -306,10 +306,11 @@ export class RelayCore {
   // past the grace period go with it, so the map stays bounded even when a dropped connection's `close` never
   // arrives. A connection with no session of its own — connected but never created or joined one — has no other
   // clock, so it is dropped here too once it has sent nothing for the heartbeat period, rather than held in
-  // `connected` and `rateWindows` for as long as the relay runs.
+  // `connected` and `rateWindows` for as long as the relay runs. Like `handle`, this never throws: a non-finite
+  // `nowMs` answers with no effects instead (see `handle`).
   tick(nowMs: number): RelayEffect[] {
     if (!Number.isFinite(nowMs)) {
-      throw new Error(`relay: nowMs must be a finite number, got ${nowMs}`);
+      return [];
     }
     for (const [connectionId, droppedAtMs] of this.droppedAt) {
       if (nowMs - droppedAtMs >= DROP_GRACE_MS) {
