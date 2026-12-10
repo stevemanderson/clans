@@ -100,9 +100,10 @@ export const SESSION_CLOSED_DROP_REASON = "session closed";
 // next event, forget records older than this, so the memory a drop pins is bounded even for a client whose socket
 // never closes; within the grace period the connection is ignored as any dropped one is.
 export const DROP_GRACE_MS = 60000;
-// A connection that connected but created or joined no session, and has sent nothing for the heartbeat period, is
-// dropped the same way a silent host's session is: with no session there is no other clock to expire it, and the
-// threat model allows a socket that never closes (tick).
+// A connection that has sent nothing for the heartbeat period is dropped the same way a silent host's session is
+// (tick): one that created or joined no session has no other clock to expire it, and a joiner's drop frees its
+// seats and tells the host, so a half-open joiner socket cannot hold a seat. The threat model allows a socket
+// that never closes.
 export const CONNECTION_IDLE_DROP_REASON = "connection idle past heartbeat";
 // A random source that cannot draw a unique session ID within MAX_ID_ATTEMPTS attempts: essentially unreachable
 // with a real source, but `handle` must still answer with effects and never throw because of what it draws.
@@ -165,16 +166,24 @@ interface Session {
 }
 
 // A unique session ID: SESSION_ID_LENGTH characters from the alphabet, drawn only from the injected random source
-// (never a counter), retried while a live session already holds it (REQ-RELAY-1).
+// (never a counter), retried while a live session already holds it (REQ-RELAY-1). A draw that is not a finite
+// number — NaN, Infinity, or anything else a broken source returns — fails its attempt instead of building an ID
+// out of `undefined` characters, which would be accepted as unique; the attempt still counts against the bound,
+// so a source that never recovers ends in the error frame rather than a garbage ID.
 function makeSessionId(random: () => number, isTaken: (id: string) => boolean): string {
   for (let attempt = 0; attempt < MAX_ID_ATTEMPTS; attempt++) {
     let id = "";
+    let failed = false;
     for (let i = 0; i < SESSION_ID_LENGTH; i++) {
       // The source gives a number in [0, 1); a value at either end is clamped so a stray one cannot leave the alphabet.
-      const roll = Math.min(1 - Number.EPSILON, Math.max(0, random()));
-      id += SESSION_ID_ALPHABET[Math.floor(roll * SESSION_ID_ALPHABET.length)];
+      const roll = random();
+      if (!Number.isFinite(roll)) {
+        failed = true;
+        break;
+      }
+      id += SESSION_ID_ALPHABET[Math.floor(Math.min(1 - Number.EPSILON, Math.max(0, roll)) * SESSION_ID_ALPHABET.length)];
     }
-    if (!isTaken(id)) {
+    if (!failed && !isTaken(id)) {
       return id;
     }
   }
@@ -231,13 +240,12 @@ export class RelayCore {
   }
 
   // One connection event, the clock and the random source in; the effects out: what to send and whom to drop. This
-  // always answers with an array of effects and never throws, whatever it is given: `nowMs` is the caller's own
+  // always answers with an array of effects and never throws, whatever it is given. `nowMs` is the caller's own
   // clock rather than wire data, but a non-finite one would silently break every comparison against it (NaN - x
-  // >= y is false everywhere), so it is treated as answered-with-nothing rather than left to misbehave quietly.
+  // >= y is false everywhere), so everything but `close` is answered with nothing rather than left to misbehave
+  // quietly: `close` runs whatever the clock is, because a closed connection's seats, session and records must go
+  // — only the drop record that needs a time is skipped (see forget).
   handle(event: RelayEvent, nowMs: number, random: () => number): RelayEffect[] {
-    if (!Number.isFinite(nowMs)) {
-      return [];
-    }
     // `kind` and `connectionId` are wire data too: an event that is not an object, whose `connectionId` is not a
     // string, or whose `connectionId` is longer than the socket layer ever assigns, has no connection to name and
     // returns no effects.
@@ -252,12 +260,17 @@ export class RelayCore {
     }
     const connectionId = wire.connectionId as string;
     if (event.kind === "close") {
-      // The connection is gone, so everything the relay remembered about it goes too. The drop record is cleared
-      // after the close is handled, not before: a host closing its own session is forgotten by that same close, and
-      // clearing first would leave the record behind for an ID the socket layer may hand out again.
+      // The connection is gone, so everything the relay remembered about it goes too, whatever the clock is: the
+      // cleanup is structural, and a non-finite one must not leave a closed connection's seat or session behind.
+      // The drop record is cleared after the close is handled, not before: a host closing its own session is
+      // forgotten by that same close, and clearing first would leave the record behind for an ID the socket layer
+      // may hand out again.
       const effects = this.removeConnection(connectionId, nowMs);
       this.droppedAt.delete(connectionId);
       return effects;
+    }
+    if (!Number.isFinite(nowMs)) {
+      return [];
     }
     const droppedAt = this.droppedAt.get(connectionId);
     if (droppedAt !== undefined) {
@@ -302,12 +315,14 @@ export class RelayCore {
   }
 
   // The clock tick: closes every live session whose host has sent nothing for the heartbeat period, tells each of
-  // its joiners once, and drops the silent host's own connection, which is still open (REQ-RELAY-6). Drop records
-  // past the grace period go with it, so the map stays bounded even when a dropped connection's `close` never
-  // arrives. A connection with no session of its own — connected but never created or joined one — has no other
-  // clock, so it is dropped here too once it has sent nothing for the heartbeat period, rather than held in
-  // `connected` and `rateWindows` for as long as the relay runs. Like `handle`, this never throws: a non-finite
-  // `nowMs` answers with no effects instead (see `handle`).
+  // its joiners once, and drops the silent host's own connection, which is still open (REQ-RELAY-6). A joiner that
+  // has sent nothing for the heartbeat period is dropped too, its seats freed and the host told as for any other
+  // leave, so a half-open joiner socket cannot hold a seat while the host stays alive; every event counts as
+  // activity, a joiner's heartbeat included. Drop records past the grace period go with it, so the map stays
+  // bounded even when a dropped connection's `close` never arrives. A connection with no session of its own —
+  // connected but never created or joined one — has no other clock, so it is dropped here too once it has sent
+  // nothing for the heartbeat period, rather than held in `connected` and `rateWindows` for as long as the relay
+  // runs. Like `handle`, this never throws: a non-finite `nowMs` answers with no effects instead (see `handle`).
   tick(nowMs: number): RelayEffect[] {
     if (!Number.isFinite(nowMs)) {
       return [];
@@ -324,8 +339,15 @@ export class RelayCore {
       }
     }
     for (const connectionId of [...this.connected]) {
-      if (this.sessionOf.has(connectionId)) {
-        continue;
+      const sessionId = this.sessionOf.get(connectionId);
+      if (sessionId !== undefined) {
+        const session = this.sessions.get(sessionId);
+        // The host's own silence is the session heartbeat above, which closes the session and tells every joiner —
+        // more than dropping one connection could do. A joiner is held to this clock instead: a session lives on
+        // its host alone (REQ-RELAY-6), but a joiner that goes silent must not hold its seat for ever.
+        if (session !== undefined && session.hostConnection === connectionId) {
+          continue;
+        }
       }
       const lastSeenMs = this.lastSeenAt.get(connectionId)!;
       if (nowMs - lastSeenMs >= this.limits.heartbeatMs) {
@@ -479,8 +501,10 @@ export class RelayCore {
     return [send(session.hostConnection, { type: "forward", fromSeat: firstSeat, toSeat: null, payload: event.payload })];
   }
 
-  // A heartbeat keeps its session alive. The host's resets the heartbeat clock; a joiner's does nothing but keep
-  // itself counted, since a session lives on its host alone (REQ-RELAY-6).
+  // A heartbeat keeps its session alive, and the joiner that sends it alive with it. The host's resets the clock
+  // that closes the session (REQ-RELAY-6); a joiner's needs no reset of its own — every event, heartbeat included,
+  // updates the last-seen time `tick` checks (rateTrip) — so a joiner that keeps beating is kept, and one that
+  // goes silent past the heartbeat period is dropped and its seats freed.
   private onHeartbeat(event: Extract<RelayEvent, { kind: "heartbeat" }>, nowMs: number): RelayEffect[] {
     const session = this.sessionFor(event.connectionId);
     if (session === undefined) {
@@ -575,12 +599,17 @@ export class RelayCore {
   // Drops everything the relay holds for a connection that is being dropped rather than closed: its session link,
   // its rate window and its accepted connect, and records the drop with the time it happened. The record is left
   // standing until the connection's `close` clears it or the grace period passes — that is the point of a drop.
+  // The only path that reaches here without a finite clock is a `close` handled on a non-finite one (see `handle`):
+  // the record is skipped rather than stored as NaN, which no comparison could ever expire, and anything the
+  // connection sends next is answered as one that never connected.
   private forget(connectionId: string, nowMs: number): void {
     this.sessionOf.delete(connectionId);
     this.rateWindows.delete(connectionId);
     this.connected.delete(connectionId);
     this.lastSeenAt.delete(connectionId);
-    this.droppedAt.set(connectionId, nowMs);
+    if (Number.isFinite(nowMs)) {
+      this.droppedAt.set(connectionId, nowMs);
+    }
   }
 }
 
@@ -629,7 +658,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "heartbeat",
     direction: "client to relay",
     fields: "connectionId",
-    note: "Keeps the session alive. The host must send one within the heartbeat period; a joiner's heartbeat does nothing but stay counted, since every connection is rate limited whether or not it is in a session (REQ-RELAY-5, REQ-RELAY-6).",
+    note: "Keeps the session alive, and the joiner that sends it alive with it. The host must send one within the heartbeat period or the session closes; a joiner that sends nothing for the heartbeat period is dropped and its seats freed, the host told, so a half-open joiner socket cannot hold a seat (REQ-RELAY-6). Every heartbeat counts against the rate limit whether or not the connection is in a session (REQ-RELAY-5).",
   },
   {
     type: "close",

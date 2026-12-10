@@ -106,6 +106,31 @@ function alphabetRandom(startIndex = 0): () => number {
   }
   check("R1 constant source does not throw", !threw);
   check("R1 constant source answers with error", errorReason(out, "b") === SESSION_UNAVAILABLE_REASON, JSON.stringify(out));
+  // A draw that is not a finite number fails its attempt instead of building an ID out of "undefined" characters,
+  // which would be accepted as unique: one bad draw is retried, and a source that never recovers still ends in
+  // the error frame.
+  let draws = 0;
+  const flaky = () => {
+    draws++;
+    return draws === 1 ? NaN : 0.5;
+  };
+  const r4 = makeRelay();
+  connect(r4, "a");
+  const idFlaky = createdId(r4.handle({ kind: "create", connectionId: "a", seats: 1 }, 0, flaky));
+  check("R1 NaN draw retried", idFlaky === "SSSSSS", idFlaky);
+  check("R1 NaN draw creates the session", r4.seatsOf("SSSSSS") !== undefined);
+  const r5 = makeRelay();
+  connect(r5, "a");
+  let nanOut: RelayEffect[] = [];
+  let nanThrew = false;
+  try {
+    nanOut = r5.handle({ kind: "create", connectionId: "a", seats: 1 }, 0, () => NaN);
+  } catch {
+    nanThrew = true;
+  }
+  check("R1 NaN source does not throw", !nanThrew);
+  check("R1 NaN source answers with error", errorReason(nanOut, "a") === SESSION_UNAVAILABLE_REASON, JSON.stringify(nanOut));
+  check("R1 NaN source creates nothing", createdId(nanOut) === "" && nanOut.every((e) => e.kind === "send"), JSON.stringify(nanOut));
 }
 
 // REQ-RELAY-2: joiner added, host told seats; unknown, closed and near-miss IDs all give exactly "No such session".
@@ -355,7 +380,10 @@ function alphabetRandom(startIndex = 0): () => number {
   connect(beating, "j1");
   const idb = createdId(beating.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   beating.handle({ kind: "join", connectionId: "j1", id: idb, seats: 1 }, 1);
+  // Both beat: the host's keeps the session open, the joiner's keeps its own seat — a joiner that goes silent is
+  // dropped while the host stays alive (W9).
   beating.handle({ kind: "heartbeat", connectionId: "h" }, 14000);
+  beating.handle({ kind: "heartbeat", connectionId: "j1" }, 14000);
   check("R6 heartbeat keeps open", beating.tick(14000 + 14999).length === 0);
   check("R6 still closes after last beat", beating.tick(14000 + 15000).length > 0);
 }
@@ -563,6 +591,8 @@ function alphabetRandom(startIndex = 0): () => number {
 
 // A connection that connects but creates or joins no session has no heartbeat of its own: tick drops it once it
 // has sent nothing for the heartbeat period, so a socket that only ever connects cannot hold memory for ever.
+// A joiner in a live session is held to the same clock: one that goes silent — a half-open socket — is dropped,
+// its seats freed and the host told as for any other leave, so it cannot hold a seat while the host stays alive.
 {
   const relay = makeRelay();
   connect(relay, "idle");
@@ -573,16 +603,38 @@ function alphabetRandom(startIndex = 0): () => number {
   check("W9 idle connection dropped", idleDrop !== undefined && idleDrop.reason === CONNECTION_IDLE_DROP_REASON, JSON.stringify(dropList(dropped)));
   check("W9 idle connection forgotten", !relay.hasConnection("idle"));
 
-  // A connection that is in a session is left to the session's own heartbeat, not this one: a quiet joiner must
-  // not be dropped just because it sends nothing itself (REQ-RELAY-6: a session lives on its host alone).
   const relay2 = makeRelay();
   connect(relay2, "h");
   connect(relay2, "j");
   const id = createdId(relay2.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   relay2.handle({ kind: "join", connectionId: "j", id, seats: 1 }, 0);
+  // The host keeps beating, so the session is alive; the joiner sends nothing at all.
   relay2.handle({ kind: "heartbeat", connectionId: "h" }, DEFAULT_RELAY_LIMITS.heartbeatMs * 4);
-  const stillOpen = relay2.tick(DEFAULT_RELAY_LIMITS.heartbeatMs * 4 + DEFAULT_RELAY_LIMITS.heartbeatMs - 1);
-  check("W9 quiet joiner in a live session not dropped for being quiet", !dropList(stillOpen).some((d) => d.connection === "j"), JSON.stringify(dropList(stillOpen)));
+  const joinerDropped = relay2.tick(DEFAULT_RELAY_LIMITS.heartbeatMs * 4 + DEFAULT_RELAY_LIMITS.heartbeatMs - 1);
+  const silentDrop = dropList(joinerDropped).find((d) => d.connection === "j");
+  check("W9 silent joiner dropped", silentDrop !== undefined && silentDrop.reason === CONNECTION_IDLE_DROP_REASON, JSON.stringify(dropList(joinerDropped)));
+  check("W9 silent joiner's seat freed", relay2.seatsOf(id)?.join(",") === "0", relay2.seatsOf(id)?.join(","));
+  check("W9 host told the seat freed", frames(joinerDropped, "h").some((f) => f.type === "seatFreed" && f.seats.join(",") === "1"), JSON.stringify(frames(joinerDropped, "h")));
+  check("W9 session still open for the host", relay2.seatsOf(id) !== undefined);
+  // The freed seat is usable again.
+  connect(relay2, "j2");
+  relay2.handle({ kind: "join", connectionId: "j2", id, seats: 1 }, DEFAULT_RELAY_LIMITS.heartbeatMs * 5);
+  check("W9 freed seat reopens", relay2.seatsOf(id)?.join(",") === "0,1", relay2.seatsOf(id)?.join(","));
+
+  // A joiner that keeps beating, past the point a silent one would have been dropped, is kept with its seat:
+  // every event counts as activity, the joiner's heartbeat included.
+  const relay4 = makeRelay();
+  connect(relay4, "h");
+  connect(relay4, "j");
+  const id4 = createdId(relay4.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  relay4.handle({ kind: "join", connectionId: "j", id: id4, seats: 1 }, 0);
+  for (let period = 1; period <= 4; period++) {
+    const beatMs = period * (DEFAULT_RELAY_LIMITS.heartbeatMs - 1);
+    relay4.handle({ kind: "heartbeat", connectionId: "h" }, beatMs);
+    relay4.handle({ kind: "heartbeat", connectionId: "j" }, beatMs);
+    check(`W9 beating joiner kept for ${period} period(s)`, relay4.tick(beatMs + DEFAULT_RELAY_LIMITS.heartbeatMs - 1).length === 0);
+  }
+  check("W9 beating joiner keeps its seat", relay4.seatsOf(id4)?.join(",") === "0,1");
 
   // Any later event resets the idle clock, same as the rate window does.
   const relay3 = makeRelay();
@@ -648,8 +700,9 @@ function alphabetRandom(startIndex = 0): () => number {
 }
 
 // nowMs is the caller's own clock, not wire data, but a non-finite one would silently break every comparison
-// against it (NaN - x >= y is false everywhere): `handle` and `tick` never throw, so both answer with no effects
-// instead.
+// against it (NaN - x >= y is false everywhere): `handle` and `tick` never throw, so everything but `close`
+// answers with no effects instead. `close` still runs on a non-finite clock: the connection is gone, and its
+// seats, session and records must go whatever the clock is — only the drop record that needs a time is skipped.
 {
   const relay = makeRelay();
   connect(relay, "h");
@@ -657,25 +710,122 @@ function alphabetRandom(startIndex = 0): () => number {
     check(`W12 handle gives no effects for nowMs ${bad}`, relay.handle({ kind: "heartbeat", connectionId: "h" }, bad).length === 0);
     check(`W12 tick gives no effects for nowMs ${bad}`, relay.tick(bad).length === 0);
   }
+
+  // A joiner's close on a non-finite clock still frees its seats and tells the host.
+  const joiner = makeRelay();
+  connect(joiner, "h");
+  connect(joiner, "j");
+  const idJ = createdId(joiner.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  joiner.handle({ kind: "join", connectionId: "j", id: idJ, seats: 1 }, 1);
+  let joinerClosed: RelayEffect[] = [];
+  let joinerThrew = false;
+  try {
+    joinerClosed = joiner.handle({ kind: "close", connectionId: "j" }, NaN);
+  } catch {
+    joinerThrew = true;
+  }
+  check("W12 NaN joiner close does not throw", !joinerThrew);
+  check("W12 NaN joiner close frees the seat", joiner.seatsOf(idJ)?.join(",") === "0", joiner.seatsOf(idJ)?.join(","));
+  check("W12 NaN joiner close tells the host", frames(joinerClosed, "h").some((f) => f.type === "seatFreed" && f.seats.join(",") === "1"), JSON.stringify(joinerClosed));
+  check("W12 NaN joiner close leaves nothing behind", !joiner.hasConnection("j") && !joiner.isDropped("j"));
+
+  // A host's close on a non-finite clock still closes the session, tells every joiner once and drops them.
+  const host = makeRelay();
+  connect(host, "h");
+  connect(host, "j");
+  const idH = createdId(host.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  host.handle({ kind: "join", connectionId: "j", id: idH, seats: 1 }, 1);
+  let hostClosed: RelayEffect[] = [];
+  let hostThrew = false;
+  try {
+    hostClosed = host.handle({ kind: "close", connectionId: "h" }, NaN);
+  } catch {
+    hostThrew = true;
+  }
+  check("W12 NaN host close does not throw", !hostThrew);
+  check("W12 NaN host close closes the session", host.seatsOf(idH) === undefined);
+  check("W12 NaN host close tells the joiner", frames(hostClosed, "j").some((f) => f.type === "sessionClosed" && f.reason === "The host left the session"), JSON.stringify(hostClosed));
+  check("W12 NaN host close drops the joiner", dropList(hostClosed).some((d) => d.connection === "j" && d.reason === "session closed"));
+  check("W12 NaN host close closes once", host.handle({ kind: "close", connectionId: "h" }, NaN).length === 0);
+  connect(host, "z");
+  check("W12 the closed ID is refused after", refusal(host.handle({ kind: "join", connectionId: "z", id: idH, seats: 1 }, 2), "z") === "No such session");
+}
+
+// The REQ-RELAY-7 scans, as functions of a source string so the scans themselves are tested: comments and string
+// literals are stripped first, so prose that ends a sentence with a forbidden token — "the window." — is not a
+// use of it, while real code still is. A simple scanner: line and block comments go, and with `keepStrings` off
+// every string literal is replaced by one space (an escape inside a string is skipped). Template literals are
+// stripped whole; none of the core's interpolate a forbidden token, and a whole-literal strip is the safe
+// direction for a scan like this. The import scan keeps its strings — the specifier is the string.
+function stripSource(source: string, keepStrings: boolean): string {
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (c === "/" && next === "*") {
+      i += 2;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i++;
+      i += 2;
+    } else if (!keepStrings && (c === "\"" || c === "'" || c === "`")) {
+      const quote = c;
+      i++;
+      while (i < source.length && source[i] !== quote) {
+        if (source[i] === "\\") i++;
+        i++;
+      }
+      i++;
+      out += " ";
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+// The tokens whose presence in code means the core reaches for a clock, a random source or the DOM.
+const FORBIDDEN_TOKENS = ["Date.now", "Math.random", "window.", "document.", "WebSocket", "fetch(", "XMLHttpRequest", "localStorage", "setTimeout(", "setInterval(", "require(", "process.", "import("];
+
+function forbiddenTokenHits(source: string): string[] {
+  const code = stripSource(source, false);
+  return FORBIDDEN_TOKENS.filter((token) => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const bare = /^[A-Za-z_$][\w$]*$/.test(token);
+    return new RegExp(bare ? `\\b${escaped}\\b` : escaped).test(code);
+  });
+}
+
+function forbiddenImportHits(source: string): string[] {
+  const code = stripSource(source, true);
+  // Both `import ... from "x"` and a bare side-effect `import "x"` (no "from" at all) name a specifier; a dynamic
+  // `import(...)` names nothing statically, so it is caught as a forbidden token instead.
+  const fromSpecifiers = [...code.matchAll(/(?:^|\n)\s*(?:import|export)[^;"']*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const bareSpecifiers = [...code.matchAll(/(?:^|\n)\s*import\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  return [...fromSpecifiers, ...bareSpecifiers].filter((s) => s.startsWith("node:") || s === "ws" || s.startsWith("phaser") || s === "window" || s === "document" || s === "fetch");
 }
 
 // REQ-RELAY-7: core does no I/O; imports nothing from node/ws/phaser/DOM; no clock/random/DOM globals.
 {
   const core = readFileSync(resolve(process.cwd(), "src/relay/core.ts"), "utf8");
-  // Both `import ... from "x"` and a bare side-effect `import "x"` (no "from" at all) name a specifier; a dynamic
-  // `import(...)` names nothing statically, so it is caught separately as a forbidden token below.
-  const fromSpecifiers = [...core.matchAll(/(?:^|\n)\s*(?:import|export)[^;"']*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  const bareSpecifiers = [...core.matchAll(/(?:^|\n)\s*import\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  const specifiers = [...fromSpecifiers, ...bareSpecifiers];
-  const badImports = specifiers.filter((s) => s.startsWith("node:") || s === "ws" || s.startsWith("phaser") || s === "window" || s === "document" || s === "fetch");
+  const badImports = forbiddenImportHits(core);
   check("R7 no forbidden imports", badImports.length === 0, badImports.join(", "));
-  const tokens = ["Date.now", "Math.random", "window.", "document.", "WebSocket", "fetch(", "XMLHttpRequest", "localStorage", "setTimeout(", "setInterval(", "require(", "process.", "import("];
-  const used = tokens.filter((token) => {
-    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const bare = /^[A-Za-z_$][\w$]*$/.test(token);
-    return new RegExp(bare ? `\\b${escaped}\\b` : escaped).test(core);
-  });
+  const used = forbiddenTokenHits(core);
   check("R7 no clock/random/DOM globals", used.length === 0, used.join(", "));
+
+  // The scan sees code, not prose or data: a comment that ends a sentence with a forbidden token passes, and real
+  // use of it still fails.
+  const prose = "// The relay never touches the window. or the document.\n/* nor process. */\nexport const SAFE = 1;\n";
+  check("R7 comment with a forbidden word passes", forbiddenTokenHits(prose).length === 0, forbiddenTokenHits(prose).join(", "));
+  check("R7 commented-out import passes", forbiddenImportHits("// import * as fs from \"node:fs\"\n/*\nimport * as path from \"node:path\"\n*/\nexport const SAFE = 1;\n").length === 0);
+  const inString = "export const SAFE = \"the window.\";\n";
+  check("R7 string with a forbidden word passes", forbiddenTokenHits(inString).length === 0, forbiddenTokenHits(inString).join(", "));
+  const realUse = "export const BAD = window.innerWidth;\n";
+  check("R7 real window. use fails", forbiddenTokenHits(realUse).join(",") === "window.", forbiddenTokenHits(realUse).join(", "));
+  const realImport = "import * as fs from \"node:fs\";\n";
+  check("R7 real forbidden import fails", forbiddenImportHits(realImport).join(",") === "node:fs", forbiddenImportHits(realImport).join(", "));
 }
 
 // REQ-RELAY-8: the committed reference equals the generator's output; the INDEX line exists.

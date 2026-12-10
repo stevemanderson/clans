@@ -3,7 +3,7 @@
 
 **Key decisions:**
 - The rules are pure and event-driven: no I/O, no Phaser, no `node:` imports — a test reads the source and fails on any forbidden import or global (`Date.now`, `Math.random`, `WebSocket`, …). Time arrives as a `nowMs` argument and randomness as an injected source, so no test is timing-dependent.
-- A session ID is drawn from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` through the injected source only; a collision retries up to 100 draws and then throws, so a broken random source fails loudly instead of hanging.
+- A session ID is drawn from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` through the injected source only; a collision retries up to 100 draws, a draw that is not a finite number fails its attempt, and a source that still cannot draw a unique ID answers the host with an error frame (`Could not create a session, try again`) instead of throwing, so a broken random source fails loudly instead of hanging or escaping as an exception.
 - The seat check happens before anything is claimed, so a join over the four-seat cap (`The party is full`) changes nothing and the first of two racing joiners takes the last seat.
 - A joiner's message goes only to the host, tagged with the joiner's first seat; any seat or session id inside the payload is data, never a routing instruction, so a joiner cannot reach another joiner or another session. Unknown, closed and near-miss IDs all refuse with exactly `No such session`, so a near miss reveals nothing.
 - Limits drop the connection with the broken limit named in the drop reason. The rate window holds `[start, start + window)`, so a message at exactly the edge starts a new window (the tests pin this), and the heartbeat close is checked in `tick(nowMs)` once `now - lastHostActivity >= heartbeatMs`.
