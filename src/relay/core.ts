@@ -81,6 +81,9 @@ export const HOST_SILENT_REASON = "The host stopped sending heartbeats";
 
 // The limit a connection broke is named in the drop reason (REQ-RELAY-5).
 export const ORIGIN_DROP_REASON = "origin not allowed";
+// A connection that sends anything but `close` before its `connect` has been accepted: its origin was never
+// checked, so nothing it asks for is processed.
+export const NOT_CONNECTED_DROP_REASON = "not connected";
 export const SESSION_CLOSED_DROP_REASON = "session closed";
 export function sizeDropReason(limits: RelayLimits): string {
   return `message size limit: ${limits.maxMessageBytes} bytes`;
@@ -172,6 +175,13 @@ export class RelayCore {
   private readonly sessionOf = new Map<string, string>();
   // The rate window of each connection that has sent anything: when it started and how many messages it holds.
   private readonly rateWindows = new Map<string, { startMs: number; count: number }>();
+  // The connections whose `connect` was accepted, and whose origin was therefore checked. Nothing else may ask for
+  // anything: the socket layer hands the core whatever a client sent, so a field of an event is untrusted.
+  private readonly connected = new Set<string>();
+  // The connections the relay has dropped. A drop does not close the socket, so the record outlives the drop and
+  // lasts until that connection's `close`: without it a dropped client would simply get a fresh rate window and
+  // carry on from there.
+  private readonly dropped = new Set<string>();
 
   constructor(config: RelayConfig) {
     validateRelayConfig(config);
@@ -181,15 +191,35 @@ export class RelayCore {
 
   // One connection event, the clock and the random source in; the effects out: what to send and whom to drop.
   handle(event: RelayEvent, nowMs: number, random: () => number): RelayEffect[] {
+    const { connectionId } = event;
+    if (event.kind === "close") {
+      // The connection is gone, so everything the relay remembered about it goes too. The dropped record is cleared
+      // after the close is handled, not before: a host closing its own session is forgotten by that same close, and
+      // clearing first would leave the record behind for an ID the socket layer may hand out again.
+      const effects = this.removeConnection(connectionId);
+      this.dropped.delete(connectionId);
+      return effects;
+    }
+    // A dropped connection is ignored, whatever it sends next, until its close arrives: it has already been told
+    // why, and letting it start over would undo the drop.
+    if (this.dropped.has(connectionId)) {
+      return [];
+    }
     // REQ-RELAY-5: every event a connection sends counts against its rate window, whatever it is and whether or not
     // it is in a session — a client that has joined nothing must not be able to guess IDs with join as fast as it
     // likes. `close` is the one event left out: it ends the connection, and a drop after it would say nothing.
-    if (event.kind !== "close" && this.rateTrip(event.connectionId, nowMs)) {
-      return this.dropFor(event.connectionId, rateDropReason(this.limits));
+    if (this.rateTrip(connectionId, nowMs)) {
+      return this.dropFor(connectionId, rateDropReason(this.limits));
+    }
+    if (event.kind === "connect") {
+      return this.onConnect(event);
+    }
+    // Nothing else is processed from a connection that never completed `connect`: its origin was never checked, so
+    // it has no standing to create, join, send or beat. It is dropped, with the limit that was skipped named.
+    if (!this.connected.has(connectionId)) {
+      return this.dropFor(connectionId, NOT_CONNECTED_DROP_REASON);
     }
     switch (event.kind) {
-      case "connect":
-        return this.onConnect(event);
       case "create":
         return this.onCreate(event, nowMs, random);
       case "join":
@@ -198,8 +228,6 @@ export class RelayCore {
         return this.onMessage(event, nowMs);
       case "heartbeat":
         return this.onHeartbeat(event, nowMs);
-      case "close":
-        return this.removeConnection(event.connectionId);
     }
   }
 
@@ -222,12 +250,24 @@ export class RelayCore {
     return session ? session.seats.flatMap((seat, i) => (seat === null ? [] : [i])) : undefined;
   }
 
+  // Whether the relay holds anything for this connection: an accepted connect, a session, or an open rate window —
+  // nothing else. A connection the relay dropped is not in here: the record that ignores it is a different thing,
+  // and both go away on its `close`. Read-only, so tests and the socket layer can watch what a refused connection
+  // left behind.
+  hasConnection(connectionId: string): boolean {
+    return this.connected.has(connectionId) || this.sessionOf.has(connectionId) || this.rateWindows.has(connectionId);
+  }
+
   // REQ-RELAY-5: a connection from an origin not on the list is refused, and an empty list refuses every origin.
+  // The origin is wire data too: anything that is not a string on the list is refused, null included.
   private onConnect(event: Extract<RelayEvent, { kind: "connect" }>): RelayEffect[] {
-    const { origin } = event;
-    if (origin === null || !this.allowedOrigins.has(origin)) {
-      return [{ kind: "drop", connection: event.connectionId, reason: ORIGIN_DROP_REASON }];
+    const { origin, connectionId } = event;
+    if (typeof origin !== "string" || !this.allowedOrigins.has(origin)) {
+      // Built with dropFor so the rate window the event just opened goes with the drop: a connection refused here
+      // must leave no state behind, or rateWindows grows with every refused connection for ever.
+      return this.dropFor(connectionId, ORIGIN_DROP_REASON);
     }
+    this.connected.add(connectionId);
     return [];
   }
 
@@ -267,8 +307,9 @@ export class RelayCore {
     if (!validSeats(event.seats)) {
       return [send(event.connectionId, { type: "refused", reason: SEATS_REASON })];
     }
-    // A closed session is gone from the map, so its ID is refused exactly like an unknown one (REQ-RELAY-6).
-    const session = this.sessions.get(event.id);
+    // A closed session is gone from the map, so its ID is refused exactly like an unknown one (REQ-RELAY-6). The ID
+    // is wire data: anything that is not a string is an unknown session, refused with the same wording.
+    const session = typeof event.id === "string" ? this.sessions.get(event.id) : undefined;
     if (session === undefined) {
       return [send(event.connectionId, { type: "refused", reason: NO_SUCH_SESSION_REASON })];
     }
@@ -298,7 +339,11 @@ export class RelayCore {
   // the named seat's connection; a joiner's message goes only to the host, tagged with the joiner's first seat, and
   // any seat or session its message names is ignored, so a joiner can never reach another joiner or another session.
   private onMessage(event: Extract<RelayEvent, { kind: "message" }>, nowMs: number): RelayEffect[] {
-    if (event.bytes > this.limits.maxMessageBytes) {
+    // `bytes` is measured by the socket layer and arrives as wire data, so a value that is not a finite whole
+    // number of bytes is treated as over the limit: NaN and undefined compare false against every test below, and
+    // a size check that can be skipped is no check at all.
+    const { bytes } = event;
+    if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0 || bytes > this.limits.maxMessageBytes) {
       return this.dropFor(event.connectionId, sizeDropReason(this.limits));
     }
     const session = this.sessionFor(event.connectionId);
@@ -309,14 +354,17 @@ export class RelayCore {
     const isHost = session.hostConnection === event.connectionId;
     if (isHost) {
       session.lastHostActivityMs = nowMs;
+      // The seat the host names is wire data too. Only a real whole number may index the session: "1", [1] or 1.5
+      // would slip through a range test by coercion and reach the joiner as something that is not a seat.
       const seat = event.seat;
-      const holder = seat !== undefined && seat >= 0 && seat < MAX_SEATS ? session.seats[seat] : null;
+      const named = typeof seat === "number" && Number.isInteger(seat) ? seat : null;
+      const holder = named !== null && named >= 0 && named < MAX_SEATS ? session.seats[named] : null;
       // A seat the host holds itself is not a destination either: the payload would only come back to its sender.
       if (holder == null || holder.connectionId === event.connectionId) {
         // An error to the host and to nobody else, and the message goes nowhere (REQ-RELAY-4).
         return [send(event.connectionId, { type: "error", reason: NO_SUCH_SEAT_REASON })];
       }
-      return [send(holder.connectionId, { type: "forward", fromSeat: null, toSeat: seat ?? null, payload: event.payload })];
+      return [send(holder.connectionId, { type: "forward", fromSeat: null, toSeat: named, payload: event.payload })];
     }
     const firstSeat = session.seats.findIndex((seat) => seat?.connectionId === event.connectionId);
     return [send(session.hostConnection, { type: "forward", fromSeat: firstSeat, toSeat: null, payload: event.payload })];
@@ -356,6 +404,7 @@ export class RelayCore {
   // session when it is the host's connection (REQ-RELAY-6). The session is removed at once, so its ID is refused
   // from then on and a close that arrives twice closes the session once and tells each joiner once.
   private removeConnection(connectionId: string): RelayEffect[] {
+    this.connected.delete(connectionId);
     this.rateWindows.delete(connectionId);
     const sessionId = this.sessionOf.get(connectionId);
     if (sessionId === undefined) {
@@ -391,22 +440,31 @@ export class RelayCore {
     }
     const effects: RelayEffect[] = [];
     for (const connectionId of joiners) {
-      this.sessionOf.delete(connectionId);
-      this.rateWindows.delete(connectionId);
+      this.forget(connectionId);
       effects.push(send(connectionId, { type: "sessionClosed", reason }));
       effects.push({ kind: "drop", connection: connectionId, reason: SESSION_CLOSED_DROP_REASON });
     }
-    this.sessionOf.delete(session.hostConnection);
-    this.rateWindows.delete(session.hostConnection);
+    this.forget(session.hostConnection);
     if (dropHost) {
       effects.push({ kind: "drop", connection: session.hostConnection, reason });
     }
     return effects;
   }
 
-  // A connection dropped for breaking a limit: what it held goes first, then the drop with the limit named.
+  // A connection dropped for breaking a limit: what it held goes first, then the drop with the limit named, and the
+  // connection is recorded as dropped so that whatever it sends before its socket closes is ignored.
   private dropFor(connectionId: string, reason: string): RelayEffect[] {
+    this.dropped.add(connectionId);
     return [...this.removeConnection(connectionId), { kind: "drop", connection: connectionId, reason }];
+  }
+
+  // Drops everything the relay holds for a connection that is being dropped rather than closed: its session link,
+  // its rate window and its accepted connect. The dropped record is left alone — that is the point of a drop.
+  private forget(connectionId: string): void {
+    this.sessionOf.delete(connectionId);
+    this.rateWindows.delete(connectionId);
+    this.connected.delete(connectionId);
+    this.dropped.add(connectionId);
   }
 }
 
@@ -431,7 +489,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "connect",
     direction: "client to relay",
     fields: "connectionId, origin",
-    note: "A connection arrives from an origin. An origin not on the allowed list is dropped at once, and an empty list drops every origin (REQ-RELAY-5). It counts against the rate limit like every other event.",
+    note: "A connection arrives from an origin. An origin not on the allowed list is dropped at once, and an empty list drops every origin (REQ-RELAY-5). It counts against the rate limit like every other event. Only a connection whose connect was accepted may send anything else: every other event from a connection that never connected is dropped with `not connected`.",
   },
   {
     type: "create",
@@ -443,13 +501,13 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "join",
     direction: "client to relay",
     fields: "connectionId, id, seats",
-    note: "A joiner asks to join the session id and claims its seats (1 to 4). Answers with joined, or refused (REQ-RELAY-2, REQ-RELAY-3). The seat count is checked before the ID is looked up, so a refusal never depends on whether the ID is live.",
+    note: "A joiner asks to join the session id and claims its seats (1 to 4). Answers with joined, or refused (REQ-RELAY-2, REQ-RELAY-3). The seat count is checked before the ID is looked up, so a refusal never depends on whether the ID is live. An id that is not a string is an unknown session.",
   },
   {
     type: "message",
     direction: "client to relay",
     fields: "connectionId, bytes, payload, seat (host only)",
-    note: "A game payload, forwarded untouched. The host names the seat the payload goes to, which must be a seat held by another connection; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). bytes is the frame size the size limit checks, session or not.",
+    note: "A game payload, forwarded untouched. The host names the seat the payload goes to, which must be a seat held by another connection; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). bytes is the frame size the size limit checks, session or not: a value that is not a finite non-negative number is dropped for size, and a seat that is not a whole number is No such seat.",
   },
   {
     type: "heartbeat",

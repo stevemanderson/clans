@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   DEFAULT_RELAY_LIMITS,
+  NOT_CONNECTED_DROP_REASON,
+  NO_SUCH_SEAT_REASON,
+  ORIGIN_DROP_REASON,
   RelayCore,
   type RelayEffect,
   type RelayFrame,
@@ -27,6 +30,12 @@ function check(name: string, ok: boolean, detail = ""): void {
 const ORIGIN = "https://clans.arbres.home";
 function makeRelay(origins: readonly string[] = [ORIGIN], limits?: Partial<RelayLimits>): RelayCore {
   return new RelayCore({ allowedOrigins: origins, limits });
+}
+// Every connection connects first, from an allowed origin: a connection whose connect was never accepted may send
+// nothing but close, so a test that skips this is testing the refusal instead of what it means to test.
+function connect(relay: RelayCore, connectionId: string, nowMs = 0): void {
+  const refused = relay.handle({ kind: "connect", connectionId, origin: ORIGIN }, nowMs);
+  check(`connect ${connectionId} accepted`, refused.length === 0, JSON.stringify(refused));
 }
 function frames(effects: RelayEffect[], to: string): RelayFrame[] {
   return effects.flatMap((e) => (e.kind === "send" && e.to === to ? [e.frame] : []));
@@ -56,6 +65,7 @@ function alphabetRandom(startIndex = 0): () => number {
 // REQ-RELAY-1: 6 chars from the alphabet, drawn only from the injected source, unique, collision retried.
 {
   const relay = makeRelay();
+  connect(relay, "h1");
   const id = createdId(relay.handle({ kind: "create", connectionId: "h1", seats: 1 }, 0, () => 0.5));
   check("R1 length", id.length === SESSION_ID_LENGTH, id);
   check("R1 alphabet", [...id].every((c) => SESSION_ID_ALPHABET.includes(c)), id);
@@ -67,12 +77,16 @@ function alphabetRandom(startIndex = 0): () => number {
     return n <= 12 ? 0 : 0.5;
   };
   const r2 = makeRelay();
+  connect(r2, "a");
+  connect(r2, "b");
   const a = createdId(r2.handle({ kind: "create", connectionId: "a", seats: 1 }, 0, repeat));
   const b = createdId(r2.handle({ kind: "create", connectionId: "b", seats: 1 }, 0, repeat));
   check("R1 collision retried", a === "AAAAAA" && b === "SSSSSS" && a !== b, `${a}/${b}`);
   check("R1 both live", r2.seatsOf(a) !== undefined && r2.seatsOf(b) !== undefined);
   // A source that never changes would loop forever; the retry is bounded and fails loudly.
   const r3 = makeRelay();
+  connect(r3, "a");
+  connect(r3, "b");
   r3.handle({ kind: "create", connectionId: "a", seats: 1 }, 0, () => 0.5);
   let threw = false;
   try {
@@ -86,6 +100,9 @@ function alphabetRandom(startIndex = 0): () => number {
 // REQ-RELAY-2: joiner added, host told seats; unknown, closed and near-miss IDs all give exactly "No such session".
 {
   const relay = makeRelay();
+  connect(relay, "h");
+  connect(relay, "j");
+  connect(relay, "z");
   const id = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   const joined = relay.handle({ kind: "join", connectionId: "j", id, seats: 1 }, 1);
   check("R2 host told seats", frames(joined, "h").some((f) => f.type === "joined" && f.seats.join(",") === "1"));
@@ -99,6 +116,7 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R2 closed id", refusal(relay.handle({ kind: "join", connectionId: "z", id, seats: 1 }, 5), "z") === "No such session");
   // A refusal that depends on the seat count must not depend on the ID either, or a bad count would confirm a live one.
   const leak = makeRelay();
+  for (const id2 of ["h", "x", "y", "z", "x2", "y2"]) connect(leak, id2);
   const idL = createdId(leak.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   const nearL = idL.slice(0, 5) + (idL[5] === "A" ? "B" : "A");
   const liveAnswer = refusal(leak.handle({ kind: "join", connectionId: "x", id: idL, seats: 0 }, 1), "x");
@@ -107,13 +125,21 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R2 bad seat count same answer everywhere", liveAnswer === unknownAnswer && unknownAnswer === nearAnswer && liveAnswer === "Seats must be 1 to 4", `${liveAnswer}/${unknownAnswer}/${nearAnswer}`);
   check("R2 five seats same answer everywhere", refusal(leak.handle({ kind: "join", connectionId: "x2", id: idL, seats: 5 }, 4), "x2") === refusal(leak.handle({ kind: "join", connectionId: "y2", id: "ZZZZZZ", seats: 5 }, 5), "y2"));
   check("R2 refused joins change nothing", leak.seatsOf(idL)?.join(",") === "0", leak.seatsOf(idL)?.join(","));
+  // An ID that is not a string at all is an unknown session, refused with the same wording as one that never was.
+  check("R2 non-string id", refusal(leak.handle({ kind: "join", connectionId: "x2", id: 42 as unknown as string, seats: 1 }, 6), "x2") === "No such session");
 }
 
 // REQ-RELAY-3: at most 4 seats; host claims local seats at create; join passing four refused and changes nothing; race gives last seat to first caller.
 {
   const relay = makeRelay();
   const rnd = alphabetRandom();
+  connect(relay, "h");
   const id = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 2 }, 0, rnd));
+  connect(relay, "j1");
+  connect(relay, "j2");
+  connect(relay, "j3");
+  connect(relay, "j4");
+  connect(relay, "j5");
   relay.handle({ kind: "join", connectionId: "j1", id, seats: 1 }, 1);
   const refused = relay.handle({ kind: "join", connectionId: "j2", id, seats: 2 }, 2);
   check("R3 over-cap refused", refusal(refused, "j2") === "The party is full");
@@ -129,6 +155,7 @@ function alphabetRandom(startIndex = 0): () => number {
 {
   const relay = makeRelay();
   const rnd = alphabetRandom();
+  for (const id of ["h", "h2", "j1", "k1"]) connect(relay, id);
   const idA = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   relay.handle({ kind: "join", connectionId: "j1", id: idA, seats: 1 }, 1);
   const idB = createdId(relay.handle({ kind: "create", connectionId: "h2", seats: 1 }, 2, rnd));
@@ -150,6 +177,8 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R4 no seat error", errorReason(relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {} }, 9), "h") === "No such seat");
   // A seat the host holds itself is not a destination: the payload would only come back to its sender.
   const own = makeRelay();
+  connect(own, "h");
+  connect(own, "j1");
   const idO = createdId(own.handle({ kind: "create", connectionId: "h", seats: 3 }, 0, alphabetRandom()));
   own.handle({ kind: "join", connectionId: "j1", id: idO, seats: 1 }, 1);
   const echo = own.handle({ kind: "message", connectionId: "h", bytes: 10, payload: { echo: true }, seat: 2 }, 2);
@@ -169,29 +198,37 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R5 empty list refuses all", dropList(none.handle({ kind: "connect", connectionId: "c", origin: ORIGIN }, 0)).length === 1 && dropList(none.handle({ kind: "connect", connectionId: "d", origin: null }, 0)).length === 1);
 
   const sized = makeRelay();
+  connect(sized, "h");
+  connect(sized, "j");
   const id = createdId(sized.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   sized.handle({ kind: "join", connectionId: "j", id, seats: 1 }, 1);
   const big = dropList(sized.handle({ kind: "message", connectionId: "j", bytes: 4097, payload: {} }, 2));
   check("R5 oversized drop names size limit", big.length === 1 && big[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), big.map((d) => d.reason).join(";"));
   const sized2 = makeRelay();
+  connect(sized2, "h");
+  connect(sized2, "j");
   const id2 = createdId(sized2.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   sized2.handle({ kind: "join", connectionId: "j", id: id2, seats: 1 }, 1);
   check("R5 exactly-limit allowed", dropList(sized2.handle({ kind: "message", connectionId: "j", bytes: 4096, payload: {} }, 2)).length === 0);
 
   const flood = makeRelay();
+  connect(flood, "h");
+  connect(flood, "j");
   const idf = createdId(flood.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
-  // Every event counts, the join included, so 59 messages fill a window of 60 (REQ-RELAY-5).
+  // Every event counts, the connect and the join included, so 58 messages fill the window of 60 (REQ-RELAY-5).
   flood.handle({ kind: "join", connectionId: "j", id: idf, seats: 1 }, 0);
   let flooded = 0;
-  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 1; i++) flooded += dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0)).length;
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 2; i++) flooded += dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0)).length;
   check("R5 60 events in window pass", flooded === 0);
   const over = dropList(flood.handle({ kind: "message", connectionId: "j", bytes: 1, payload: 60 }, 999));
   check("R5 61st event drop names rate limit", over.length === 1 && over[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
 
   const edge = makeRelay();
+  connect(edge, "h");
+  connect(edge, "j");
   const ide = createdId(edge.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   edge.handle({ kind: "join", connectionId: "j", id: ide, seats: 1 }, 0);
-  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 1; i++) edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0);
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages - 2; i++) edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: i }, 0);
   const atEdge = edge.handle({ kind: "message", connectionId: "j", bytes: 1, payload: 60 }, 1000);
   check("R5 window edge starts new window", dropList(atEdge).length === 0 && frames(atEdge, "h").length === 1);
 }
@@ -200,42 +237,50 @@ function alphabetRandom(startIndex = 0): () => number {
 {
   // A client guessing IDs: join is refused every time and still counts, so a flood of them is dropped.
   const guesser = makeRelay();
-  let guessed: RelayEffect[] = [];
+  connect(guesser, "g");
+  const guessed: RelayEffect[] = [];
   for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
-    guessed = guesser.handle({ kind: "join", connectionId: "g", id: "AAAAAA", seats: 1 }, 0);
+    guessed.push(...guesser.handle({ kind: "join", connectionId: "g", id: "AAAAAA", seats: 1 }, 0));
   }
   const gDrops = dropList(guessed);
   check("R5 join flood dropped with rate reason", gDrops.length === 1 && gDrops[0].connection === "g" && gDrops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(gDrops));
 
   // A connection in no session at all: its messages are still limited, and dropped for the rate.
   const silent = makeRelay();
-  let loose: RelayEffect[] = [];
+  connect(silent, "n");
+  const loose: RelayEffect[] = [];
   for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
-    loose = silent.handle({ kind: "message", connectionId: "n", bytes: 1, payload: i }, 0);
+    loose.push(...silent.handle({ kind: "message", connectionId: "n", bytes: 1, payload: i }, 0));
   }
   const nDrops = dropList(loose);
   check("R5 sessionless message flood dropped", nDrops.length === 1 && nDrops[0].connection === "n" && nDrops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(nDrops));
 
   // create and heartbeat are limited too.
   const maker = makeRelay();
-  let made: RelayEffect[] = [];
+  connect(maker, "c");
+  const made: RelayEffect[] = [];
   for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
-    made = maker.handle({ kind: "create", connectionId: "c", seats: 1 }, 0, () => 0.5);
+    made.push(...maker.handle({ kind: "create", connectionId: "c", seats: 1 }, 0, () => 0.5));
   }
   check("R5 create flood dropped", dropList(made).length === 1 && dropList(made)[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
   const beater = makeRelay();
-  let beaten: RelayEffect[] = [];
+  connect(beater, "b");
+  const beaten: RelayEffect[] = [];
   for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
-    beaten = beater.handle({ kind: "heartbeat", connectionId: "b" }, 0);
+    beaten.push(...beater.handle({ kind: "heartbeat", connectionId: "b" }, 0));
   }
   check("R5 sessionless heartbeat flood dropped", dropList(beaten).length === 1 && dropList(beaten)[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS));
 
   // The size limit reaches a message from a connection in no session.
-  const big = dropList(makeRelay().handle({ kind: "message", connectionId: "n", bytes: 4097, payload: {} }, 0));
+  const oversized = makeRelay();
+  connect(oversized, "n");
+  const big = dropList(oversized.handle({ kind: "message", connectionId: "n", bytes: 4097, payload: {} }, 0));
   check("R5 oversized sessionless message dropped", big.length === 1 && big[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(big));
 
   // A limit given as undefined keeps its default rather than switching itself off.
   const undef = new RelayCore({ allowedOrigins: [ORIGIN], limits: { maxMessageBytes: undefined, heartbeatMs: undefined } });
+  connect(undef, "h");
+  connect(undef, "j");
   const idU = createdId(undef.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
   undef.handle({ kind: "join", connectionId: "j", id: idU, seats: 1 }, 0);
   check("R5 undefined limit not over size", dropList(undef.handle({ kind: "message", connectionId: "j", bytes: DEFAULT_RELAY_LIMITS.maxMessageBytes, payload: {} }, 1)).length === 0);
@@ -248,6 +293,7 @@ function alphabetRandom(startIndex = 0): () => number {
 {
   const relay = makeRelay();
   const rnd = alphabetRandom();
+  for (const id of ["h", "j1", "j2", "j3"]) connect(relay, id);
   const id = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   relay.handle({ kind: "join", connectionId: "j1", id, seats: 1 }, 1);
   relay.handle({ kind: "join", connectionId: "j2", id, seats: 1 }, 2);
@@ -260,6 +306,7 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R6 id refused after close", refusal(relay.handle({ kind: "join", connectionId: "j3", id, seats: 1 }, 6), "j3") === "No such session");
 
   const leaver = makeRelay();
+  for (const id of ["h", "j1", "j2", "j3"]) connect(leaver, id);
   const idl = createdId(leaver.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   leaver.handle({ kind: "join", connectionId: "j1", id: idl, seats: 1 }, 1);
   leaver.handle({ kind: "join", connectionId: "j2", id: idl, seats: 1 }, 2);
@@ -270,6 +317,8 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R6 freed seat retakeable", leaver.seatsOf(idl)?.join(",") === "0,1,2", leaver.seatsOf(idl)?.join(","));
 
   const silent = makeRelay();
+  connect(silent, "h");
+  connect(silent, "j1");
   const ids = createdId(silent.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   silent.handle({ kind: "join", connectionId: "j1", id: ids, seats: 1 }, 1);
   check("R6 open just before heartbeat", silent.tick(14999).length === 0);
@@ -281,11 +330,128 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R6 heartbeat default 15000", DEFAULT_RELAY_LIMITS.heartbeatMs === 15000);
 
   const beating = makeRelay();
+  connect(beating, "h");
+  connect(beating, "j1");
   const idb = createdId(beating.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
   beating.handle({ kind: "join", connectionId: "j1", id: idb, seats: 1 }, 1);
   beating.handle({ kind: "heartbeat", connectionId: "h" }, 14000);
   check("R6 heartbeat keeps open", beating.tick(14000 + 14999).length === 0);
   check("R6 still closes after last beat", beating.tick(14000 + 15000).length > 0);
+}
+
+// Every field of every event is untrusted wire data: the socket layer passes on whatever a client sent, so a field
+// of the wrong type or value is refused or dropped, never indexed with, compared as-is or passed through.
+
+// A drop is not a close. Until the socket closes, every later event from that connection is ignored, so a flooder
+// cannot simply get a fresh rate window and carry on guessing IDs.
+{
+  const relay = makeRelay();
+  connect(relay, "h");
+  const live = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, alphabetRandom()));
+  connect(relay, "g");
+  const flooding: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 1; i++) {
+    flooding.push(...relay.handle({ kind: "join", connectionId: "g", id: "ZZZZZZ", seats: 1 }, 0));
+  }
+  const drops = dropList(flooding);
+  check("W1 flood dropped once", drops.length === 1 && drops[0].reason === rateDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(drops));
+  // The socket has not closed and the client keeps going, now at a live ID: nothing at all comes back.
+  const after: RelayEffect[] = [];
+  for (let i = 0; i < 60; i++) after.push(...relay.handle({ kind: "join", connectionId: "g", id: live, seats: 1 }, 1));
+  check("W1 dropped connection ignored", after.length === 0, JSON.stringify(after));
+  check("W1 dropped connection joined nothing", relay.seatsOf(live)?.join(",") === "0", relay.seatsOf(live)?.join(","));
+  check("W1 dropped connection holds nothing", !relay.hasConnection("g"));
+  // Its close is the last word: it clears the record, and the ID is usable again.
+  check("W1 close after drop quiet", relay.handle({ kind: "close", connectionId: "g" }, 2).length === 0);
+  check("W1 close clears the record", !relay.hasConnection("g"));
+  const reopen = relay.handle({ kind: "connect", connectionId: "g", origin: ORIGIN }, 3);
+  check("W1 reopened connection accepted", reopen.length === 0, JSON.stringify(reopen));
+  const again = createdId(relay.handle({ kind: "create", connectionId: "g", seats: 1 }, 3, () => 0.5));
+  check("W1 connection usable after close", again.length === SESSION_ID_LENGTH, again);
+}
+
+// A connection may send nothing but close until its connect has been accepted, so a refused origin gets nothing.
+{
+  const relay = makeRelay();
+  const refused = dropList(relay.handle({ kind: "connect", connectionId: "bad", origin: "https://evil.example" }, 0));
+  check("W2 refused origin dropped", refused.length === 1 && refused[0].reason === ORIGIN_DROP_REASON, JSON.stringify(refused));
+  const asked: RelayEffect[] = [
+    ...relay.handle({ kind: "create", connectionId: "bad", seats: 1 }, 1, () => 0.5),
+    ...relay.handle({ kind: "join", connectionId: "bad", id: "AAAAAA", seats: 1 }, 2),
+    ...relay.handle({ kind: "message", connectionId: "bad", bytes: 1, payload: {} }, 3),
+  ];
+  check("W2 refused connection can do nothing", asked.length === 0, JSON.stringify(asked));
+  check("W2 refused connection holds nothing", !relay.hasConnection("bad"));
+
+  // A connection that skips connect is dropped with the limit that was skipped named, and creates nothing.
+  const skipper = makeRelay();
+  const skippedCreate: RelayEffect[] = skipper.handle({ kind: "create", connectionId: "s", seats: 1 }, 0, () => 0.5);
+  const skip = dropList(skippedCreate);
+  check("W2 skipping connect dropped", skip.length === 1 && skip[0].reason === NOT_CONNECTED_DROP_REASON, JSON.stringify(skip));
+  check("W2 skipping connect creates no session", createdId(skippedCreate) === "" && frames(skippedCreate, "s").length === 0, JSON.stringify(skippedCreate));
+  const ignored = dropList(skipper.handle({ kind: "join", connectionId: "s", id: "AAAAAA", seats: 1 }, 1));
+  check("W2 skipped connection ignored after its drop", ignored.length === 0, JSON.stringify(ignored));
+
+  // The same for a message and a heartbeat; close is the one event that needs no connect.
+  const noSession = makeRelay();
+  const skippedMessage = dropList(noSession.handle({ kind: "message", connectionId: "m", bytes: 1, payload: {} }, 0));
+  check("W2 message without connect dropped", skippedMessage.length === 1 && skippedMessage[0].reason === NOT_CONNECTED_DROP_REASON, JSON.stringify(skippedMessage));
+  const skippedBeat = dropList(noSession.handle({ kind: "heartbeat", connectionId: "k" }, 0));
+  check("W2 heartbeat without connect dropped", skippedBeat.length === 1 && skippedBeat[0].reason === NOT_CONNECTED_DROP_REASON, JSON.stringify(skippedBeat));
+  check("W2 close without connect quiet", noSession.handle({ kind: "close", connectionId: "m" }, 1).length === 0);
+}
+
+// A refused connection leaves nothing behind: the rate window its event opened goes with the drop, or the map of
+// windows grows with every refused connection for ever.
+{
+  const relay = makeRelay(["https://only.example"]);
+  relay.handle({ kind: "connect", connectionId: "c", origin: "https://evil.example" }, 0);
+  check("W3 refused origin leaves no state", !relay.hasConnection("c"));
+  relay.handle({ kind: "connect", connectionId: "ok", origin: "https://only.example" }, 0);
+  check("W3 allowed origin keeps its connection", relay.hasConnection("ok"));
+
+  const flooder = makeRelay(["https://only.example"]);
+  const refusals: RelayEffect[] = [];
+  for (let i = 0; i < DEFAULT_RELAY_LIMITS.rateMaxMessages + 2; i++) {
+    refusals.push(...flooder.handle({ kind: "connect", connectionId: "f", origin: "https://evil.example" }, 0));
+  }
+  const refusedDrops = dropList(refusals);
+  check("W3 flood of refused connects dropped once", refusedDrops.length === 1 && refusedDrops[0].reason === ORIGIN_DROP_REASON, JSON.stringify(refusedDrops));
+  check("W3 refused flood holds no window", !flooder.hasConnection("f"));
+}
+
+// The host's seat is wire data: only a whole number may index the session, so a value that would slip through a
+// range test by coercion is the same refusal as a seat that is free.
+{
+  const relay = makeRelay();
+  connect(relay, "h");
+  connect(relay, "j1");
+  const id = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, alphabetRandom()));
+  relay.handle({ kind: "join", connectionId: "j1", id, seats: 1 }, 1);
+  const bad: unknown[] = ["1", "0", 1.5, -1, 4, NaN, null, [1], undefined];
+  for (const seat of bad) {
+    const label = typeof seat === "number" ? String(seat) : JSON.stringify(seat) ?? String(seat);
+    const out = relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {}, seat: seat as number | undefined }, 2);
+    check(`W4 seat ${label} refused`, errorReason(out, "h") === NO_SUCH_SEAT_REASON, JSON.stringify(frames(out, "h")));
+    check(`W4 seat ${label} delivers nothing`, frames(out, "j1").length === 0 && dropList(out).length === 0, JSON.stringify(out));
+  }
+  check("W4 session untouched", relay.seatsOf(id)?.join(",") === "0,1", relay.seatsOf(id)?.join(","));
+}
+
+// A byte count that is not a finite non-negative number is over the size limit: NaN and undefined compare false
+// against every test, so a check that can be skipped is no check at all.
+{
+  const bad: unknown[] = [NaN, undefined, -1, Infinity, -Infinity, "10", null];
+  for (const bytes of bad) {
+    const relay = makeRelay();
+    connect(relay, "h");
+    connect(relay, "j");
+    const id = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+    relay.handle({ kind: "join", connectionId: "j", id, seats: 1 }, 1);
+    const out = dropList(relay.handle({ kind: "message", connectionId: "j", bytes: bytes as number, payload: {} }, 2));
+    check(`W5 bytes ${String(bytes)} dropped for size`, out.length === 1 && out[0].reason === sizeDropReason(DEFAULT_RELAY_LIMITS), JSON.stringify(out));
+    check(`W5 bytes ${String(bytes)} frees its seats`, relay.seatsOf(id)?.join(",") === "0", relay.seatsOf(id)?.join(","));
+  }
 }
 
 // REQ-RELAY-7: core does no I/O; imports nothing from node/ws/phaser/DOM; no clock/random/DOM globals.
