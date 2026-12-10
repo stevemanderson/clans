@@ -2,6 +2,7 @@
 // ./core. Pure: no I/O. `npm run relay:doc` writes the result to the file, and tests/relay.test.ts fails when the
 // committed file differs from what this would write (REQ-RELAY-8), as tests/controls.test.ts does for the controls.
 import {
+  CONNECTION_IDLE_DROP_REASON,
   DEFAULT_RELAY_LIMITS,
   DROP_GRACE_MS,
   HOST_SILENT_REASON,
@@ -16,6 +17,7 @@ import {
   SESSION_CLOSED_DROP_REASON,
   SESSION_ID_ALPHABET,
   SESSION_ID_LENGTH,
+  SESSION_UNAVAILABLE_REASON,
   SEATS_REASON,
   UNKNOWN_EVENT_DROP_REASON,
   rateDropReason,
@@ -35,6 +37,8 @@ export function renderRelayDoc(): string {
     "",
     `The relay's rules with no sockets, the rules-only part of [Network play 01](../../docs/prds/network-play-01-relay.md): a host creates a session, up to four seats join by its ID, and the relay forwards game payloads between the host and its joiners untouched — it knows no game rules. Every message type and limit is listed here, and a test fails when this file drifts from the relay's own tables.`,
     "",
+    "`connectionId` on every event must be assigned by the socket layer for the socket it arrived on, and never read off the wire: the core has no notion of which socket sent an event, so a client-supplied connectionId would let one connection act as another.",
+    "",
     "## Sessions and seats",
     "",
     `- A session ID is ${SESSION_ID_LENGTH} characters from \`${SESSION_ID_ALPHABET}\` (no I, L, O, 0 or 1), drawn from the injected random source and unique among live sessions; a collision is retried.`,
@@ -50,7 +54,7 @@ export function renderRelayDoc(): string {
     "",
     "## Refusals, errors and drops",
     "",
-    `A join with an unknown ID, a closed session's ID or one one character off a live one is refused with exactly \`${NO_SUCH_SESSION_REASON}\`, so a near miss never reveals that a similar session exists. A join over the seat cap is refused with \`${PARTY_FULL_REASON}\`. A seat count outside 1 to 4 is refused with \`${SEATS_REASON}\` before the ID is looked up, so the same bad count gets the same answer for a live, an unknown and a near-miss ID; a connection already in a session that tries to create or join again is refused with \`${IN_SESSION_REASON}\`. A host message naming a seat that is not in its own session, or one the host holds itself, or one that is not a whole number at all, is an \`error\` (\`${NO_SUCH_SEAT_REASON}\`) to the host only, and goes to nobody.`,
+    `A join with an unknown ID, a closed session's ID or one one character off a live one is refused with exactly \`${NO_SUCH_SESSION_REASON}\`, so a near miss never reveals that a similar session exists. A join over the seat cap is refused with \`${PARTY_FULL_REASON}\`. A seat count outside 1 to 4 is refused with \`${SEATS_REASON}\` before the ID is looked up, so the same bad count gets the same answer for a live, an unknown and a near-miss ID; a connection already in a session that tries to create or join again is refused with \`${IN_SESSION_REASON}\`. A host message naming a seat that is not in its own session, or one the host holds itself, or one that is not a whole number at all, is an \`error\` (\`${NO_SUCH_SEAT_REASON}\`) to the host only, and goes to nobody. A create whose random source cannot draw a unique ID within the attempt limit — essentially unreachable with a real source — answers with an \`error\` (\`${SESSION_UNAVAILABLE_REASON}\`) instead of throwing.`,
     "",
     "A connection that breaks a limit is dropped with the limit it broke named in the drop reason:",
     "",
@@ -63,6 +67,7 @@ export function renderRelayDoc(): string {
     tableRow([`\`${rateDropReason(limits)}\``, "A connection that sends more than the rate in any window (default): every event counts, connect, create, join, message and heartbeat alike. A message at exactly the window's edge starts a new window."]),
     tableRow([`\`${SESSION_CLOSED_DROP_REASON}\``, "A joiner, dropped after it is told its session is closed."]),
     tableRow([`\`${HOST_SILENT_REASON}\``, "The host's own connection, when the clock ticks and finds it silent past the heartbeat period."]),
+    tableRow([`\`${CONNECTION_IDLE_DROP_REASON}\``, "A connection that connected but created or joined no session, when the clock ticks and finds it silent past the heartbeat period: with no session there is no other clock to expire it."]),
     "",
     `A dropped connection is remembered until its \`close\` arrives or ${DROP_GRACE_MS} ms have passed since the drop — the grace period, \`DROP_GRACE_MS\` — whichever comes first, and every event from it in between returns nothing: a client that broke a limit cannot carry on in a fresh rate window, and a joiner told its session is closed cannot keep asking. The grace period bounds the memory a drop pins when the socket that broke a limit never sends \`close\`: \`tick\` forgets records older than it, and afterwards the connection ID is treated as a brand new one, which can do nothing until it connects again. Everything the relay held for it — its seats, its session link and its rate window — goes with the drop.`,
     "",
@@ -72,7 +77,7 @@ export function renderRelayDoc(): string {
     tableRow(["---", "---", "---"]),
     tableRow(["Maximum message size", `${limits.maxMessageBytes} bytes`, "A connection that sends a message over this, or whose byte count is not a finite non-negative number, is dropped with the limit named in the drop reason, session or no session."]),
     tableRow(["Rate", `${limits.rateMaxMessages} messages per ${limits.rateWindowMs} ms`, "Every event a connection sends counts against it, in or out of a session, and a connection that goes over is dropped with the limit named. A message at exactly the window's edge starts a new window."]),
-    tableRow(["Heartbeat", `${limits.heartbeatMs} ms`, "A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too."]),
+    tableRow(["Heartbeat", `${limits.heartbeatMs} ms`, "A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too. A connection that created or joined no session is dropped the same way once it has gone silent this long."]),
     tableRow(["Seats", `${MAX_SEATS} per session`, "Counted across every browser in the session; a join over the cap is refused and changes nothing."]),
     tableRow(["Session ID", `${SESSION_ID_LENGTH} characters from the alphabet above`, "Chosen only from the injected random source, unique among live sessions, a collision retried."]),
   ];

@@ -4,20 +4,26 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  CONNECTION_IDLE_DROP_REASON,
   DEFAULT_RELAY_LIMITS,
   DROP_GRACE_MS,
+  MAX_CONNECTION_ID_LENGTH,
   NOT_CONNECTED_DROP_REASON,
   NO_SUCH_SEAT_REASON,
   ORIGIN_DROP_REASON,
+  type RelayConfig,
   RelayCore,
   type RelayEffect,
+  type RelayEvent,
   type RelayFrame,
   type RelayLimits,
   SESSION_ID_ALPHABET,
   SESSION_ID_LENGTH,
+  SESSION_UNAVAILABLE_REASON,
   UNKNOWN_EVENT_DROP_REASON,
   rateDropReason,
   sizeDropReason,
+  validateRelayConfig,
 } from "../src/relay/core";
 import { renderRelayDoc } from "../src/relay/relay-doc";
 
@@ -85,18 +91,21 @@ function alphabetRandom(startIndex = 0): () => number {
   const b = createdId(r2.handle({ kind: "create", connectionId: "b", seats: 1 }, 0, repeat));
   check("R1 collision retried", a === "AAAAAA" && b === "SSSSSS" && a !== b, `${a}/${b}`);
   check("R1 both live", r2.seatsOf(a) !== undefined && r2.seatsOf(b) !== undefined);
-  // A source that never changes would loop forever; the retry is bounded and fails loudly.
+  // A source that never changes would loop forever; the retry is bounded, and `handle` still never throws because
+  // of what it drew — the failure comes back as an error to the host instead.
   const r3 = makeRelay();
   connect(r3, "a");
   connect(r3, "b");
   r3.handle({ kind: "create", connectionId: "a", seats: 1 }, 0, () => 0.5);
   let threw = false;
+  let out: RelayEffect[] = [];
   try {
-    r3.handle({ kind: "create", connectionId: "b", seats: 1 }, 0, () => 0.5);
+    out = r3.handle({ kind: "create", connectionId: "b", seats: 1 }, 0, () => 0.5);
   } catch {
     threw = true;
   }
-  check("R1 constant source throws", threw);
+  check("R1 constant source does not throw", !threw);
+  check("R1 constant source answers with error", errorReason(out, "b") === SESSION_UNAVAILABLE_REASON, JSON.stringify(out));
 }
 
 // REQ-RELAY-2: joiner added, host told seats; unknown, closed and near-miss IDs all give exactly "No such session".
@@ -129,6 +138,11 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R2 refused joins change nothing", leak.seatsOf(idL)?.join(",") === "0", leak.seatsOf(idL)?.join(","));
   // An ID that is not a string at all is an unknown session, refused with the same wording as one that never was.
   check("R2 non-string id", refusal(leak.handle({ kind: "join", connectionId: "x2", id: 42 as unknown as string, seats: 1 }, 6), "x2") === "No such session");
+  // An id of the wrong length is refused the same way, and without ever being looked up — a huge string must not
+  // reach the session Map as a key (IMPORTANT finding: onJoin id length bound).
+  const oversized = "A".repeat(8 * 1024 * 1024);
+  check("R2 oversized id refused", refusal(leak.handle({ kind: "join", connectionId: "y2", id: oversized, seats: 1 }, 7), "y2") === "No such session");
+  check("R2 one-char-short id refused", refusal(leak.handle({ kind: "join", connectionId: "x2", id: idL.slice(0, 5), seats: 1 }, 8), "x2") === "No such session");
 }
 
 // REQ-RELAY-3: at most 4 seats; host claims local seats at create; join passing four refused and changes nothing; race gives last seat to first caller.
@@ -169,7 +183,12 @@ function alphabetRandom(startIndex = 0): () => number {
   const joinerToHost = relay.handle({ kind: "message", connectionId: "j1", bytes: 10, payload: { c: 2 } }, 5);
   check("R4 joiner->host tagged first seat", frames(joinerToHost, "h").some((f) => f.type === "forward" && f.fromSeat === 1));
   check("R4 joiner msg no one else", frames(joinerToHost, "j1").length === 0 && frames(joinerToHost, "h2").length === 0 && frames(joinerToHost, "k1").length === 0);
-  const sneak = relay.handle({ kind: "message", connectionId: "j1", bytes: 10, payload: { sessionId: idB, seat: 1 }, seat: 1 }, 6);
+  // The PRD's edge case names a seat and an ID from session B; onMessage reads neither off a top-level field, so
+  // this would still have to pass even if a later refactor started routing on one.
+  const sneak = relay.handle(
+    { kind: "message", connectionId: "j1", bytes: 10, payload: { sessionId: idB, seat: 1 }, seat: 1, id: idB, to: 1, session: idB } as unknown as RelayEvent,
+    6,
+  );
   check("R4 joiner never reaches other session", frames(sneak, "h2").length === 0 && frames(sneak, "k1").length === 0);
   check("R4 joiner never reaches other joiner", frames(sneak, "j1").length === 0);
   check("R4 sneak still reaches own host", frames(sneak, "h").length === 1);
@@ -529,13 +548,139 @@ function alphabetRandom(startIndex = 0): () => number {
   check("W7 ignored after the drop", relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 2).length === 0);
 }
 
+// A connectionId longer than the socket layer ever assigns is wire data too: treated as malformed, with no
+// connection to name, rather than hashed as a Map key on every attempt.
+{
+  const relay = makeRelay();
+  const giant = "c".repeat(MAX_CONNECTION_ID_LENGTH + 1);
+  const out = relay.handle({ kind: "connect", connectionId: giant, origin: ORIGIN }, 0);
+  check("W8 oversized connectionId returns no effects", out.length === 0, JSON.stringify(out));
+  check("W8 oversized connectionId holds nothing", !relay.hasConnection(giant));
+  const atLimit = "c".repeat(MAX_CONNECTION_ID_LENGTH);
+  check("W8 connectionId at the limit accepted", relay.handle({ kind: "connect", connectionId: atLimit, origin: ORIGIN }, 0).length === 0);
+  check("W8 connectionId at the limit holds a connection", relay.hasConnection(atLimit));
+}
+
+// A connection that connects but creates or joins no session has no heartbeat of its own: tick drops it once it
+// has sent nothing for the heartbeat period, so a socket that only ever connects cannot hold memory for ever.
+{
+  const relay = makeRelay();
+  connect(relay, "idle");
+  check("W9 open just before heartbeat", relay.tick(DEFAULT_RELAY_LIMITS.heartbeatMs - 1).length === 0);
+  check("W9 still holds the connection", relay.hasConnection("idle"));
+  const dropped = relay.tick(DEFAULT_RELAY_LIMITS.heartbeatMs);
+  const idleDrop = dropList(dropped).find((d) => d.connection === "idle");
+  check("W9 idle connection dropped", idleDrop !== undefined && idleDrop.reason === CONNECTION_IDLE_DROP_REASON, JSON.stringify(dropList(dropped)));
+  check("W9 idle connection forgotten", !relay.hasConnection("idle"));
+
+  // A connection that is in a session is left to the session's own heartbeat, not this one: a quiet joiner must
+  // not be dropped just because it sends nothing itself (REQ-RELAY-6: a session lives on its host alone).
+  const relay2 = makeRelay();
+  connect(relay2, "h");
+  connect(relay2, "j");
+  const id = createdId(relay2.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, () => 0.5));
+  relay2.handle({ kind: "join", connectionId: "j", id, seats: 1 }, 0);
+  relay2.handle({ kind: "heartbeat", connectionId: "h" }, DEFAULT_RELAY_LIMITS.heartbeatMs * 4);
+  const stillOpen = relay2.tick(DEFAULT_RELAY_LIMITS.heartbeatMs * 4 + DEFAULT_RELAY_LIMITS.heartbeatMs - 1);
+  check("W9 quiet joiner in a live session not dropped for being quiet", !dropList(stillOpen).some((d) => d.connection === "j"), JSON.stringify(dropList(stillOpen)));
+
+  // Any later event resets the idle clock, same as the rate window does.
+  const relay3 = makeRelay();
+  connect(relay3, "active");
+  relay3.handle({ kind: "heartbeat", connectionId: "active" }, DEFAULT_RELAY_LIMITS.heartbeatMs - 1);
+  check("W9 activity resets the idle clock", relay3.tick(DEFAULT_RELAY_LIMITS.heartbeatMs).length === 0);
+}
+
+// Hostile key-like strings behave as ordinary values, whether given as a session id or used as a connectionId:
+// every keyed store here is a Map or a Set, but a refactor to a plain object would silently break on these.
+{
+  for (const hostile of ["__proto__", "constructor", "toString"]) {
+    const relay = makeRelay();
+    connect(relay, "p");
+    const out = relay.handle({ kind: "join", connectionId: "p", id: hostile, seats: 1 }, 1);
+    check(`W10 join with id "${hostile}" refused`, refusal(out, "p") === "No such session", JSON.stringify(out));
+  }
+  for (const hostile of ["__proto__", "constructor", "toString"]) {
+    const relay = makeRelay();
+    connect(relay, hostile);
+    const id = createdId(relay.handle({ kind: "create", connectionId: hostile, seats: 2 }, 0, () => 0.5));
+    check(`W10 connectionId "${hostile}" creates a session`, id.length === SESSION_ID_LENGTH, id);
+    connect(relay, `${hostile}-j`);
+    const joined = relay.handle({ kind: "join", connectionId: `${hostile}-j`, id, seats: 1 }, 1);
+    check(`W10 connectionId "${hostile}" told joined`, frames(joined, hostile).some((f) => f.type === "joined"));
+    check(`W10 connectionId "${hostile}" closes cleanly`, relay.handle({ kind: "close", connectionId: hostile }, 2).length >= 0);
+  }
+}
+
+// validateRelayConfig and the RelayCore constructor answer with the named-field error the comment promises, even
+// for a config that is not an object, and reject an origin that can never match a real Origin header.
+{
+  let message = "";
+  try {
+    validateRelayConfig(null as unknown as RelayConfig);
+  } catch (err) {
+    message = (err as Error).message;
+  }
+  check("W11 null config named error", message.startsWith("relay:"), message);
+  let ctorMessage = "";
+  try {
+    new RelayCore(null as unknown as RelayConfig);
+  } catch (err) {
+    ctorMessage = (err as Error).message;
+  }
+  check("W11 RelayCore(null) named error", ctorMessage.startsWith("relay:"), ctorMessage);
+
+  let emptyOriginThrew = false;
+  try {
+    validateRelayConfig({ allowedOrigins: [""] });
+  } catch {
+    emptyOriginThrew = true;
+  }
+  check("W11 empty origin rejected", emptyOriginThrew);
+
+  let paddedOriginThrew = false;
+  try {
+    validateRelayConfig({ allowedOrigins: [" https://x "] });
+  } catch {
+    paddedOriginThrew = true;
+  }
+  check("W11 whitespace-padded origin rejected", paddedOriginThrew);
+}
+
+// nowMs is the caller's own clock, not wire data: a non-finite one throws loudly rather than silently breaking
+// the comparisons that use it (NaN - x >= y is false everywhere).
+{
+  const relay = makeRelay();
+  connect(relay, "h");
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    let threw = false;
+    try {
+      relay.handle({ kind: "heartbeat", connectionId: "h" }, bad);
+    } catch {
+      threw = true;
+    }
+    check(`W12 handle rejects nowMs ${bad}`, threw);
+    let tickThrew = false;
+    try {
+      relay.tick(bad);
+    } catch {
+      tickThrew = true;
+    }
+    check(`W12 tick rejects nowMs ${bad}`, tickThrew);
+  }
+}
+
 // REQ-RELAY-7: core does no I/O; imports nothing from node/ws/phaser/DOM; no clock/random/DOM globals.
 {
   const core = readFileSync(resolve(process.cwd(), "src/relay/core.ts"), "utf8");
-  const specifiers = [...core.matchAll(/(?:^|\n)\s*(?:import|export)[^;"']*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  // Both `import ... from "x"` and a bare side-effect `import "x"` (no "from" at all) name a specifier; a dynamic
+  // `import(...)` names nothing statically, so it is caught separately as a forbidden token below.
+  const fromSpecifiers = [...core.matchAll(/(?:^|\n)\s*(?:import|export)[^;"']*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const bareSpecifiers = [...core.matchAll(/(?:^|\n)\s*import\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const specifiers = [...fromSpecifiers, ...bareSpecifiers];
   const badImports = specifiers.filter((s) => s.startsWith("node:") || s === "ws" || s.startsWith("phaser") || s === "window" || s === "document" || s === "fetch");
   check("R7 no forbidden imports", badImports.length === 0, badImports.join(", "));
-  const tokens = ["Date.now", "Math.random", "window.", "document.", "WebSocket", "fetch(", "XMLHttpRequest", "localStorage", "setTimeout(", "setInterval(", "require(", "process."];
+  const tokens = ["Date.now", "Math.random", "window.", "document.", "WebSocket", "fetch(", "XMLHttpRequest", "localStorage", "setTimeout(", "setInterval(", "require(", "process.", "import("];
   const used = tokens.filter((token) => {
     const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const bare = /^[A-Za-z_$][\w$]*$/.test(token);
