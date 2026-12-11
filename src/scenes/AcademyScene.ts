@@ -1,8 +1,9 @@
 import Phaser from "phaser";
 import { CREATURE_SIZE } from "../config/creature";
-import { MAP_BORDER_PX, TILE_SIZE } from "../config/map";
+import { TILE_SIZE } from "../config/map";
+import { drawMapBase } from "../entities/MapBase";
 import { ACADEMY, MapDef } from "../config/maps";
-import { KEYBOARD_DEVICE, WHELP_COLORS } from "../config/players";
+import { KEYBOARD_DEVICE } from "../config/players";
 import { WHELP_SIZE } from "../config/whelp";
 import { XP_PER_DEFEAT } from "../config/xp";
 import { LOOT_ITEM, LOOT_PER_DEFEAT } from "../config/loot";
@@ -108,13 +109,6 @@ import { contactDamageTaken, createWhelpStats, heal, maxHpTotal, restoreFullHp, 
 import { Blocked, mapBounds, Vec2 } from "../state/movement";
 import { CSS, FONT_FAMILY } from "../config/theme";
 
-const GROUND_COLOR = 0x3d5a3a;
-const GRID_COLOR = 0x4f7249;
-const BOUNDARY_COLOR = 0xe8edf5;
-// Placeholder floor colour for the front door (Academy and Trials 03, scope). Real art is later work.
-const DOOR_COLOR = 0xd9c25a;
-// The ready area's placeholder floor mark (Academy and Trials 06, REQ-80): real art is later work.
-const READY_AREA_COLOR = 0x4caf50;
 
 // One joined player: the device that drives a whelp, that whelp's own attack and aim (same-screen-multiplayer-01, REQ-30),
 // and its respawn timer, which is set while the whelp is down (same-screen-multiplayer-03, REQ-35).
@@ -1945,44 +1939,7 @@ export class AcademyScene extends Phaser.Scene {
   }
 
   private drawMap(): Phaser.GameObjects.Graphics {
-    const g = this.add.graphics();
-    const { width, height } = mapSizePx(this.map);
-
-    g.fillStyle(GROUND_COLOR, 1);
-    g.fillRect(0, 0, width, height);
-
-    // Each dorm room's floor gets a tint in its owner's join colour, and the front door a marker colour:
-    // placeholder floor colours standing in for real Academy art (Academy and Trials 03, scope).
-    for (const dorm of this.map.dorms ?? []) {
-      g.fillStyle(WHELP_COLORS[dorm.owner % WHELP_COLORS.length], 0.25);
-      for (const tile of dorm.tiles) {
-        g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-      }
-    }
-    g.fillStyle(DOOR_COLOR, 0.6);
-    for (const tile of this.map.frontDoor ?? []) {
-      g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-    }
-    g.fillStyle(READY_AREA_COLOR, 0.35);
-    for (const tile of this.map.readyArea ?? []) {
-      g.fillRect(tile.col * TILE_SIZE, tile.row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-    }
-
-    // Grid lines are 1px filled rects on whole-pixel positions so they stay sharp.
-    g.fillStyle(GRID_COLOR, 1);
-    for (let col = 1; col < this.map.cols; col++) {
-      g.fillRect(col * TILE_SIZE, 0, 1, height);
-    }
-    for (let row = 1; row < this.map.rows; row++) {
-      g.fillRect(0, row * TILE_SIZE, width, 1);
-    }
-
-    g.fillStyle(BOUNDARY_COLOR, 1);
-    g.fillRect(0, 0, width, MAP_BORDER_PX);
-    g.fillRect(0, height - MAP_BORDER_PX, width, MAP_BORDER_PX);
-    g.fillRect(0, 0, MAP_BORDER_PX, height);
-    g.fillRect(width - MAP_BORDER_PX, 0, MAP_BORDER_PX, height);
-    return g;
+    return drawMapBase(this, this.map);
   }
 
   // The map camera covers the given area only (the screen above the strip). Its zoom is set by followWhelps.

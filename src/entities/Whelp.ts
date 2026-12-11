@@ -121,7 +121,8 @@ export class Whelp {
   syncLook(): void {
     this.sortByGround();
     const stageId = stageForLevel(this.stats.level).id;
-    const frameNo = walkFrame(this.walked, WALK_FRAME_PX, whelpFrameCount(drawingFor(this.sex, stageId).id, this.facing));
+    const frames = whelpFrameCount(drawingFor(this.sex, stageId).id, this.facing);
+    const frameNo = this.forcedFrame === null ? walkFrame(this.walked, WALK_FRAME_PX, frames) : this.forcedFrame % frames;
     const worn = this.inventory.equipped;
     const sameGear = GEAR_LAYER_ORDER.every((slot, i) => worn[slot] === this.shownWorn[i]);
     if (sameGear && stageId === this.shownStage && this.facing === this.shownFacing && frameNo === this.shownFrame) {
@@ -154,6 +155,19 @@ export class Whelp {
   // A brief flash in `color` when the whelp is healed (Support magic 01, REQ-SUP-5).
   // Called when it flashes, for the snapshot's events (Network play 04a).
   onFlash: ((color: number) => void) | null = null;
+
+  // On a joiner's screen the walk frame comes from the host's snapshot and not from steps taken here (Network play 04b).
+  private forcedFrame: number | null = null;
+
+  // Places the whelp from a snapshot: where it stands, which way it faces, which walk frame it shows, and whether it is down. It takes no step of its own.
+  showRemote(point: Vec2, face: WhelpDirection, frame: number, down: boolean): void {
+    this.position = { x: point.x, y: point.y };
+    this.sprite.setPosition(Math.round(point.x), Math.round(point.y));
+    this.facing = face;
+    this.forcedFrame = frame;
+    this.sprite.setVisible(!down);
+    this.syncLook();
+  }
 
   // The facing and walk frame it shows now, for the snapshot, worked out as syncLook does.
   lookState(): { face: string; frame: number } {

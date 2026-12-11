@@ -50,6 +50,9 @@ export class GoalPanel {
     let maxW = 0;
     goals.forEach((goal, i) => {
       const text = this.lines[i];
+      if (!text) {
+        return;
+      }
       text.setFontSize(this.fontPx).setColor(goal.met ? MET_COLOR : TEXT_COLOR).setText(goal.text);
       text.setPosition(MARGIN_PX + PAD_PX, y);
       y += Math.ceil(text.height);

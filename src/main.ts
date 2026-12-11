@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { AcademyScene } from "./scenes/AcademyScene";
+import { RemoteScene } from "./scenes/RemoteScene";
 import { StartScene } from "./scenes/StartScene";
 import { ModeScene } from "./scenes/ModeScene";
 import { HostScene } from "./scenes/HostScene";
@@ -39,7 +40,7 @@ function startGame(): Phaser.Game {
       mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [ModeScene, HostScene, JoinScene, StartScene, LobbyScene, AcademyScene],
+    scene: [ModeScene, HostScene, JoinScene, StartScene, LobbyScene, AcademyScene, RemoteScene],
   });
 }
 

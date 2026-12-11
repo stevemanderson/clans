@@ -18,6 +18,10 @@ export const REMOTE_STALE_MS = 1000;
 // the relay's 4096-byte message limit with room for the frame around it. A world that does not fit fails the size test.
 export const SNAPSHOT_SEND_MS = 50;
 export const SNAPSHOT_BUDGET_BYTES = 3800;
+// A joiner shows "connection lost" when no snapshot has arrived for this long (Network play 04b). A number to tune on a real connection.
+export const SNAPSHOT_LOST_MS = 1500;
+// A joiner leaves when the host has started and sent no picture at all for this long.
+export const SNAPSHOT_WAIT_MS = 15000;
 export const RELAY_UNREACHABLE_TEXT = "Can't reach the relay";
 export const RELAY_LOST_TEXT = "The connection to the relay was lost";
 // A create or join that gets no answer in this long ends with words, so a hanging connection never traps the player.

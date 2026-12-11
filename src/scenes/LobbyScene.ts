@@ -222,7 +222,7 @@ export class LobbyScene extends Phaser.Scene {
       }
       const client = activeClient();
       for (const group of this.groups) {
-        client?.sendToSeat(group[0], { kind: "started" });
+        client?.sendToSeat(group[0], { kind: "started", party: party.map((m) => remoteSeatOf(m.device) ?? -1) });
       }
       // The game reads the joiners' controls from here to the end of the session. It is bound now, in the same moment the lobby's last event was read,
       // so a seat freed or taken between this scene and the Academy is never missed, and the Academy never rebuilds it from the party.

@@ -324,10 +324,24 @@ export function fitSnapshot(snapshot: Snapshot, budget = SNAPSHOT_BUDGET_BYTES):
 }
 
 // What a joiner keeps: the latest snapshot that checks out and is newer than the last, and how many have been kept.
+// The most unplayed events a joiner keeps.
+const MAX_PENDING_EVENTS = 64;
+
 export class SnapshotKeeper {
   latest: Snapshot | null = null;
   count = 0;
   lastAtMs = 0;
+  // The snapshot before the latest and when it arrived, for smoothing between the two (Network play 04b).
+  previous: Snapshot | null = null;
+  previousAtMs = 0;
+  // The events of every snapshot received and not yet played, so a joiner drawing less often than snapshots come plays them all (capped).
+  private pending: number[][] = [];
+
+  takeEvents(): number[][] {
+    const out = this.pending;
+    this.pending = [];
+    return out;
+  }
 
   // Reads a received payload. Returns true when it was kept.
   receive(payload: unknown, nowMs: number): boolean {
@@ -336,6 +350,12 @@ export class SnapshotKeeper {
     if (snap === null || (this.latest !== null && snap.tick <= this.latest.tick)) {
       return false;
     }
+    this.pending.push(...snap.events);
+    if (this.pending.length > MAX_PENDING_EVENTS) {
+      this.pending.splice(0, this.pending.length - MAX_PENDING_EVENTS);
+    }
+    this.previous = this.latest;
+    this.previousAtMs = this.lastAtMs;
     this.latest = snap;
     this.count++;
     this.lastAtMs = nowMs;
@@ -350,6 +370,9 @@ export class SnapshotKeeper {
     this.latest = null;
     this.count = 0;
     this.lastAtMs = 0;
+    this.previous = null;
+    this.previousAtMs = 0;
+    this.pending = [];
   }
 }
 

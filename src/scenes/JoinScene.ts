@@ -8,11 +8,9 @@ import { newBrowserClient } from "../net/browser";
 import { closeActiveClient, setActiveClient } from "../net/active";
 import type { NetState, RelayClient } from "../net/client";
 import { seatText, type SeatState } from "../state/characters";
-import { CONTROLS_SEND_MS } from "../config/net";
 import { snapshots } from "../net/snapshots";
-import { controlsFrame, controlsMessage, PressKeeper } from "../state/netInput";
 import type { DeviceId } from "../state/players";
-import { isStartedMessage, NEW_REMOTE_SEAT, parseLobbyMessage, stepRemoteSeat, type LobbyView, type RemoteSeat } from "../state/remoteSeat";
+import { isStartedMessage, NEW_REMOTE_SEAT, startedParty, parseLobbyMessage, stepRemoteSeat, type LobbyView, type RemoteSeat } from "../state/remoteSeat";
 
 // Join a session (Network play 02a, REQ-JOIN-6 to 9). The ID is typed, pasted or chosen on a grid, then a seat count and Join. The relay is
 // contacted when Join is confirmed, and a refusal keeps the player here with the ID still typed. Once joined the player waits for the host.
@@ -28,10 +26,8 @@ export class JoinScene extends Phaser.Scene {
   private seats: (RemoteSeat | null)[] = [];
   private view: LobbyView | null = null;
   private started = false;
-  // Once the host has started (Network play 03): the seats play on the host's screen, and this browser sends their controls.
-  private playing = false;
-  private readonly presses = new PressKeeper();
-  private lastSendMs = 0;
+  // Who is who in the party, from the host's start (Network play 04b).
+  private party: number[] | null = null;
   // A character was typed this frame, so the keyboard's own presses are not also taken as menu moves.
   private typed = false;
   // The ID in the clipboard is read when pasted: the paste event carries the text.
@@ -56,8 +52,7 @@ export class JoinScene extends Phaser.Scene {
     this.seats = [];
     this.view = null;
     this.started = false;
-    this.playing = false;
-    this.lastSendMs = 0;
+    this.party = null;
     snapshots.reset();
     this.typed = false;
     this.actions = new InputActions(this);
@@ -92,11 +87,9 @@ export class JoinScene extends Phaser.Scene {
   update(): void {
     this.actions.update();
     // The host's start can arrive in the same moment as the session closing, so it is read before the phase decides anything.
+    // The host's world is drawn by its own scene, which sends the controls (Network play 04b).
     if (this.started) {
-      this.playing = true;
-    }
-    if (this.playing) {
-      this.stepPlaying();
+      this.scene.start("RemoteScene", { claims: [...this.claims], seats: this.net?.seats ?? [], party: this.party });
       return;
     }
     const joined = this.net?.phase === "joined";
@@ -142,6 +135,7 @@ export class JoinScene extends Phaser.Scene {
         }
         if (isStartedMessage(payload)) {
           this.started = true;
+          this.party = startedParty(payload);
         } else if (snapshots.receive(payload, performance.now())) {
           // A snapshot of the host's game, checked and kept (Network play 04a).
         } else {
@@ -198,47 +192,6 @@ export class JoinScene extends Phaser.Scene {
       }
     }
     return false;
-  }
-
-  // The seats play on the host's screen. Each claimed seat's controls go to the host every CONTROLS_SEND_MS in one message, and the menu button
-  // leaves. The relay closing (the host quit) goes back to the mode screen with its words.
-  private stepPlaying(): void {
-    const net = this.net;
-    if (net?.phase === "closed") {
-      closeActiveClient();
-      this.scene.start("ModeScene", { message: net.closedReason || "The session closed" });
-      return;
-    }
-    // The menu button leaves from any device that is live, so a joiner whose own device has gone is not stuck here.
-    if (this.actions.devices().some((d) => this.actions.frame(d)?.pressed.has("menu"))) {
-      closeActiveClient();
-      this.scene.start("ModeScene", { message: "You left the session." });
-      return;
-    }
-    const frames: { index: number; frame: NonNullable<ReturnType<InputActions["frame"]>> }[] = [];
-    for (let i = 0; i < this.claims.length; i++) {
-      const device = this.claims[i];
-      const frame = device === null ? null : this.actions.frame(device);
-      if (frame && this.seats[i]?.stage === "ready") {
-        this.presses.note(i, frame.pressed);
-        frames.push({ index: i, frame });
-      }
-    }
-    const now = performance.now();
-    if (frames.length > 0 && now - this.lastSendMs >= CONTROLS_SEND_MS) {
-      this.lastSendMs = now;
-      this.client?.sendToHost(controlsMessage(frames.map(({ index, frame }) => controlsFrame(index, frame.move, frame.stickAim, frame.down, this.presses.take(index)))));
-    }
-    const lines: RowSpec[] = [
-      { kind: "line", text: "PLAYING", tone: "accent" },
-      { kind: "gap" },
-      { kind: "line", text: "Your seats are playing on the host's screen." },
-      { kind: "line", text: "Move, aim, attack and use your skill as usual. You see the game when the picture comes.", tone: "muted" },
-      { kind: "line", text: snapshotLine(), tone: "muted" },
-      { kind: "gap" },
-      { kind: "line", text: "Menu leaves the session.", tone: "muted" },
-    ];
-    this.screen.show(lines, [], [], -1);
   }
 
   private give(i: number): void {
@@ -313,10 +266,4 @@ export class JoinScene extends Phaser.Scene {
     const selectable = this.entry.row >= SEATS_ROW ? this.entry.row - SEATS_ROW : -1;
     this.screen.show(head, rows, foot, selectable);
   }
-}
-
-// What the Playing screen says of the host's pictures (Network play 04a): how many have arrived and how long ago the last one came.
-function snapshotLine(): string {
-  const age = snapshots.ageMs(performance.now());
-  return age === null ? "Waiting for the host's picture" : `Pictures from the host: ${snapshots.count}, the last ${Math.round(age)} ms ago`;
 }

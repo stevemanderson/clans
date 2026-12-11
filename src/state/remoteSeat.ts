@@ -160,6 +160,16 @@ export function parseLobbyMessage(payload: unknown): LobbyView | null {
   return { slots };
 }
 
+// Who is who in the party when the game starts (Network play 04b): for each party member in order, the relay seat it is played from, or -1 for a seat on the
+// host's own screen. A joiner finds its own whelps by its seats. Null when the message has none or it is not valid.
+export function startedParty(payload: unknown): number[] | null {
+  const party = payload !== null && typeof payload === "object" ? (payload as { party?: unknown }).party : null;
+  if (!Array.isArray(party) || party.length < 1 || party.length > MAX_SEATS || !party.every((n) => typeof n === "number" && Number.isInteger(n) && n >= -1 && n < MAX_SEATS)) {
+    return null;
+  }
+  return party as number[];
+}
+
 export function isStartedMessage(payload: unknown): boolean {
   return payload !== null && typeof payload === "object" && (payload as { kind?: unknown }).kind === "started";
 }
@@ -181,7 +191,7 @@ export const LOBBY_MESSAGE_DOCS: readonly { direction: string; kind: string; fie
   {
     direction: "host to joiner",
     kind: "`started`",
-    fields: "",
-    note: "The host has started the game. The session stays open, the joiner shows its Playing screen and starts sending `controls`.",
+    fields: "party",
+    note: "The host has started the game. `party` lists, for each member of the party in order, the relay seat it is played from, or -1 for a seat on the host's own screen, so a joiner knows which of the whelps it draws are its own. The session stays open, and the joiner goes to the host's world and starts sending `controls`.",
   },
 ];
