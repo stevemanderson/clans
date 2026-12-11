@@ -14,6 +14,10 @@ export const JOIN_SEATS_MAX = 4;
 // as neutral, so its whelp stops. Both are numbers to tune on a real connection.
 export const CONTROLS_SEND_MS = 50;
 export const REMOTE_STALE_MS = 1000;
+// Snapshots (Network play 04a): the host sends the world to every joiner this often, in one message that must stay under the budget, which sits below
+// the relay's 4096-byte message limit with room for the frame around it. A world that does not fit fails the size test.
+export const SNAPSHOT_SEND_MS = 50;
+export const SNAPSHOT_BUDGET_BYTES = 3800;
 export const RELAY_UNREACHABLE_TEXT = "Can't reach the relay";
 export const RELAY_LOST_TEXT = "The connection to the relay was lost";
 // A create or join that gets no answer in this long ends with words, so a hanging connection never traps the player.

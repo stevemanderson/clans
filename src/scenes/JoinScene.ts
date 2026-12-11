@@ -9,6 +9,7 @@ import { closeActiveClient, setActiveClient } from "../net/active";
 import type { NetState, RelayClient } from "../net/client";
 import { seatText, type SeatState } from "../state/characters";
 import { CONTROLS_SEND_MS } from "../config/net";
+import { snapshots } from "../net/snapshots";
 import { controlsFrame, controlsMessage, PressKeeper } from "../state/netInput";
 import type { DeviceId } from "../state/players";
 import { isStartedMessage, NEW_REMOTE_SEAT, parseLobbyMessage, stepRemoteSeat, type LobbyView, type RemoteSeat } from "../state/remoteSeat";
@@ -57,6 +58,7 @@ export class JoinScene extends Phaser.Scene {
     this.started = false;
     this.playing = false;
     this.lastSendMs = 0;
+    snapshots.reset();
     this.typed = false;
     this.actions = new InputActions(this);
     this.screen = new MenuScreen(this);
@@ -140,6 +142,8 @@ export class JoinScene extends Phaser.Scene {
         }
         if (isStartedMessage(payload)) {
           this.started = true;
+        } else if (snapshots.receive(payload, performance.now())) {
+          // A snapshot of the host's game, checked and kept (Network play 04a).
         } else {
           this.view = parseLobbyMessage(payload) ?? this.view;
         }
@@ -230,6 +234,7 @@ export class JoinScene extends Phaser.Scene {
       { kind: "gap" },
       { kind: "line", text: "Your seats are playing on the host's screen." },
       { kind: "line", text: "Move, aim, attack and use your skill as usual. You see the game when the picture comes.", tone: "muted" },
+      { kind: "line", text: snapshotLine(), tone: "muted" },
       { kind: "gap" },
       { kind: "line", text: "Menu leaves the session.", tone: "muted" },
     ];
@@ -308,4 +313,10 @@ export class JoinScene extends Phaser.Scene {
     const selectable = this.entry.row >= SEATS_ROW ? this.entry.row - SEATS_ROW : -1;
     this.screen.show(head, rows, foot, selectable);
   }
+}
+
+// What the Playing screen says of the host's pictures (Network play 04a): how many have arrived and how long ago the last one came.
+function snapshotLine(): string {
+  const age = snapshots.ageMs(performance.now());
+  return age === null ? "Waiting for the host's picture" : `Pictures from the host: ${snapshots.count}, the last ${Math.round(age)} ms ago`;
 }

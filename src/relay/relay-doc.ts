@@ -37,6 +37,7 @@ import {
 } from "../../server/wire";
 import { LOBBY_MESSAGE_DOCS } from "../state/remoteSeat";
 import { CONTROLS_MESSAGE_DOCS } from "../state/netInput";
+import { SNAPSHOT_MESSAGE_DOCS } from "../state/snapshot";
 
 function tableRow(cells: readonly string[]): string {
   return `| ${cells.join(" | ")} |`;
@@ -105,11 +106,12 @@ export function renderRelayDoc(): string {
     "",
     "## Play messages",
     "",
-    "Once the host starts the game (Network play 03) a joiner's seats are played from its controls, which ride inside the relay's `message` frame as its `payload`. The host validates every one and reads a seat as the device `remote:<seat>`. It is trusted for nothing: not the sender, not a seat, not a number.",
+    "Once the host starts the game (Network play 03) a joiner's seats are played from its controls, which ride inside the relay's `message` frame as its `payload`. The host validates every one and reads a seat as the device `remote:<seat>`. It is trusted for nothing: not the sender, not a seat, not a number. The host sends the world back (Network play 04a) in the same way, and a joiner trusts that no more than the host trusts a joiner.",
     "",
     tableRow(["Direction", "Kind", "Fields", "Notes"]),
     tableRow(["---", "---", "---", "---"]),
     ...CONTROLS_MESSAGE_DOCS.map((m) => tableRow([m.direction, m.kind, m.fields, m.note])),
+    ...SNAPSHOT_MESSAGE_DOCS.map((m) => tableRow([m.direction, m.kind, m.fields, m.note])),
     "",
     "## Wire format",
     "",
@@ -119,7 +121,7 @@ export function renderRelayDoc(): string {
     tableRow(["---", "---", "---"]),
     tableRow(["`{\"type\":\"create\",\"seats\":n}`", "`create`", "The host asks for a session."]),
     tableRow(["`{\"type\":\"join\",\"id\":s,\"seats\":n}`", "`join`", "A joiner asks to join session `id`."]),
-    tableRow(["`{\"type\":\"message\",\"payload\":…,\"seat\":n}`", "`message`", "`seat` is the host's, naming the seat the payload goes to. `bytes` is the raw frame's size, measured before it is parsed."]),
+    tableRow(["`{\"type\":\"message\",\"payload\":…,\"seat\":n}`", "`message`", "`seat` is the host's, naming the seat the payload goes to, or the string `\"all\"` for every joiner. `bytes` is the raw frame's size, measured before it is parsed."]),
     tableRow(["`{\"type\":\"heartbeat\"}`", "`heartbeat`", "Every client sends one more often than the heartbeat period."]),
     "",
     "The `connect` event is made by the server when the socket opens, from the request's `Origin` header (`null` when there is none), and `close` when the socket closes or errors. A client cannot send either. The relay's frames (`created`, `joined`, `refused`, `error`, `forward`, `seatFreed`, `sessionClosed`) are sent as JSON exactly as in the table above.",

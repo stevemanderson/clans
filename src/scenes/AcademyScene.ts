@@ -31,6 +31,11 @@ import { menuPresses } from "../state/menu";
 import { Projectile } from "../entities/Projectile";
 import { playRestedText } from "../entities/RestedText";
 import { playSwingArc } from "../entities/SwingArc";
+import { activeClient } from "../net/active";
+import { hostSnapshots } from "../net/remoteInputs";
+import { SNAPSHOT_SEND_MS } from "../config/net";
+import { buildSnapshot, effectBits, fitSnapshot, EventLog, EVENT_BURST, EVENT_FLASH_CREATURE, EVENT_FLASH_WHELP, EVENT_SWING, SHOT_ENEMY, SHOT_FIREBALL, SHOT_WHELP, snapshotMessage, type WorldView } from "../state/snapshot";
+import { GEAR_LAYER_ORDER } from "../config/equipment";
 import { SkillCharge } from "../entities/SkillCharge";
 import { Fireball, playBurstRing } from "../entities/Fireball";
 import { BodyView } from "../entities/Body";
@@ -266,6 +271,10 @@ export class AcademyScene extends Phaser.Scene {
   private enemyProjectiles: EnemyProjectile[] = [];
   // Loot on the map, dropped when a bag was full at a defeat (PRD 16, REQ-64). Each waits for its owner to walk onto it.
   private groundLoot: GroundDrop[] = [];
+  // Snapshots for the joiners (Network play 04a): the events since the last send, the number of the last snapshot sent and the clock to the next.
+  private netEvents = new EventLog();
+  private snapTick = 0;
+  private snapClockMs = 0;
   // The hits landed this frame, in frame order. The first hit on each creature is the one credited (REQ-32 edge case).
   private frameHits: FrameHit<Whelp>[] = [];
   private gridSize!: GridSize;
@@ -348,6 +357,9 @@ export class AcademyScene extends Phaser.Scene {
   create(): void {
     // A scene instance is reused when it restarts, so the per-game state starts empty each time.
     this.whelps = [];
+    this.netEvents = new EventLog();
+    this.snapTick = hostSnapshots.tick;
+    this.snapClockMs = 0;
     this.hudStrips = [];
     this.players = [];
     this.menuOwner = null;
@@ -417,6 +429,7 @@ export class AcademyScene extends Phaser.Scene {
     this.creatureStates = this.freshCreatureStates();
     this.creatureRespawn = this.creatureStates.map(() => null);
     this.creatures =this.creatureStates.map((state) => new Creature(this, state));
+    this.creatures.forEach((creature, i) => (creature.onFlash = () => this.netEvents.add(EVENT_FLASH_CREATURE, i)));
     this.creatures.forEach((creature, i) => creature.show(this.creatureStates[i]));
     this.creatureEnv = {
       bounds: mapBounds(CREATURE_SIZE / 2, grid.cols, grid.rows),
@@ -498,6 +511,7 @@ export class AcademyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dtSec = delta / 1000;
     this.actions.update();
+    this.sendSnapshot(delta);
     this.showSaveNotice(dtSec);
     // A held direction repeats only while a menu, a page or a list is up. Each branch below says so for the next frame.
     this.actions.setMenuOpen(false);
@@ -1052,7 +1066,7 @@ export class AcademyScene extends Phaser.Scene {
     const reach = rangePx(skill.reachTiles);
     const dir = p.aim.dir;
     const reachEnd = { x: p.whelp.position.x + dir.x * reach, y: p.whelp.position.y + dir.y * reach };
-    playSwingArc(this, p.whelp.position, reachEnd, reach, this.hudCamera, (skill.halfAngleDeg * Math.PI) / 180);
+    this.swingArc(p.whelp.position, reachEnd, reach, (skill.halfAngleDeg * Math.PI) / 180);
     const damage = skillDamage(totals.attack, skill.multiplier);
     for (const target of sweepTargets(p.whelp.position, dir, this.creatureStates, reach, skill.halfAngleDeg)) {
       this.hitCreature(target, damage, skill.source ?? "physical", p.whelp);
@@ -1083,7 +1097,7 @@ export class AcademyScene extends Phaser.Scene {
     const from = p.whelp.position;
     const rising = raisedBodies(centre, this.bodies.map((b) => b.state), radiusPx, skill.maxRaised, skill.minionLimit - alive, (at) => !segmentHitsBlockedTile(from, at, TILE_SIZE, this.blockedTiles));
     if (rising.length === 0) {
-      playBurstRing(this, centre, radiusPx, this.hudCamera, NOTHING_RAISED_COLOR);
+      this.burstRing(centre, radiusPx, NOTHING_RAISED_COLOR);
       return false;
     }
     for (const index of rising) {
@@ -1122,7 +1136,7 @@ export class AcademyScene extends Phaser.Scene {
         }
       }
     }
-    playBurstRing(this, centre, radiusPx, this.hudCamera, changed > 0 ? skill.color : NOTHING_RAISED_COLOR);
+    this.burstRing(centre, radiusPx, changed > 0 ? skill.color : NOTHING_RAISED_COLOR);
     return changed > 0;
   }
 
@@ -1251,7 +1265,7 @@ export class AcademyScene extends Phaser.Scene {
 
   // The burst: the same damage to every living creature within the radius, no weapon or clan effect rolled, and credit to the thrower (REQ-151).
   private burst(live: LiveFireball, at: Vec2): void {
-    playBurstRing(this, at, live.radiusPx, this.hudCamera);
+    this.burstRing(at, live.radiusPx);
     for (const target of burstTargets(at, this.creatureStates, live.radiusPx)) {
       this.hitCreature(target, live.damage, "magic", live.owner);
       this.creatures[target].flash();
@@ -1317,7 +1331,7 @@ export class AcademyScene extends Phaser.Scene {
       x: p.whelp.position.x + p.aim.dir.x * reach,
       y: p.whelp.position.y + p.aim.dir.y * reach,
     };
-    playSwingArc(this, p.whelp.position, reachEnd, reach, this.hudCamera);
+    this.swingArc(p.whelp.position, reachEnd, reach);
     if (target >= 0) {
       this.hitCreature(target, totals.attack, "physical", p.whelp);
       this.creatures[target].flash();
@@ -1538,7 +1552,7 @@ export class AcademyScene extends Phaser.Scene {
     const reach = rangePx(weapon.range);
     const at = "state" in victim ? victim.state.position : victim.whelp.position;
     if (weapon.kind === "melee") {
-      playSwingArc(this, c.position, at, reach, this.hudCamera);
+      this.swingArc(c.position, at, reach);
       if ("state" in victim) {
         this.hitMinion(victim, raw);
       } else {
@@ -1764,6 +1778,89 @@ export class AcademyScene extends Phaser.Scene {
     return gateSpawnTile(from, this.gridSize, this.blockedTiles, others);
   }
 
+  // Snapshots for the joiners (Network play 04a). While the host has joiners, the world goes to all of them in one message every SNAPSHOT_SEND_MS, whether or
+  // not a page is open and whether or not anything moved. A game with no joiners builds nothing.
+  private sendSnapshot(deltaMs: number): void {
+    this.snapClockMs += deltaMs;
+    const client = activeClient();
+    if (!client || client.state.phase !== "hosting" || client.state.joiners.length === 0) {
+      this.netEvents.take();
+      this.snapClockMs = 0;
+      return;
+    }
+    if (this.snapClockMs < SNAPSHOT_SEND_MS) {
+      return;
+    }
+    this.snapClockMs = 0;
+    // The events are forgotten only once the snapshot that carries them has gone, so a send that did not happen loses none.
+    const next = this.snapTick + 1;
+    if (client.sendToAll(snapshotMessage(fitSnapshot(buildSnapshot(this.worldView(), next, this.netEvents.peek()))))) {
+      this.snapTick = next;
+      hostSnapshots.tick = next;
+      this.netEvents.take();
+    }
+  }
+
+  // The world as plain values, for the snapshot. Reads the game and writes nothing.
+  private worldView(): WorldView {
+    const defeats = this.trial ? trialDefeats(this.trial, this.creatureStates.map((c) => c.defeated)) : null;
+    return {
+      map: this.map.name,
+      phase: this.phase,
+      trial: this.trial && defeats ? { id: this.trial.id, sec: this.trialSeconds, defeated: defeats.monsters.filter(Boolean).length, boss: defeats.boss } : null,
+      whelps: this.players.map((p, i) => {
+        const member = this.party[p.owner];
+        const look = p.whelp.lookState();
+        return {
+          seat: i,
+          x: p.whelp.position.x,
+          y: p.whelp.position.y,
+          aimX: p.aim.dir.x,
+          aimY: p.aim.dir.y,
+          face: look.face,
+          frame: look.frame,
+          down: p.respawn !== null,
+          clan: p.clan.id,
+          color: member.color,
+          sex: member.sex,
+          worn: GEAR_LAYER_ORDER.map((slot) => p.whelp.inventory.equipped[slot]?.id ?? null),
+          hp: p.whelp.stats.hp,
+          maxHp: p.whelp.stats.maxHp,
+          xp: p.whelp.stats.xp,
+          level: p.whelp.stats.level,
+          unspent: p.whelp.stats.unspentPoints,
+          gold: member.gold,
+          fx: effectBits(p.effects),
+          cooldown: p.skill.cooldownSec,
+          charge: p.skillDef && isCharging(p.skill) ? chargeFraction(p.skill, p.skillDef) : 0,
+          ready: this.readyFlags[i] ?? false,
+        };
+      }),
+      creatures: this.creatureStates.map((c, i) => ({ i, type: c.type.id, x: c.position.x, y: c.position.y, hp: c.hp, fx: effectBits(c.effects), engaged: c.mode === "engage", defeated: c.defeated })),
+      minions: this.minions.map((m) => ({ type: m.state.type.id, x: m.state.position.x, y: m.state.position.y, hp: m.state.hp, maxHp: m.state.maxHp, leftSec: m.state.leftSec })),
+      bodies: this.bodies.map((b) => ({ type: b.state.type.id, x: b.state.position.x, y: b.state.position.y, leftSec: b.state.leftSec })),
+      shots: [
+        ...this.projectiles.map((s) => ({ kind: SHOT_WHELP, x: s.state.position.x, y: s.state.position.y, dx: s.state.dir.x, dy: s.state.dir.y })),
+        ...this.enemyProjectiles.map((s) => ({ kind: SHOT_ENEMY, x: s.state.position.x, y: s.state.position.y, dx: s.state.dir.x, dy: s.state.dir.y })),
+        ...this.fireballs.map((s) => ({ kind: SHOT_FIREBALL, x: s.state.position.x, y: s.state.position.y, dx: s.state.dir.x, dy: s.state.dir.y })),
+      ],
+      drops: this.groundLoot.map((d) => ({ col: d.tile.col, row: d.tile.row, item: d.item.id, count: d.count, owner: this.whelps.indexOf(d.owner) })),
+      notice: this.noticeSec > 0 ? this.noticeText.text : null,
+    };
+  }
+
+  // A swing arc, shown and noted for the snapshot's events.
+  private swingArc(from: Vec2, to: Vec2, reachPx: number, halfAngleRad?: number): void {
+    playSwingArc(this, from, to, reachPx, this.hudCamera, halfAngleRad);
+    this.netEvents.add(EVENT_SWING, from.x, from.y, to.x, to.y, reachPx, halfAngleRad === undefined ? 0 : (halfAngleRad * 180) / Math.PI);
+  }
+
+  // A burst ring, shown and noted for the snapshot's events. A colour of -1 is the usual ring colour.
+  private burstRing(at: Vec2, radiusPx: number, color?: number): void {
+    playBurstRing(this, at, radiusPx, this.hudCamera, color);
+    this.netEvents.add(EVENT_BURST, at.x, at.y, radiusPx, color ?? -1);
+  }
+
   // Makes a whelp on a tile, showing a party member's stats and inventory, with its own HUD strip (REQ-34, REQ-94).
   // Its sprite is kept off the HUD camera, which draws only the strips. The strip's slot number is its place in
   // join order (the lobby lists joined devices in that same order).
@@ -1774,6 +1871,7 @@ export class AcademyScene extends Phaser.Scene {
     const colors = { body: clan.color, marking: clan.marking, outline: member.color };
     const whelp = new Whelp(this, tile, colors, member.stats, member.inventory, member.chest, this.gridSize, member.sex);
     const strip = new HudStrip(this, this.whelps.length + 1, member.color);
+    whelp.onFlash = (color) => this.netEvents.add(EVENT_FLASH_WHELP, this.whelps.indexOf(whelp), color);
     this.whelps.push(whelp);
     this.hudStrips.push(strip);
     this.hudCamera.ignore([whelp.sprite, whelp.glow]);

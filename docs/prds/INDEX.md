@@ -8,7 +8,8 @@ Each series is built one slice at a time, in the order listed.
 
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Network play](network-play.md) — series overview: a host starts a session and shares its ID, up to four seats join from other browsers, and the host's browser owns the game · draft
-- [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft
+- [Network play 04a: Snapshots sent](network-play-04a-snapshots-sent.md) — a plain snapshot of the world, a relay broadcast, and the host sending at a fixed rate, with the size measured · draft
+- [Network play 04b: Snapshots drawn](network-play-04b-snapshots-drawn.md) — a joiner scene that draws the snapshot on the host's map, camera and HUD, smooths it, and shows a connection-lost notice · draft
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
 

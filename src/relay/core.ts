@@ -80,6 +80,8 @@ export const SEATS_REASON = "Seats must be 1 to 4";
 export const IN_SESSION_REASON = "Already in a session";
 // A host message naming a seat that is not in its own session (REQ-RELAY-4).
 export const NO_SUCH_SEAT_REASON = "No such seat";
+// A host message that names this instead of a seat goes once to every joiner connection (Network play 04a, REQ-SNAP-4).
+export const BROADCAST_SEAT = "all";
 
 // The two reasons a session closes, in the `sessionClosed` frame every joiner is told (REQ-RELAY-6).
 export const HOST_LEFT_REASON = "The host left the session";
@@ -129,7 +131,7 @@ export type RelayEvent =
   | { kind: "connect"; connectionId: string; origin: string | null }
   | { kind: "create"; connectionId: string; seats: number }
   | { kind: "join"; connectionId: string; id: string; seats: number }
-  | { kind: "message"; connectionId: string; bytes: number; payload: unknown; seat?: number }
+  | { kind: "message"; connectionId: string; bytes: number; payload: unknown; seat?: number | typeof BROADCAST_SEAT }
   | { kind: "heartbeat"; connectionId: string }
   | { kind: "close"; connectionId: string };
 
@@ -499,6 +501,12 @@ export class RelayCore {
       // The seat the host names is wire data too. Only a real whole number may index the session: "1", [1] or 1.5
       // would slip through a range test by coercion and reach the joiner as something that is not a seat.
       const seat = event.seat;
+      if (seat === BROADCAST_SEAT) {
+        // One frame to each joiner connection, never one per seat a joiner holds, and nothing at all when there are no joiners. The host's own seats are
+        // not destinations. A joiner cannot reach this branch: only the host's message is read for a seat.
+        const joiners = [...new Set(session.seats.flatMap((holder) => (holder != null && holder.connectionId !== event.connectionId ? [holder.connectionId] : [])))];
+        return joiners.map((connectionId) => send(connectionId, { type: "forward", fromSeat: null, toSeat: null, payload: event.payload }));
+      }
       const named = typeof seat === "number" && Number.isInteger(seat) ? seat : null;
       const holder = named !== null && named >= 0 && named < MAX_SEATS ? session.seats[named] : null;
       // A seat the host holds itself is not a destination either: the payload would only come back to its sender.
@@ -663,7 +671,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "message",
     direction: "client to relay",
     fields: "connectionId, bytes, payload, seat (host only)",
-    note: "A game payload, forwarded untouched. The host names the seat the payload goes to, which must be a seat held by another connection; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). bytes must be the raw UTF-8 wire frame's size in bytes, measured by the socket layer before it parses the frame, session or not: a value that is not a finite non-negative number is dropped for size, and a seat that is not a whole number is No such seat. The socket layer must apply the size limit to every frame, not only to message: create, join and close all carry client-controlled strings too.",
+    note: "A game payload, forwarded untouched. The host names the seat the payload goes to, which must be a seat held by another connection; a joiner's seat is ignored and its message goes only to the host (REQ-RELAY-4). A host message that names the seat \"all\" goes once to each joiner connection and to nobody when there are none (REQ-SNAP-4). bytes must be the raw UTF-8 wire frame's size in bytes, measured by the socket layer before it parses the frame, session or not: a value that is not a finite non-negative number is dropped for size, and a seat that is not a whole number is No such seat. The socket layer must apply the size limit to every frame, not only to message: create, join and close all carry client-controlled strings too.",
   },
   {
     type: "heartbeat",
@@ -705,7 +713,7 @@ export const RELAY_MESSAGE_DOCS: readonly RelayMessageDoc[] = [
     type: "forward",
     direction: "relay to client",
     fields: "fromSeat, toSeat, payload",
-    note: "A forwarded payload, untouched. fromSeat tags a joiner's message to the host with the joiner's first seat; toSeat names the joiner's seat for a host message (REQ-RELAY-4).",
+    note: "A forwarded payload, untouched. fromSeat tags a joiner's message to the host with the joiner's first seat; toSeat names the joiner's seat for a host message, and is null for a host message to all (REQ-RELAY-4, REQ-SNAP-4).",
   },
   {
     type: "seatFreed",

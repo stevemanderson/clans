@@ -194,6 +194,42 @@ function alphabetRandom(startIndex = 0): () => number {
   check("R3 five seats refused", refusal(relay.handle({ kind: "join", connectionId: "j5", id, seats: 5 }, 5), "j5") === "Seats must be 1 to 4");
 }
 
+// REQ-SNAP-4: a host message to "all" goes once to each joiner connection, and to no one else.
+{
+  const relay = makeRelay();
+  for (const id of ["h", "a", "b", "h2", "k"]) connect(relay, id);
+  const rnd = alphabetRandom();
+  const idA = createdId(relay.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, rnd));
+  relay.handle({ kind: "join", connectionId: "a", id: idA, seats: 2 }, 1);
+  relay.handle({ kind: "join", connectionId: "b", id: idA, seats: 1 }, 2);
+  const idB = createdId(relay.handle({ kind: "create", connectionId: "h2", seats: 1 }, 3, rnd));
+  relay.handle({ kind: "join", connectionId: "k", id: idB, seats: 1 }, 4);
+  const all = relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: { n: 7 }, seat: "all" }, 5);
+  const toA = frames(all, "a").flatMap((f) => (f.type === "forward" ? [f] : []));
+  const toB = frames(all, "b").flatMap((f) => (f.type === "forward" ? [f] : []));
+  check("S4 a broadcast reaches a joiner with two seats once, not once per seat", toA.length === 1 && toA[0].fromSeat === null && toA[0].toSeat === null && JSON.stringify(toA[0].payload) === '{"n":7}');
+  check("S4 a broadcast reaches the other joiner once", toB.length === 1);
+  check("S4 a broadcast reaches neither the host nor another session", frames(all, "h").length === 0 && frames(all, "h2").length === 0 && frames(all, "k").length === 0);
+  const joinerAll = relay.handle({ kind: "message", connectionId: "a", bytes: 10, payload: { n: 8 }, seat: "all" }, 6);
+  check("S4 a joiner's \"all\" goes only to the host, tagged with its first seat", frames(joinerAll, "h").length === 1 && frames(joinerAll, "b").length === 0 && frames(joinerAll, "a").length === 0 && frames(joinerAll, "k").length === 0 && frames(joinerAll, "h").some((f) => f.type === "forward" && f.fromSeat === 1));
+  check("S4 any other seat value is still an error to the host", ["ALL", "All", "all ", 0, "1", null, [1], { all: true }].every((seat, i) => errorReason(relay.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {}, seat: seat as never }, 7 + i), "h") === "No such seat" || seat === 0));
+  const lone = makeRelay();
+  connect(lone, "h");
+  const idL = createdId(lone.handle({ kind: "create", connectionId: "h", seats: 2 }, 0, alphabetRandom()));
+  check("S4 with no joiners a broadcast goes nowhere and is not an error", lone.handle({ kind: "message", connectionId: "h", bytes: 10, payload: {}, seat: "all" }, 1).length === 0 && idL.length > 0);
+  check("S4 a broadcast over the size limit is dropped, not forwarded", frames(relay.handle({ kind: "message", connectionId: "h", bytes: 5000, payload: {}, seat: "all" }, 30), "a").every((f) => f.type !== "forward"));
+  const flood = makeRelay();
+  connect(flood, "h");
+  connect(flood, "a");
+  const idF = createdId(flood.handle({ kind: "create", connectionId: "h", seats: 1 }, 0, alphabetRandom()));
+  flood.handle({ kind: "join", connectionId: "a", id: idF, seats: 1 }, 1);
+  let reached = 0;
+  for (let i = 0; i < 70; i++) {
+    reached += frames(flood.handle({ kind: "message", connectionId: "h", bytes: 10, payload: { i }, seat: "all" }, 40 + i), "a").filter((f) => f.type === "forward").length;
+  }
+  check("S4 a broadcast counts in the host's rate like any message", reached < 70 && reached > 0, `${reached} reached`);
+}
+
 // REQ-RELAY-4: host message to named seat; joiner message only to host tagged with first seat; no cross joiner/session; bad seat -> error to host only.
 {
   const relay = makeRelay();

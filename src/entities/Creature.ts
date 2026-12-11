@@ -136,7 +136,11 @@ export class Creature {
   }
 
   // Brief white flash on a hit, so the player sees the creature take damage.
+  // Called when it flashes, for the snapshot's events (Network play 04a).
+  onFlash: (() => void) | null = null;
+
   flash(): void {
+    this.onFlash?.();
     this.sprite.setTintFill(0xffffff);
     this.scene.time.delayedCall(HIT_FLASH_MS, () => this.sprite.clearTint());
   }

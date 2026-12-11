@@ -152,7 +152,17 @@ export class Whelp {
   }
 
   // A brief flash in `color` when the whelp is healed (Support magic 01, REQ-SUP-5).
+  // Called when it flashes, for the snapshot's events (Network play 04a).
+  onFlash: ((color: number) => void) | null = null;
+
+  // The facing and walk frame it shows now, for the snapshot, worked out as syncLook does.
+  lookState(): { face: string; frame: number } {
+    const stageId = stageForLevel(this.stats.level).id;
+    return { face: this.facing, frame: walkFrame(this.walked, WALK_FRAME_PX, whelpFrameCount(drawingFor(this.sex, stageId).id, this.facing)) };
+  }
+
   flash(color: number): void {
+    this.onFlash?.(color);
     this.flashTimer?.remove(false);
     this.sprite.setTintFill(color);
     this.flashTimer = this.sprite.scene.time.delayedCall(FLASH_MS, () => {

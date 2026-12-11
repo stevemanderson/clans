@@ -122,6 +122,16 @@ export class RelayClient {
     }
   }
 
+  // One message from the host to every joiner (Network play 04a). The relay copies it, so the host's message count does not grow with the joiners.
+  // Returns whether it was handed to the connection.
+  sendToAll(payload: unknown): boolean {
+    if (this.current.role === "host" && this.current.phase === "hosting" && this.transport) {
+      this.transport.send(JSON.stringify({ type: "message", seat: "all", payload }));
+      return true;
+    }
+    return false;
+  }
+
   sendToHost(payload: unknown): void {
     if (this.current.role === "join" && this.current.phase === "joined") {
       this.transport?.send(JSON.stringify({ type: "message", payload }));
