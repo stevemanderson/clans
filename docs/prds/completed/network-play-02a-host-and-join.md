@@ -1,7 +1,6 @@
 # PRD: Network play 02a: Host and join
 
-Status: draft. 2026-12-10
-
+Status: completed. 2026-12-10
 ### Problem
 The relay is live at `clans.arbres.home/relay`, but the game never talks to it. A player can't start a session, read out its ID or type one in.
 
@@ -9,10 +8,10 @@ The relay is live at `clans.arbres.home/relay`, but the game never talks to it. 
 A new first screen offers Same screen, Host a session and Join a session. Hosting creates a session and shows its ID. Joining takes an ID and a seat count, shows the relay's refusal if there is one, and otherwise waits in the session. Nothing is played over the network yet.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The first half of slice 02 of [Network play](network-play.md), split in two on Steve's decision. It uses the relay from [Relay sockets](completed/network-play-01b-relay-sockets.md). [Remote seats](network-play-02b-remote-seats.md) follows and puts joiners' clan choices in the lobby.
+The first half of slice 02 of [Network play](../network-play.md), split in two on Steve's decision. It uses the relay from [Relay sockets](network-play-01b-relay-sockets.md). [Remote seats](../network-play-02b-remote-seats.md) follows and puts joiners' clan choices in the lobby.
 
 ### User Journeys Affected
 A new step before the start screen. See the overview's diagram.
@@ -26,14 +25,14 @@ A new step before the start screen. See the overview's diagram.
 - The CSP change that lets the page open the socket.
 
 **Out of scope**
-- Remote seats picking a clan, the lobby protocol and the four-seat start rule ([02b](network-play-02b-remote-seats.md)).
+- Remote seats picking a clan, the lobby protocol and the four-seat start rule ([02b](../network-play-02b-remote-seats.md)).
 - Controls, snapshots, menus and leaving or rejoining mid-game (slices 03 to 06). A joiner who loses the host here just returns to the mode screen with a message.
 - Saved characters and saved sessions over the network.
 - Reconnecting a dropped socket.
 
 ### Requirements
 - **REQ-JOIN-1** The first screen offers Same screen, Host a session and Join a session. Same screen goes to today's start screen and lobby unchanged. The game starts and plays with no relay running: the relay is first contacted only when Host or Join is confirmed.
-- **REQ-JOIN-2** `src/net/` holds the relay client. Its session state (connecting, hosting, joined, refused, closed) is a pure function of the relay's frames and the user's actions, tested with a fake socket. The browser adapter opens `wss://<page host>/relay` when the page is served over https, and `ws://localhost:8092/` when the page is on localhost. It sends `create` and `join` as the [wire format](../../references/documents/network-messages.md) says, ignores a frame it does not know, and drops a connection whose frame is not valid JSON.
+- **REQ-JOIN-2** `src/net/` holds the relay client. Its session state (connecting, hosting, joined, refused, closed) is a pure function of the relay's frames and the user's actions, tested with a fake socket. The browser adapter opens `wss://<page host>/relay` when the page is served over https, and `ws://localhost:8092/` when the page is on localhost. It sends `create` and `join` as the [wire format](../../../references/documents/network-messages.md) says, ignores a frame it does not know, and drops a connection whose frame is not valid JSON.
 - **REQ-JOIN-3** The client sends a `heartbeat` every 5000 ms for as long as it is connected, from a timer that a hidden tab does not throttle (a Web Worker timer, with `setInterval` as the fallback), so the relay's 15000 ms limit holds in a background tab.
 - **REQ-JOIN-4** Host a session first asks how many seats are played on this screen, 1 to 3, and sends it as the `create` seat count. The lobby then offers exactly that many local seats. A failed create shows the relay's reason and stays on the host screen.
 - **REQ-JOIN-5** The hosting lobby shows the session ID in large type and a way to copy it to the clipboard (and says so when the copy fails). It shows how many remote seats have joined, from the relay's `joined` and `seatFreed` frames. Starting the game closes the session: nothing is played over the network in this slice.

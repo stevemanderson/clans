@@ -102,3 +102,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Relay core](relay-core.md) — the relay's rules with no sockets: a session by its 6-character ID, four seats, host-and-joiner routing and the limits · completed
 - [Network play 01: The relay](network-play-01-relay.md) — the relay service: sessions with an ID, join by ID, the four-seat cap, limits, and a test client · completed
 - [Network play 01b: Relay sockets](network-play-01b-relay-sockets.md) — the relay's rules behind a WebSocket service and its own image, with the game untouched · completed
+- [Network play 02a: Host and join](network-play-02a-host-and-join.md) — a mode screen, Host and Join with the session ID, and a waiting screen · completed

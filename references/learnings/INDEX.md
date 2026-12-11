@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Network play 02a: Host and join](2026-12-11-network-play-02a-host-and-join.md) — mode screen, Host and Join with the session ID, a pure relay client over an injected socket, a worker heartbeat, and a reply timeout so a hanging relay never traps the player · relay, client, websocket, lobby, heartbeat, worker
 - [Relay sockets](2026-12-10-relay-sockets.md) — the core behind WebSockets as its own bundled image: size limit on every frame, an error listener on refused upgrades, a backlog drop, and fail-closed config · relay, websocket, esbuild, security, docker
 - [Relay core](2026-12-10-relay-core.md) — events in, effects out: sessions by ID, four seats, host-and-joiner routing and the limits as pure rules over an injected clock and random source, with the network-messages reference generated and staleness-checked · relay, network, sessions, seats, docs, test
 - [Skill tree 04: Passive nodes](2026-12-09-skill-tree-04-passives.md) — passives merged into the clan's attributes so no rule changed, stat bonuses held on the stats and never saved, the same kind adds · skill-tree, passives, stat-bonus
