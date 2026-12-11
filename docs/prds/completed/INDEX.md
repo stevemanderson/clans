@@ -105,3 +105,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Network play 02a: Host and join](network-play-02a-host-and-join.md) — a mode screen, Host and Join with the session ID, and a waiting screen · completed
 - [Network play 02b: Remote seats in the lobby](network-play-02b-remote-seats.md) — a joiner's seats as `remote:<seat>` guests in the host's lobby, the shared four-seat cap and the start rule · completed
 - [Network play 03: Controls over the wire](network-play-03-controls-over-the-wire.md) — a joiner's controls sent to the host, validated, and read as a device · completed
+- [Network play 04a: Snapshots sent](network-play-04a-snapshots-sent.md) — a plain snapshot of the world, a relay broadcast, and the host sending at a fixed rate, with the size measured · completed

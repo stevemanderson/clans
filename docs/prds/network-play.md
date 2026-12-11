@@ -115,7 +115,7 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | 02a | [Host and join](completed/network-play-02a-host-and-join.md) | A mode screen, Host and Join with the session ID, and a waiting screen |
 | 02b | [Remote seats](completed/network-play-02b-remote-seats.md) | Remote seats in the lobby with clan select, the shared cap and the start rule |
 | 03 | [Controls over the wire](completed/network-play-03-controls-over-the-wire.md) | Controls over the wire: a joiner's input drives its whelp on the host |
-| 04a | [Snapshots sent](network-play-04a-snapshots-sent.md) | The snapshot builder, a relay broadcast, and the host sending at a fixed rate, with the size measured |
+| 04a | [Snapshots sent](completed/network-play-04a-snapshots-sent.md) | The snapshot builder, a relay broadcast, and the host sending at a fixed rate, with the size measured |
 | 04b | [Snapshots drawn](network-play-04b-snapshots-drawn.md) | A joiner scene that draws the snapshot, smooths it, and shows a connection-lost notice |
 | 05 | [Menus and Trials](network-play-05-menus-and-trials.md) | Menus, pages and the Trial flow for remote seats |
 | 06 | [Leaving](network-play-06-leaving.md) | Leaving: a joiner drops, a seat frees, the host leaves and the session closes |

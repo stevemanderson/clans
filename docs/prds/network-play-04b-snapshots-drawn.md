@@ -3,7 +3,7 @@
 Status: draft. 2026-12-11
 
 ### Problem
-After [04a](network-play-04a-snapshots-sent.md) a joiner holds the latest snapshot of the host's game and shows only a counter. It cannot see the game it is playing.
+After [04a](completed/network-play-04a-snapshots-sent.md) a joiner holds the latest snapshot of the host's game and shows only a counter. It cannot see the game it is playing.
 
 ### Goal
 A joiner draws the latest snapshot on the same map, camera and HUD as the host, runs no game rule, smooths movement between snapshots, and shows a notice when the host goes quiet.

@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Network play 04a: Snapshots sent](2026-12-11-network-play-04a-snapshots-sent.md) — the host's plain snapshot of its world, a relay broadcast to every joiner, the compact row encoding and the 3800-byte budget with a runtime guard · relay, snapshot, broadcast, size, validation
 - [Network play 03: Controls over the wire](2026-12-11-network-play-03-controls-over-the-wire.md) — a joiner's controls as one validated message every 50 ms, read as the device `remote:<seat>`; the reading bound once for the session after an audit found a seat-takeover · relay, controls, validation, remote, security
 - [Network play 02b: Remote seats in the lobby](2026-12-11-network-play-02b-remote-seats.md) — a joiner's seats as remote guests in the host's lobby: host-validated choices, the sender from the relay's tag, a seat freed and taken again starting empty, and the lobby sent as text · relay, lobby, seats, validation, remote
 - [Network play 02a: Host and join](2026-12-11-network-play-02a-host-and-join.md) — mode screen, Host and Join with the session ID, a pure relay client over an injected socket, a worker heartbeat, and a reply timeout so a hanging relay never traps the player · relay, client, websocket, lobby, heartbeat, worker

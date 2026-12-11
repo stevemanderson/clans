@@ -1,18 +1,17 @@
 # PRD: Network play 04a: Snapshots sent
 
-Status: draft. 2026-12-11
-
+Status: completed. 2026-12-11
 ### Problem
 A joiner's controls reach the host, but nothing comes back: the host never says what the world looks like, and the relay could not carry it. The host's connection may send 60 messages a second, and a snapshot for each of three joiners at 20 a second is the whole allowance, with the heartbeat and the lobby still to go.
 
 ### Goal
-The host builds a plain snapshot of everything a joiner will draw, about 20 times a second, and sends each one to every joiner in a single message through the relay. A joiner keeps the latest one it has checked. Nothing is drawn yet: [04b](network-play-04b-snapshots-drawn.md) draws it. The by-eye check here is that a joiner's Playing screen shows the pictures arriving.
+The host builds a plain snapshot of everything a joiner will draw, about 20 times a second, and sends each one to every joiner in a single message through the relay. A joiner keeps the latest one it has checked. Nothing is drawn yet: [04b](../network-play-04b-snapshots-drawn.md) draws it. The by-eye check here is that a joiner's Playing screen shows the pictures arriving.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The first half of the fourth slice of [Network play](network-play.md), split in two because the whole is too large for one pass. This half decides how cheap a later server-run game will be: the snapshot is plain data and a joiner will only draw it. It also fixes the one thing that could end the slice early, the size, by measuring it before any scene is built on it.
+The first half of the fourth slice of [Network play](../network-play.md), split in two because the whole is too large for one pass. This half decides how cheap a later server-run game will be: the snapshot is plain data and a joiner will only draw it. It also fixes the one thing that could end the slice early, the size, by measuring it before any scene is built on it.
 
 ### User Journeys Affected
 A joiner's Playing screen says how many pictures of the host's game have arrived and how long ago the last one came, so the stream can be seen working. No other screen changes, and a game with no joiners sends nothing.
@@ -69,7 +68,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - The relay gains a rule, so the relay image is rebuilt and redeployed (0.15.0) before the joiner can receive anything over the real relay. The user builds and pushes it, as for 0.14.0.
 
 ### Where to start
-Build after [Controls over the wire](completed/network-play-03-controls-over-the-wire.md) has merged.
+Build after [Controls over the wire](network-play-03-controls-over-the-wire.md) has merged.
 - **The relay:** `src/relay/core.ts` `onMessage` (the host branch, near the `named` seat), the `message` event in the wire and `server/wire.ts`, and `RelayClient.sendToSeat` in `src/net/client.ts` as the model for a `sendToAll`. Tests follow `tests/relay.test.ts` and the real-relay setup in `tests/net-input.test.ts`. The reference is `src/relay/relay-doc.ts`.
 - **The world:** `references/documents/academy-scene.md` for the per-run lists, and the fields of `AcademyScene` (`players`, `creatureStates`, `minions`, `bodies`, `projectiles`, `fireballs`, `enemyProjectiles`, `groundLoot`, `phase`, `trialSeconds`) for what to read. The views already take plain state: `Creature.show(state)`, `Projectile.show(state)`, `MinionView.show(state)`, `BodyView.show(body)`, `HudStrip.update(stats, ready, effects, cooldown)`.
 - **New:** `src/state/snapshot.ts` (the type, `buildSnapshot` over a plain world view the scene fills in, `parseSnapshot` for the joiner, `SNAPSHOT_DOCS`) and `tests/snapshot.test.ts`.
