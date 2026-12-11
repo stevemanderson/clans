@@ -149,6 +149,46 @@ check("J9 a joiner is told when the host closes the session, with the relay's wo
   handlers.onMessage("not json");
   check("J2 a frame that is not JSON closes the client", c.state.phase === "closed");
 }
+// ---- a relay that never answers, and the timers freed when a client is over ----
+{
+  let handlers!: SocketHandlers;
+  let disposed = 0;
+  const timers: Timers = { ...realTimers, dispose: () => disposed++ };
+  const hang: SocketFactory = (h) => {
+    handlers = h;
+    return { send: () => {}, close: () => {} };
+  };
+  const never = new RelayClient(hang, timers, () => {}, 1000, 80);
+  never.start();
+  never.host(1);
+  check("J8 a connection that never opens ends with 'Can't reach the relay'", await until(() => never.state.phase === "closed", 600) && never.state.closedReason === "Can't reach the relay", never.state.closedReason);
+  check("J8 the timers are freed even though the socket never opened", disposed === 1, String(disposed));
+  const silent = new RelayClient(hang, timers, () => {}, 1000, 80);
+  silent.start();
+  handlers.onOpen();
+  silent.join("ABCDEF", 1);
+  check("J8 a relay that opens but never answers ends with its own words", await until(() => silent.state.phase === "closed", 600) && silent.state.closedReason === "The relay did not answer", silent.state.closedReason);
+  const answered = new RelayClient(hang, timers, () => {}, 1000, 80);
+  answered.start();
+  handlers.onOpen();
+  answered.join("ABCDEF", 1);
+  handlers.onMessage(JSON.stringify({ type: "refused", reason: "No such session" }));
+  await sleep(200);
+  check("J8 an answered request is not timed out afterwards", answered.state.phase === "open", answered.state.phase);
+  answered.leave();
+  // A host-side frame out of order changes nothing.
+  const early = new RelayClient(hang, timers, () => {}, 1000);
+  early.start();
+  handlers.onOpen();
+  early.host(1);
+  handlers.onMessage(JSON.stringify({ type: "joined", seats: [2] }));
+  handlers.onMessage(JSON.stringify({ type: "seatFreed", seats: [2] }));
+  check("J2 a joined frame before created adds no remote seats", early.state.remoteSeats.length === 0 && early.state.phase === "open");
+  handlers.onMessage(JSON.stringify({ type: "created", id: "ABCDEF", seats: [0] }));
+  handlers.onMessage(JSON.stringify({ type: "joined", seats: [2] }));
+  check("J2 once hosting, a joiner's seats are counted", early.state.phase === "hosting" && early.state.remoteSeats.join() === "2");
+  early.leave();
+}
 check("J8 safeText keeps printable text only, and cuts it", safeText("a\u0000b\n<c>") === "ab<c>" && safeText("x".repeat(500)).length === 120 && safeText(7) === "");
 check("J2 validSessionId checks the alphabet and length", validSessionId("ABCDEF") && !validSessionId("ABCDE") && !validSessionId("ABCDE0") && !validSessionId(123));
 

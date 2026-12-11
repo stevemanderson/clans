@@ -12,6 +12,7 @@
     "saved-data:doc": "esbuild scripts/saved-data-doc.ts --bundle --platform=node --format=esm --outfile=scripts/.build/saved-data-doc.mjs --log-level=warning && node scripts/.build/saved-data-doc.mjs",
     "relay:doc": "esbuild scripts/relay-doc.ts --bundle --platform=node --format=esm --outfile=scripts/.build/relay-doc.mjs --log-level=warning && node scripts/.build/relay-doc.mjs",
     "relay:build": "esbuild server/index.ts --bundle --platform=node --format=esm --outfile=server/.build/relay.mjs --log-level=warning --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
+    "relay:dev": "npm run relay:build && PORT=8092 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173 node server/.build/relay.mjs",
     "trials:import": "esbuild scripts/trials-import.ts --bundle --platform=node --format=esm --outfile=scripts/.build/trials-import.mjs --log-level=warning && node scripts/.build/trials-import.mjs",
     "trials:tileset": "esbuild scripts/trials-tileset.ts --bundle --platform=node --format=esm --outfile=scripts/.build/trials-tileset.mjs --log-level=warning && node scripts/.build/trials-tileset.mjs",
     "art:preview": "vite --open /preview.html",

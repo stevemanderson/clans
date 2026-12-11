@@ -31,35 +31,57 @@ export function browserSocket(url: string): SocketFactory {
   };
 }
 
-// Worker timers, or the page's own when a worker cannot start.
+// Worker timers, or the page's own when a worker cannot start or later fails (a script that will not load). `dispose` ends the worker, and the
+// client calls it whenever it is over, so a connection that never opened does not leave one running.
 export function workerTimers(): Timers {
+  const intervals = new Map<number, { fn: () => void; ms: number; page: number | null }>();
+  let next = 1;
   let worker: Worker | null = null;
+  const fallBack = (): void => {
+    worker?.terminate();
+    worker = null;
+    for (const entry of intervals.values()) {
+      if (entry.page === null) {
+        entry.page = window.setInterval(entry.fn, entry.ms);
+      }
+    }
+  };
   try {
     worker = new Worker(new URL("./heartbeat.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (event: MessageEvent<number>) => intervals.get(event.data)?.fn();
+    worker.onerror = fallBack;
   } catch {
     worker = null;
   }
-  if (!worker) {
-    return { setInterval: (fn, ms) => window.setInterval(fn, ms), clearInterval: (h) => window.clearInterval(h as number) };
-  }
-  const callbacks = new Map<number, () => void>();
-  let next = 1;
-  worker.onmessage = (event: MessageEvent<number>) => callbacks.get(event.data)?.();
-  const w = worker;
   return {
     setInterval: (fn, ms) => {
       const id = next++;
-      callbacks.set(id, fn);
-      w.postMessage({ cmd: "start", id, ms });
+      const entry = { fn, ms, page: null as number | null };
+      intervals.set(id, entry);
+      if (worker) {
+        worker.postMessage({ cmd: "start", id, ms });
+      } else {
+        entry.page = window.setInterval(fn, ms);
+      }
       return id;
     },
     clearInterval: (handle) => {
-      callbacks.delete(handle as number);
-      w.postMessage({ cmd: "stop", id: handle });
-      // Each client has one timer, so the worker goes with it.
-      if (callbacks.size === 0) {
-        w.terminate();
+      const entry = intervals.get(handle as number);
+      if (entry?.page != null) {
+        window.clearInterval(entry.page);
       }
+      intervals.delete(handle as number);
+      worker?.postMessage({ cmd: "stop", id: handle });
+    },
+    dispose: () => {
+      for (const entry of intervals.values()) {
+        if (entry.page !== null) {
+          window.clearInterval(entry.page);
+        }
+      }
+      intervals.clear();
+      worker?.terminate();
+      worker = null;
     },
   };
 }

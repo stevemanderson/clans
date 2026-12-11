@@ -70,6 +70,7 @@ export class LobbyScene extends Phaser.Scene {
 
   init(data?: { resume?: SessionRecord; net?: { id: string; localSeats: number } }): void {
     this.net = data?.net ?? null;
+    this.copyButton = null;
     this.resume = data?.resume ?? null;
     this.claims = newClaims(this.resume?.seats.length ?? 0);
     this.resumeMessage = "";
@@ -371,7 +372,7 @@ export class LobbyScene extends Phaser.Scene {
     this.screen.show(
       this.net ? this.netHead(this.net) : this.head("CLANS: THE ACADEMY", "Players"),
       body,
-      [...this.foot(hints, []), ...startLine, ...this.foot([], [this.messageSec > 0 ? JOIN_REFUSED_TEXT : "", this.message])],
+      [...this.foot(hints, []), ...startLine, ...this.foot([], [this.messageSec > 0 ? (this.net ? `All ${this.net.localSeats} seat(s) on this screen are taken` : JOIN_REFUSED_TEXT) : "", this.message])],
       -1,
       previews,
     );
@@ -543,9 +544,15 @@ export class LobbyScene extends Phaser.Scene {
       .setDepth(1000)
       .setInteractive({ useHandCursor: true });
     this.copyButton.on("pointerdown", () => void this.copyId());
-    this.input.keyboard?.on("keydown-C", () => void this.copyId());
+    this.input.keyboard?.on("keydown-C", this.onCopyKey);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off("keydown-C", this.onCopyKey);
+      this.copyButton = null;
+    });
     this.layout(this.scale.width, this.scale.height);
   }
+
+  private readonly onCopyKey = (): void => void this.copyId();
 
   private async copyId(): Promise<void> {
     if (!this.net) {

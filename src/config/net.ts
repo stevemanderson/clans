@@ -12,4 +12,7 @@ export const JOIN_SEATS_MAX = 4;
 // Words for a connection that never opened and for one that went away without a reason.
 export const RELAY_UNREACHABLE_TEXT = "Can't reach the relay";
 export const RELAY_LOST_TEXT = "The connection to the relay was lost";
+// A create or join that gets no answer in this long ends with words, so a hanging connection never traps the player.
+export const RELAY_REPLY_MS = 10000;
+export const RELAY_NO_ANSWER_TEXT = "The relay did not answer";
 export const RELAY_BAD_FRAME_TEXT = "The relay sent something that could not be read";

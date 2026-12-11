@@ -1,6 +1,6 @@
 // The relay client (Network play 02a, REQ-JOIN-2, 3, 8, 9). A pure state machine over an injected socket and timers, so it is checked
 // against the real relay and with fakes without a browser. Every frame the relay sends is untrusted: a field of the wrong type is ignored.
-import { HEARTBEAT_MS, RELAY_BAD_FRAME_TEXT, RELAY_LOST_TEXT, RELAY_UNREACHABLE_TEXT } from "../config/net";
+import { HEARTBEAT_MS, RELAY_BAD_FRAME_TEXT, RELAY_NO_ANSWER_TEXT, RELAY_REPLY_MS, RELAY_LOST_TEXT, RELAY_UNREACHABLE_TEXT } from "../config/net";
 import { SESSION_ID_ALPHABET, SESSION_ID_LENGTH } from "../relay/core";
 
 export interface Transport {
@@ -16,6 +16,8 @@ export type SocketFactory = (handlers: SocketHandlers) => Transport;
 export interface Timers {
   setInterval(fn: () => void, ms: number): unknown;
   clearInterval(handle: unknown): void;
+  // Frees what the timers hold (a worker). Called when the client is over, whether or not its socket ever opened.
+  dispose?(): void;
 }
 
 // connecting: the socket is not open yet. open: connected, no session. hosting and joined: in a session. closed: over, and `closedReason` says why.
@@ -59,6 +61,7 @@ export class RelayClient {
   // A create or join has been sent and not answered, so a second one is ignored (edge cases).
   private busy = false;
   private beat: unknown = null;
+  private replyTimer: ReturnType<typeof setTimeout> | null = null;
   private current: NetState = { phase: "connecting", role: null, id: null, seats: [], remoteSeats: [], message: "", closedReason: "" };
 
   constructor(
@@ -66,6 +69,7 @@ export class RelayClient {
     private readonly timers: Timers,
     private readonly onChange: (state: NetState) => void = () => {},
     private readonly heartbeatMs: number = HEARTBEAT_MS,
+    private readonly replyMs: number = RELAY_REPLY_MS,
   ) {}
 
   get state(): NetState {
@@ -109,6 +113,9 @@ export class RelayClient {
 
   private request(frame: object): void {
     this.busy = true;
+    // A relay that never answers (a connection that hangs) ends the request with words, not a screen that waits for ever.
+    this.disarm();
+    this.replyTimer = setTimeout(() => this.finish(this.current.phase === "connecting" ? RELAY_UNREACHABLE_TEXT : RELAY_NO_ANSWER_TEXT), this.replyMs);
     const text = JSON.stringify(frame);
     if (this.current.phase === "connecting") {
       this.pending = text;
@@ -147,8 +154,8 @@ export class RelayClient {
     switch (f.type) {
       case "created": {
         const seats = seatList(f.seats);
-        if (s.role === "host" && validSessionId(f.id) && seats) {
-          this.busy = false;
+        if (s.role === "host" && this.busy && validSessionId(f.id) && seats) {
+          this.answered();
           this.set({ phase: "hosting", id: f.id, seats });
         }
         return;
@@ -158,24 +165,24 @@ export class RelayClient {
         if (!seats) {
           return;
         }
-        if (s.role === "host") {
+        if (s.role === "host" && s.phase === "hosting") {
           this.set({ remoteSeats: [...new Set([...s.remoteSeats, ...seats])].sort() });
-        } else if (s.role === "join" && s.phase === "open") {
-          this.busy = false;
+        } else if (s.role === "join" && s.phase === "open" && this.busy) {
+          this.answered();
           this.set({ phase: "joined", seats });
         }
         return;
       }
       case "seatFreed": {
         const seats = seatList(f.seats);
-        if (seats && s.role === "host") {
+        if (seats && s.role === "host" && s.phase === "hosting") {
           this.set({ remoteSeats: s.remoteSeats.filter((n) => !seats.includes(n)) });
         }
         return;
       }
       case "refused":
       case "error":
-        this.busy = false;
+        this.answered();
         this.set({ message: safeText(f.reason) || "The relay refused" });
         return;
       case "sessionClosed":
@@ -203,8 +210,9 @@ export class RelayClient {
       this.timers.clearInterval(this.beat);
       this.beat = null;
     }
-    this.busy = false;
+    this.answered();
     this.pending = null;
+    this.timers.dispose?.();
     this.set({ phase: "closed", closedReason: reason });
     if (closeTransport) {
       try {
@@ -212,6 +220,19 @@ export class RelayClient {
       } catch {
         // Already gone.
       }
+    }
+  }
+
+  // The request that was in flight has its answer.
+  private answered(): void {
+    this.busy = false;
+    this.disarm();
+  }
+
+  private disarm(): void {
+    if (this.replyTimer !== null) {
+      clearTimeout(this.replyTimer);
+      this.replyTimer = null;
     }
   }
 

@@ -42,6 +42,14 @@ export class HostScene extends Phaser.Scene {
   update(): void {
     this.actions.update();
     if (this.connecting) {
+      // Cancel leaves a connection that is slow to answer (the client also ends one that never does).
+      if (pressedOnAnyDevice(this.actions).has("cancel")) {
+        closeActiveClient();
+        this.connecting = false;
+        this.net = null;
+        this.message = "Cancelled";
+        return;
+      }
       this.followRelay();
       this.redraw();
       return;
@@ -93,7 +101,7 @@ export class HostScene extends Phaser.Scene {
     let rows: RowSpec[];
     if (this.connecting) {
       rows = [];
-      foot.push({ kind: "line", text: "Creating the session...", tone: "muted" });
+      foot.push({ kind: "line", text: "Creating the session... cancel to stop", tone: "muted" });
     } else {
       rows = [];
       rows[HOST_SEATS_ROW] = { kind: "row", label: "Seats on this screen", value: `< ${this.setup.seats} >`, selectable: true };

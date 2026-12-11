@@ -77,7 +77,15 @@ export class JoinScene extends Phaser.Scene {
         this.scene.start("ModeScene");
         return;
       }
-    } else if (this.client === null || this.net?.phase !== "connecting") {
+    } else if (this.client !== null && this.net?.phase === "connecting") {
+      // Cancel leaves a connection that is slow to answer (the client also ends one that never does).
+      if (pressed.has("cancel")) {
+        closeActiveClient();
+        this.client = null;
+        this.net = null;
+        this.message = "Cancelled";
+      }
+    } else {
       const step = stepIdEntry(this.entry, pressed);
       this.entry = step.entry;
       if (step.action === "back") {
@@ -139,7 +147,7 @@ export class JoinScene extends Phaser.Scene {
     rows[BACK_ROW] = { kind: "row", label: "Back", value: "", selectable: true };
     const foot: RowSpec[] = [{ kind: "gap" }, { kind: "line", text: "Type or paste the ID, or choose its characters on the grid", tone: "muted" }];
     if (net?.phase === "connecting") {
-      foot.push({ kind: "line", text: "Connecting...", tone: "muted" });
+      foot.push({ kind: "line", text: "Connecting... cancel to stop", tone: "muted" });
     }
     if (this.message) {
       foot.push({ kind: "gap" }, { kind: "line", text: this.message, tone: "bad" });
