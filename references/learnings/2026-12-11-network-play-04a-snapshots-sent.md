@@ -21,4 +21,4 @@
 
 **Not done, by decision:** drawing (04b). A cut snapshot under the guard drops the farthest creatures, not the nearest, since the host has no camera for each joiner. The relay still stringifies a broadcast once per joiner, which could be once per effect. The relay's tests that start a real relay fail while a `npm run relay:dev` holds port 8092, so run the suite with `PORT` set to another port, or stop it.
 
-**Links:** [Snapshots sent PRD](../../docs/prds/completed/network-play-04a-snapshots-sent.md), [Controls over the wire](2026-12-11-network-play-03-controls-over-the-wire.md), [Snapshots drawn PRD](../../docs/prds/network-play-04b-snapshots-drawn.md), [Network messages reference](../documents/network-messages.md)
+**Links:** [Snapshots sent PRD](../../docs/prds/completed/network-play-04a-snapshots-sent.md), [Controls over the wire](2026-12-11-network-play-03-controls-over-the-wire.md), [Snapshots drawn PRD](../../docs/prds/completed/network-play-04b-snapshots-drawn.md), [Network messages reference](../documents/network-messages.md)

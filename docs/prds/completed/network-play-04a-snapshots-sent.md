@@ -5,7 +5,7 @@ Status: completed. 2026-12-11
 A joiner's controls reach the host, but nothing comes back: the host never says what the world looks like, and the relay could not carry it. The host's connection may send 60 messages a second, and a snapshot for each of three joiners at 20 a second is the whole allowance, with the heartbeat and the lobby still to go.
 
 ### Goal
-The host builds a plain snapshot of everything a joiner will draw, about 20 times a second, and sends each one to every joiner in a single message through the relay. A joiner keeps the latest one it has checked. Nothing is drawn yet: [04b](../network-play-04b-snapshots-drawn.md) draws it. The by-eye check here is that a joiner's Playing screen shows the pictures arriving.
+The host builds a plain snapshot of everything a joiner will draw, about 20 times a second, and sends each one to every joiner in a single message through the relay. A joiner keeps the latest one it has checked. Nothing is drawn yet: [04b](network-play-04b-snapshots-drawn.md) draws it. The by-eye check here is that a joiner's Playing screen shows the pictures arriving.
 
 ### Users & Roles
 - **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).

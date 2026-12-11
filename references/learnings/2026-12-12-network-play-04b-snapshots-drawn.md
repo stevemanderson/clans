@@ -1,0 +1,18 @@
+# Network play 04b: Snapshots drawn — 2026-12-12
+**What was built:** When the host starts, a joiner goes to a new `RemoteScene` that draws the host's world from the snapshots it keeps: the map, whelps, creatures, minions, bodies, shots, ground drops, the Trial's goal panel and the notice, with the Academy's own entities, camera and HUD. It runs no game rule. It also sends the joiner's controls and leaves on the menu key from any live device. The old Playing screen is gone.
+
+**Key decisions:**
+- **A pure draw plan between the wire and the scene.** `planFrame(prev, next, now)` in `state/drawPlan.ts` turns the two latest snapshots into plain lists; the scene only shows them. Everything testable lives there, with no Phaser.
+- **The host's strings are looked up, never trusted.** Map, Trial, enemy type, item, clan and facing are found in the game's own tables through a `Map` or `Set` (`state/worldNames.ts`), so `constructor` and `__proto__` are plain misses. An unknown row is left out, an unknown facing becomes `down`, an unknown map sends the joiner back to the mode screen. Notice text is printable ASCII only.
+- **Smoothing only where a thing has an identity.** Whelps (by seat) and creatures (by spawn index) glide from the older snapshot's position to the newer's over one interval and hold there; a move over 96 px snaps. Minions, bodies and shots are drawn where the newest snapshot has them.
+- **`started` carries the party:** for each member, the relay seat it is played from, or -1. That is how a joiner knows which whelps are its own (their strips say "You").
+- **The audit found what a hostile host could do with valid snapshots:** an empty whelp list and a Trial change within one map each threw; arbitrary gear and colours would have made textures without bound; flipping the map each snapshot forced endless rebuilds. Fixes: whelp colours must be join colours, an item counts only in a slot its type fills, a new Trial rebuilds the world, rebuilds are limited to one per 2 s (else the joiner leaves), hp and event sizes are clamped, and a host that never sends a picture is left after 15 s.
+- **Events are queued, not read from the newest snapshot.** The code review found that a joiner drawing slower than snapshots arrive lost the events of skipped ones. The keeper now queues every received event (up to 64) and the scene plays them once.
+
+**Patterns introduced:** `state/drawPlan.ts`, `state/blend.ts`, `state/worldNames.ts`, `net/controlsPump.ts`, `entities/MapBase.ts` (the map's ground, shared with the Academy), `Whelp.showRemote`, `SnapshotKeeper.previous` and `takeEvents`, `startedParty`, and `SNAPSHOT_LOST_MS` and `SNAPSHOT_WAIT_MS` in `config/net.ts`.
+
+**Files changed:** `src/scenes/RemoteScene.ts` (new), `JoinScene.ts`, `LobbyScene.ts`, `AcademyScene.ts`, `src/entities/{MapBase,Whelp,GoalPanel}.ts`, `src/state/{drawPlan,blend,worldNames,snapshot,remoteSeat}.ts`, `src/net/controlsPump.ts`, `src/main.ts`, `tests/draw-plan.test.ts`, `references/documents/network-messages.md`.
+
+**Not done, by decision:** the skill's charge marker and aim line are not in the snapshot, so a joiner does not see them. Whelps that leave are destroyed without a `Whelp.destroy()`. The `Waiting` screen is not drawn over the lost notice. Not checked: whether an uncaught throw in a Phaser scene stops the whole loop. By-eye checks over a real relay (0.15.0) are the owner's.
+
+**Links:** [Snapshots drawn PRD](../../docs/prds/completed/network-play-04b-snapshots-drawn.md), [Snapshots sent](2026-12-11-network-play-04a-snapshots-sent.md), [Network messages reference](../documents/network-messages.md)

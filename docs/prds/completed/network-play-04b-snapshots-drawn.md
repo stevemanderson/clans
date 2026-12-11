@@ -1,18 +1,17 @@
 # PRD: Network play 04b: Snapshots drawn
 
-Status: draft. 2026-12-12
-
+Status: completed. 2026-12-12
 ### Problem
-After [04a](completed/network-play-04a-snapshots-sent.md) a joiner holds the latest snapshot of the host's game and shows only a counter. It cannot see the game it is playing.
+After [04a](network-play-04a-snapshots-sent.md) a joiner holds the latest snapshot of the host's game and shows only a counter. It cannot see the game it is playing.
 
 ### Goal
 A joiner draws the latest snapshot on the same map, camera and HUD as the host, runs no game rule, smooths movement between snapshots, and shows a notice when the host goes quiet.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The second half of the fourth slice of [Network play](network-play.md). It is where "a joiner is a screen" becomes true. It keeps the rule the later slices depend on: everything a joiner draws comes from the snapshot, and everything a later feature draws goes in the snapshot, not in a scene field.
+The second half of the fourth slice of [Network play](../network-play.md). It is where "a joiner is a screen" becomes true. It keeps the rule the later slices depend on: everything a joiner draws comes from the snapshot, and everything a later feature draws goes in the snapshot, not in a scene field.
 
 ### User Journeys Affected
 The joiner's Playing screen becomes the game: the host's Academy or Trial, the joiner's own whelps among the others, the HUD strips and the Trial's goals. The joiner still has no menus (slice 05).
@@ -67,7 +66,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - Which of the host's entities needed to take plain state in is recorded in the learnings entry: a whelp gained `showRemote`, and the map's ground moved into a shared `drawMapBase`.
 
 ### Where to start
-Build after [Snapshots sent](completed/network-play-04a-snapshots-sent.md) has merged.
+Build after [Snapshots sent](network-play-04a-snapshots-sent.md) has merged.
 - **The scene:** `src/scenes/RemoteScene.ts` (new). `AcademyScene.create` is the model for the setup (`drawMap`, the two cameras, `layoutHud`, `followWhelps`), and its ground now lives in `src/entities/MapBase.ts` for both.
 - **Pure:** `src/state/drawPlan.ts` (`planFrame`), `src/state/blend.ts` and `src/state/worldNames.ts` (the known tables, looked up through a `Map`), with `tests/draw-plan.test.ts`. `readWhelp` in `src/state/snapshot.ts` turns a whelp row into a whelp.
 - **Entities:** `Whelp.showRemote` places a whelp from a snapshot; the others (`Creature`, `MinionView`, `BodyView`, `Projectile`, `Fireball`, `GroundLoot`, `HudStrip`, `GoalPanel`) already take plain state.

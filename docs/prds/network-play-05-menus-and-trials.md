@@ -53,7 +53,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - Should a page time out or ask first, when it holds the group over a network?
 
 ### Where to start
-Build after [Snapshots drawn](network-play-04b-snapshots-drawn.md) has merged.
+Build after [Snapshots drawn](completed/network-play-04b-snapshots-drawn.md) has merged.
 - `src/scenes/AcademyScene.ts`: `updateMenu`, `openMenu` (line 544), `closeMenu` (line 557), `updateChest`, `updateShop`, `updateTrialSelect`, `updateResults` (see `references/documents/academy-scene.md`, *Pause menu, chest, shop* and *Trial flow*). Each reads a device's frame, so a remote device already drives them once slice 03 is in.
 - `src/entities/PauseMenu.ts`, `ChestPage.ts`, `ShopPage.ts` and `TrialSelect.ts`: pages that draw from state. The snapshot carries the open page's state, and the joiner's scene draws it.
 - `src/state/ready.ts` for the ready check, `src/state/phase.ts` for the phases.

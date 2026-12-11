@@ -2,6 +2,7 @@
 
 Feature history and decisions, newest first. One file per entry; open the entries that match your task.
 
+- [Network play 04b: Snapshots drawn](2026-12-12-network-play-04b-snapshots-drawn.md) — a joiner scene that draws the host's snapshots with the Academy's entities, the draw plan and known-table lookups, smoothing, the party map in `started`, and what the audit found — remote, draw, snapshot, trust, blend
 - [Network play 04a: Snapshots sent](2026-12-11-network-play-04a-snapshots-sent.md) — the host's plain snapshot of its world, a relay broadcast to every joiner, the compact row encoding and the 3800-byte budget with a runtime guard · relay, snapshot, broadcast, size, validation
 - [Network play 03: Controls over the wire](2026-12-11-network-play-03-controls-over-the-wire.md) — a joiner's controls as one validated message every 50 ms, read as the device `remote:<seat>`; the reading bound once for the session after an audit found a seat-takeover · relay, controls, validation, remote, security
 - [Network play 02b: Remote seats in the lobby](2026-12-11-network-play-02b-remote-seats.md) — a joiner's seats as remote guests in the host's lobby: host-validated choices, the sender from the relay's tag, a seat freed and taken again starting empty, and the lobby sent as text · relay, lobby, seats, validation, remote
