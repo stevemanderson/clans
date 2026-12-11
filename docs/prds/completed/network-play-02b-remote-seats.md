@@ -1,18 +1,17 @@
 # PRD: Network play 02b: Remote seats in the lobby
 
-Status: draft. 2026-12-10
-
+Status: completed. 2026-12-10
 ### Problem
-After [Host and join](completed/network-play-02a-host-and-join.md) a joiner is connected but holds a seat it can't use: it has no lobby and can't choose a clan.
+After [Host and join](network-play-02a-host-and-join.md) a joiner is connected but holds a seat it can't use: it has no lobby and can't choose a clan.
 
 ### Goal
 A joiner's seats appear in the host's lobby as `remote:<seat>` devices. Each picks a sex and a clan as a guest and locks it, as a local seat does. The four-seat cap counts local and remote seats together, and the game starts only when every seat has locked a clan.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The second half of slice 02 of [Network play](network-play.md). It adds the lobby messages the series had not defined. Slice 03 reuses the same `remote:<seat>` device for controls.
+The second half of slice 02 of [Network play](../network-play.md). It adds the lobby messages the series had not defined. Slice 03 reuses the same `remote:<seat>` device for controls.
 
 ### User Journeys Affected
 Remote seats in the lobby. See the overview's diagram.
@@ -60,7 +59,7 @@ Remote seats in the lobby. See the overview's diagram.
 - The lobby messages travel as the `payload` of the relay's `message` and `forward` frames. Their names and fields are the builder's to choose, and the reference records them.
 
 ### Where to start
-Build after [Host and join](completed/network-play-02a-host-and-join.md) has merged.
+Build after [Host and join](network-play-02a-host-and-join.md) has merged.
 - `src/state/characters.ts`: `stepSeat` and `SeatState` (the stages `pick`, `sex`, `clan`, `ready`) are pure. A remote seat starts at the guest path and reuses them unchanged on the joiner's side.
 - `src/scenes/LobbyScene.ts`: `joined: Entry[]` and the per-device loop in `stepLobby` (line 106 on). A remote seat is an `Entry` whose `device` is `remote:<seat>` and whose `seat` is set from the joiner's message, not stepped here.
 - `src/state/players.ts:9` (`DeviceId`, `padDevice`): add `remoteDevice(seat)` in the same shape.

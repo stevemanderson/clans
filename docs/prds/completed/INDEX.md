@@ -103,3 +103,4 @@ Finished PRDs, each with its code built, in build order within each series.
 - [Network play 01: The relay](network-play-01-relay.md) — the relay service: sessions with an ID, join by ID, the four-seat cap, limits, and a test client · completed
 - [Network play 01b: Relay sockets](network-play-01b-relay-sockets.md) — the relay's rules behind a WebSocket service and its own image, with the game untouched · completed
 - [Network play 02a: Host and join](network-play-02a-host-and-join.md) — a mode screen, Host and Join with the session ID, and a waiting screen · completed
+- [Network play 02b: Remote seats in the lobby](network-play-02b-remote-seats.md) — a joiner's seats as `remote:<seat>` guests in the host's lobby, the shared four-seat cap and the start rule · completed

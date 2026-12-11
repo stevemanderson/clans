@@ -11,7 +11,7 @@ A new first screen offers Same screen, Host a session and Join a session. Hostin
 - **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The first half of slice 02 of [Network play](../network-play.md), split in two on Steve's decision. It uses the relay from [Relay sockets](network-play-01b-relay-sockets.md). [Remote seats](../network-play-02b-remote-seats.md) follows and puts joiners' clan choices in the lobby.
+The first half of slice 02 of [Network play](../network-play.md), split in two on Steve's decision. It uses the relay from [Relay sockets](network-play-01b-relay-sockets.md). [Remote seats](network-play-02b-remote-seats.md) follows and puts joiners' clan choices in the lobby.
 
 ### User Journeys Affected
 A new step before the start screen. See the overview's diagram.
@@ -25,7 +25,7 @@ A new step before the start screen. See the overview's diagram.
 - The CSP change that lets the page open the socket.
 
 **Out of scope**
-- Remote seats picking a clan, the lobby protocol and the four-seat start rule ([02b](../network-play-02b-remote-seats.md)).
+- Remote seats picking a clan, the lobby protocol and the four-seat start rule ([02b](network-play-02b-remote-seats.md)).
 - Controls, snapshots, menus and leaving or rejoining mid-game (slices 03 to 06). A joiner who loses the host here just returns to the mode screen with a message.
 - Saved characters and saved sessions over the network.
 - Reconnecting a dropped socket.

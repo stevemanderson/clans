@@ -22,4 +22,4 @@
 
 **Not done, by decision:** remote seats in the lobby are slice 02b. A joiner holds seats it cannot use until then, and a host with joiners that starts the game ends the session. Reconnecting and a joiner told the host left are slice 06. The by-eye run on two browsers was Steve's.
 
-**Links:** [Host and join PRD](../../docs/prds/completed/network-play-02a-host-and-join.md), [Remote seats](../../docs/prds/network-play-02b-remote-seats.md), [Network messages reference](../documents/network-messages.md), [Relay sockets](2026-12-10-relay-sockets.md)
+**Links:** [Host and join PRD](../../docs/prds/completed/network-play-02a-host-and-join.md), [Remote seats](../../docs/prds/completed/network-play-02b-remote-seats.md), [Network messages reference](../documents/network-messages.md), [Relay sockets](2026-12-10-relay-sockets.md)

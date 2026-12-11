@@ -57,7 +57,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - The rate controls are sent at is a number to tune on a real connection.
 
 ### Where to start
-Build after [Remote seats in the lobby](network-play-02b-remote-seats.md) has merged.
+Build after [Remote seats in the lobby](completed/network-play-02b-remote-seats.md) has merged.
 - `src/input/InputActions.ts` (275 lines): reads every device and returns a frame per device, with fresh presses. Add a remote source that fills a device's frame from the latest validated message.
 - `src/state/stick.ts` for the stick maths, and `src/config/input.ts` for the control table the validation checks against.
 - `src/state/players.ts`: the `remote:<seat>` device from slice 02.
