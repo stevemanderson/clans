@@ -38,7 +38,7 @@ Copied from the [overview](network-play.md), where the IDs are provisional until
 The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) apply to this slice too.
 
 ### Edge Cases & Constraints
-- **A joiner drops with a page open.** The page closes and play resumes.
+- **A joiner drops with a page open.** The page closes with its seat.
 - **A seat freed and then taken by someone else** gets a fresh party member, and the old one is dropped.
 - **Two joiners claim a rejoin.** The first wins, matched by a token the browser keeps.
 - **The host's tab sleeps.** The heartbeat's tolerance decides whether that counts as leaving.
@@ -55,7 +55,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - The rejoin window's length is to tune.
 
 ### Where to start
-Build after [Menus and Trials](network-play-05-menus-and-trials.md) has merged.
+Build after [Fixtures](network-play-05c-fixtures.md) has merged.
 - `src/scenes/AcademyScene.ts`: `addWhelp` and the party-member and HUD-strip lists (`hudStrips`, `players`, `whelps`, see `create`, line 318) are what a leaving seat removes from. `respawnWhelp` (line 1451) is the closest existing removal of a whelp from play.
 - `src/state/party.ts`: `findMember` and the party list, so a freed seat keeps its member.
 - The relay's close and heartbeat rules from slice 01 (`server/index.js`) carry the host-left message.

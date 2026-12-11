@@ -8,7 +8,9 @@ Each series is built one slice at a time, in the order listed.
 
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Network play](network-play.md) — series overview: a host starts a session and shares its ID, up to four seats join from other browsers, and the host's browser owns the game · draft
-- [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft
+- [Network play 05a: The Trial flow](network-play-05a-trial-flow.md) — a joiner readies up, picks a Trial and dismisses the results from its own screen, drawn from the host's snapshot
+- [Network play 05b: Individual pages](network-play-05b-pages.md) — a player's own pause menu, stats, inventory and skills on its own screen while the world keeps running
+- [Network play 05c: Fixtures](network-play-05c-fixtures.md) — the bed, chest and shop as a player's own pages for remote seats · draft
 - [Network play 06: Leaving](network-play-06-leaving.md) — a joiner leaving or dropping and rejoining its seat, and the host leaving and closing the session · draft
 
 ## Completed

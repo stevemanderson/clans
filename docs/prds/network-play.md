@@ -99,7 +99,7 @@ stateDiagram-v2
 - **Rates:** joiners send controls every frame and only when they change, plus a heartbeat. The host sends a snapshot about 20 times a second. The numbers are placeholders to tune on a real connection.
 - **A joiner draws from the snapshot only.** It never calls a game rule, and never reads another scene's fields. It does smooth movement between two snapshots.
 - **The host's own seats take the same input route as remote ones**, a device read by `InputActions`, so a later server-run game replaces the host and nothing else.
-- **A menu or page opened by a remote seat** freezes play for the group, as it does on one screen. The page is drawn on that joiner's screen only.
+- **A page that is one player's own** (the pause menu with its stats, inventory and skills, the bed, the chest and the shop) is drawn on that player's screen only and does not freeze play: the world keeps running and the player's whelp can still be hit. On one screen these pages covered everyone's view, which is not a problem over a network. **A screen the group decides together** (the Trial select, the countdown and the results) is shared and freezes play for everyone.
 
 **Keeping a later server-run game cheap.** If the game later moves to a Node server, the sessions, the IDs, the seats and the messages stay as they are. Only the host changes. These rules are in the requirements so that move is a smaller job:
 - the snapshot is plain, serializable data, with no Phaser object in it
@@ -117,7 +117,9 @@ Each slice is built, verified and merged before the next starts, and each ends w
 | 03 | [Controls over the wire](completed/network-play-03-controls-over-the-wire.md) | Controls over the wire: a joiner's input drives its whelp on the host |
 | 04a | [Snapshots sent](completed/network-play-04a-snapshots-sent.md) | The snapshot builder, a relay broadcast, and the host sending at a fixed rate, with the size measured |
 | 04b | [Snapshots drawn](completed/network-play-04b-snapshots-drawn.md) | A joiner scene that draws the snapshot, smooths it, and shows a connection-lost notice |
-| 05 | [Menus and Trials](network-play-05-menus-and-trials.md) | Menus, pages and the Trial flow for remote seats |
+| 05a | [The Trial flow](network-play-05a-trial-flow.md) | Ready check, Trial select, countdown and results for remote seats, drawn on the joiner's screen |
+| 05b | [Individual pages](network-play-05b-pages.md) | A player's own pause menu, stats, inventory and skills on its own screen, with play running |
+| 05c | [Fixtures](network-play-05c-fixtures.md) | The bed, chest and shop as a player's own pages |
 | 06 | [Leaving](network-play-06-leaving.md) | Leaving: a joiner drops, a seat frees, the host leaves and the session closes |
 
 ### Requirements
@@ -149,8 +151,8 @@ Provisional IDs, `REQ-NET-n`, until the series is built.
 - **REQ-NET-17** A joiner smooths movement between snapshots, and shows a "connection lost" notice when none has arrived for a set time.
 
 **Slice 05: Menus and Trials**
-- **REQ-NET-18** A remote seat can open the pause menu, use a bed, a chest and the shop, take part in the ready check, and confirm the Trial select and results, with the same rules as a local seat. The page is drawn on that joiner's screen, driven by its controls.
-- **REQ-NET-19** While any seat has a page open, play is frozen for everyone, as it is on one screen, and the other seats are shown who has it open.
+- **REQ-NET-18** A remote seat can take part in the ready check and confirm the Trial select, countdown and results, and use its own pause menu, bed, chest and shop, with the same rules as a local seat. Each page is drawn on that joiner's screen, driven by its controls.
+- **REQ-NET-19** A player's own page does not freeze play and is not shown to the others, except a mark over the whelp whose player has a page open. The group's screens (Trial select, countdown, results) freeze play for everyone. On the host, a local seat's page stays modal on the host's screen once the session has joiners, but freezes nobody; a host with no joiners plays as before.
 
 **Slice 06: Leaving**
 - **REQ-NET-20** A joiner who leaves frees its seat. Its whelp leaves the world the way a local one does, and its party member is kept for the rest of the session so the seat can be taken again.
@@ -177,7 +179,7 @@ Provisional IDs, `REQ-NET-n`, until the series is built.
 - **REQ-NET-7 to 11:** by eye on two browsers: host, read the ID, join with it, pick a clan on each, start. A wrong ID and a full session show their refusals. Same screen still works with the relay off.
 - **REQ-NET-12 to 14:** tests for validation (clamping, unknown controls, a wrong seat), and by eye: a joiner walks, aims, attacks and uses SKILL on the host's game.
 - **REQ-NET-15 to 17:** a test that a snapshot has no function or Phaser object in it and survives a round trip through JSON, and by eye: a joiner sees the same game as the host, smoothly, and the notice when the host is paused.
-- **REQ-NET-18 and 19:** by eye: a joiner uses a bed, a chest and the shop, readies up, and confirms results, with play frozen while its page is open.
+- **REQ-NET-18 and 19:** by eye: a joiner readies up, picks a Trial and confirms results with play frozen, and uses its pause menu, a bed, a chest and the shop with the world running for the others and a mark over its whelp.
 - **REQ-NET-20 to 22:** by eye: a joiner closes its tab and its seat frees; reload within the window and it rejoins; close the host and every joiner returns to the start screen.
 - **REQ-NET-23 and 24:** the reference test passes, and `npm test` covers the pure rules.
 
@@ -186,7 +188,7 @@ The series is done when four seats, mixed local and remote, play a Trial from th
 ### Open Questions
 Settled on 2026-12-02, with the choices kept here for the record:
 - **Reaching a friend outside the home network.** Decided: the home network is enough for now. Exposing the relay is later work.
-- **One player's menu freezes everyone.** Decided: good for now, as it is on one screen. Revisit if a joiner holds the group in practice.
+- **One player's page no longer freezes everyone.** Decided 2026-12-12: a player's own pages run beside the world over a network, because the one-screen reason (screen space) does not apply. Open: a player in a page is easy prey, so a page may need to close when the whelp is hit.
 - **Snapshot rate and where the relay lives.** Decided: about 20 snapshots a second as a starting number to tune, and the relay is a second service in this repo.
 
 Still open:
