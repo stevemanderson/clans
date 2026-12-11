@@ -3,6 +3,7 @@
 import { MOUSE_AIM_HOLD_SEC } from "../config/input";
 import { KEYBOARD_DEVICE, TOUCH_DEVICE } from "../config/players";
 import { AimRule, DEFAULT_AIM_RULE, ManualAimMode } from "./aim";
+import { isRemoteDevice } from "./players";
 import { LayoutStore, storeRead, storeRemove, storeWrite } from "./layout";
 
 export interface AimSettings extends AimRule {
@@ -20,6 +21,10 @@ export type AimField = "mode" | "autoTurn" | "mouseHoldSec";
 export type AimKind = "keyboard" | "touch" | `pad.${string}`;
 
 export function aimKind(device: string, padId: string | null): AimKind {
+  // A seat on another screen has no pad of its own on this one, so it takes the defaults of a pad (Network play 03).
+  if (isRemoteDevice(device)) {
+    return "pad.remote";
+  }
   if (device === KEYBOARD_DEVICE) {
     return "keyboard";
   }

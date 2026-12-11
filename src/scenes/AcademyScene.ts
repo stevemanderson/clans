@@ -425,6 +425,8 @@ export class AcademyScene extends Phaser.Scene {
       pickTarget,
     };
     this.actions = new InputActions(this);
+    // Seats on other screens (Network play 03) are read through InputActions, from the store the lobby bound when the host started. The Academy
+    // does not bind or rebuild it: a restart for a Trial would otherwise let a new joiner take the seat of one who left.
 
     // Two cameras. The main camera shows the map above the strip, so the strip never covers the whelps (REQ-14).
     // The HUD camera draws the strips at zoom 1, so they stay fixed to the screen. Each camera ignores the other's objects.

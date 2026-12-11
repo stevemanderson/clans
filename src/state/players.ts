@@ -20,6 +20,16 @@ export function remoteDevice(seat: number): DeviceId {
   return `remote:${seat}`;
 }
 
+export function isRemoteDevice(device: DeviceId): boolean {
+  return device.startsWith("remote:");
+}
+
+// The relay seat a remote device stands for, or null for any other device.
+export function remoteSeatOf(device: DeviceId): number | null {
+  const n = isRemoteDevice(device) ? Number(device.slice("remote:".length)) : NaN;
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
 export { KEYBOARD_DEVICE, TOUCH_DEVICE };
 
 // True when one more whelp fits under the cap (REQ-29). Joins are checked one at a time, so two presses in the same frame cannot exceed it.

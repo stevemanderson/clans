@@ -8,6 +8,8 @@ import { newBrowserClient } from "../net/browser";
 import { closeActiveClient, setActiveClient } from "../net/active";
 import type { NetState, RelayClient } from "../net/client";
 import { seatText, type SeatState } from "../state/characters";
+import { CONTROLS_SEND_MS } from "../config/net";
+import { controlsFrame, controlsMessage, PressKeeper } from "../state/netInput";
 import type { DeviceId } from "../state/players";
 import { isStartedMessage, NEW_REMOTE_SEAT, parseLobbyMessage, stepRemoteSeat, type LobbyView, type RemoteSeat } from "../state/remoteSeat";
 
@@ -25,6 +27,10 @@ export class JoinScene extends Phaser.Scene {
   private seats: (RemoteSeat | null)[] = [];
   private view: LobbyView | null = null;
   private started = false;
+  // Once the host has started (Network play 03): the seats play on the host's screen, and this browser sends their controls.
+  private playing = false;
+  private readonly presses = new PressKeeper();
+  private lastSendMs = 0;
   // A character was typed this frame, so the keyboard's own presses are not also taken as menu moves.
   private typed = false;
   // The ID in the clipboard is read when pasted: the paste event carries the text.
@@ -49,6 +55,8 @@ export class JoinScene extends Phaser.Scene {
     this.seats = [];
     this.view = null;
     this.started = false;
+    this.playing = false;
+    this.lastSendMs = 0;
     this.typed = false;
     this.actions = new InputActions(this);
     this.screen = new MenuScreen(this);
@@ -83,8 +91,10 @@ export class JoinScene extends Phaser.Scene {
     this.actions.update();
     // The host's start can arrive in the same moment as the session closing, so it is read before the phase decides anything.
     if (this.started) {
-      closeActiveClient();
-      this.scene.start("ModeScene", { message: "The host started the game. Nothing is played over the network yet." });
+      this.playing = true;
+    }
+    if (this.playing) {
+      this.stepPlaying();
       return;
     }
     const joined = this.net?.phase === "joined";
@@ -184,6 +194,46 @@ export class JoinScene extends Phaser.Scene {
       }
     }
     return false;
+  }
+
+  // The seats play on the host's screen. Each claimed seat's controls go to the host every CONTROLS_SEND_MS in one message, and the menu button
+  // leaves. The relay closing (the host quit) goes back to the mode screen with its words.
+  private stepPlaying(): void {
+    const net = this.net;
+    if (net?.phase === "closed") {
+      closeActiveClient();
+      this.scene.start("ModeScene", { message: net.closedReason || "The session closed" });
+      return;
+    }
+    // The menu button leaves from any device that is live, so a joiner whose own device has gone is not stuck here.
+    if (this.actions.devices().some((d) => this.actions.frame(d)?.pressed.has("menu"))) {
+      closeActiveClient();
+      this.scene.start("ModeScene", { message: "You left the session." });
+      return;
+    }
+    const frames: { index: number; frame: NonNullable<ReturnType<InputActions["frame"]>> }[] = [];
+    for (let i = 0; i < this.claims.length; i++) {
+      const device = this.claims[i];
+      const frame = device === null ? null : this.actions.frame(device);
+      if (frame && this.seats[i]?.stage === "ready") {
+        this.presses.note(i, frame.pressed);
+        frames.push({ index: i, frame });
+      }
+    }
+    const now = performance.now();
+    if (frames.length > 0 && now - this.lastSendMs >= CONTROLS_SEND_MS) {
+      this.lastSendMs = now;
+      this.client?.sendToHost(controlsMessage(frames.map(({ index, frame }) => controlsFrame(index, frame.move, frame.stickAim, frame.down, this.presses.take(index)))));
+    }
+    const lines: RowSpec[] = [
+      { kind: "line", text: "PLAYING", tone: "accent" },
+      { kind: "gap" },
+      { kind: "line", text: "Your seats are playing on the host's screen." },
+      { kind: "line", text: "Move, aim, attack and use your skill as usual. You see the game when the picture comes.", tone: "muted" },
+      { kind: "gap" },
+      { kind: "line", text: "Menu leaves the session.", tone: "muted" },
+    ];
+    this.screen.show(lines, [], [], -1);
   }
 
   private give(i: number): void {

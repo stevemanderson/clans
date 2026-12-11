@@ -182,6 +182,6 @@ export const LOBBY_MESSAGE_DOCS: readonly { direction: string; kind: string; fie
     direction: "host to joiner",
     kind: "`started`",
     fields: "",
-    note: "The host has started the game. Nothing is played over the network yet, so the session closes right after and the joiner returns to the start screen.",
+    note: "The host has started the game. The session stays open, the joiner shows its Playing screen and starts sending `controls`.",
   },
 ];

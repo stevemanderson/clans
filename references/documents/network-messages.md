@@ -68,7 +68,15 @@ The game's lobby (Network play 02b) rides inside the relay's `message` and `forw
 | --- | --- | --- | --- |
 | joiner to host | `seat` | index, seat | One of the joiner's own seats and its choice: `index` is the seat's place among the joiner's seats (from 0), and `seat` is `{stage, sexIndex}` for the sex choice, `{stage, clanIndex, sex}` for the clan choice and a locked seat, or `null` to give the seat up. The host knows the sender from the relay's tag and ignores a message for a seat the sender does not have, a choice that is not in the clan and sex tables, and a change to a locked seat, or giving it up (a locked seat takes only a step back to its clan choice with what it locked). |
 | host to joiner | `lobby` | slots | Every seat of the lobby, in seat order, as `{seat, kind, text, locked}`: plain text to draw and whether the seat is locked. Sent to a joiner whenever the lobby changes and when it first joins. A joiner draws only what it is sent for seats that are not its own. |
-| host to joiner | `started` | none | The host has started the game. Nothing is played over the network yet, so the session closes right after and the joiner returns to the start screen. |
+| host to joiner | `started` | none | The host has started the game. The session stays open, the joiner shows its Playing screen and starts sending `controls`. |
+
+## Play messages
+
+Once the host starts the game (Network play 03) a joiner's seats are played from its controls, which ride inside the relay's `message` frame as its `payload`. The host validates every one and reads a seat as the device `remote:<seat>`. It is trusted for nothing: not the sender, not a seat, not a number.
+
+| Direction | Kind | Fields | Notes |
+| --- | --- | --- | --- |
+| joiner to host | `controls` | frames | One message every 50 ms while the game is played, holding a frame for each of the joiner's seats that has a device and is locked: `{index, move, aim, down, pressed}`. `index` is the seat's place among the joiner's seats (from 0), `move` is `[x, y]`, `aim` is `[x, y]` or `null`, and `down` and `pressed` list buttons held and pressed since the last message. The host takes the sender from the relay's tag and reads at most 4 frames, one per seat, with at most 8 names a list. Only `attack` and `skill` are known: any other name, every menu button included, is dropped. Sticks are clamped to length 1, and an aim below the stick dead zone is `null`. A frame that is not valid is ignored: one with a list of more than 8 names, or with `aim` left out (it is `null` at rest), is not valid. A seat silent for 1000 ms is held at neutral. The message carries nothing about the game. |
 
 ## Wire format
 

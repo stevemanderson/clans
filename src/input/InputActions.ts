@@ -16,7 +16,8 @@ import { TOUCH_DEVICE } from "../config/players";
 import { layouts } from "./layouts";
 import { TouchReading, touchControls } from "./TouchControls";
 import { dpadFromAxes, pushedDirections, rescaleDeadZone, stickAimDirection } from "../state/stick";
-import { KEYBOARD_DEVICE, DeviceId, padDevice } from "../state/players";
+import { KEYBOARD_DEVICE, DeviceId, padDevice, remoteDevice } from "../state/players";
+import { remoteInputs } from "../net/remoteInputs";
 import { newPresses, RepeatClocks } from "../state/menu";
 import { stepMouseHold } from "../state/aim";
 import { aimSettings } from "./aimSettings";
@@ -221,6 +222,16 @@ export class InputActions {
       this.record(TOUCH_DEVICE, this.touchSource(touch.read()));
     }
     this.tap = null;
+
+    // A seat on another screen is a device like these (Network play 03): what it last sent, read once, and neutral when it has gone quiet.
+    // One that has left has no frame, as an unplugged joystick has none.
+    const now = performance.now();
+    for (const seat of remoteInputs.known()) {
+      const r = remoteInputs.read(seat, now);
+      if (r) {
+        this.frames.set(remoteDevice(seat), { move: r.move, stickAim: r.stickAim, pointer: null, down: r.down, pressed: r.pressed, pointerPressed: null, pointerHover: null, fixedPressed: new Set(), raw: [] });
+      }
+    }
 
     // A joystick that has gone may come back as the same index, so its last-held set is kept only while it is connected.
     for (const device of [...this.downLast.keys()]) {

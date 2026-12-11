@@ -3,7 +3,7 @@ import { validateSkillTrees } from "../state/skillTree";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
-import { canJoin, canStart, DeviceId, remoteDevice, whelpColor } from "../state/players";
+import { canJoin, canStart, DeviceId, remoteDevice, remoteSeatOf, whelpColor } from "../state/players";
 import { applySeatMessage, applySeatsEvent, isLocked, lobbyView, syncTable, type LobbySlot, type RemoteTable } from "../state/remoteSeat";
 import { PadAction, joinPrompt, startPrompt } from "../state/layout";
 import { layouts } from "../input/layouts";
@@ -24,6 +24,7 @@ import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim
 import { MenuScreen, RowPreview } from "../entities/MenuScreen";
 import { CSS, FONT_FAMILY } from "../config/theme";
 import { activeClient, closeActiveClient } from "../net/active";
+import { bindHostControls } from "../net/remoteInputs";
 import type { RowSpec } from "../state/menuRows";
 
 // One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
@@ -69,6 +70,8 @@ export class LobbyScene extends Phaser.Scene {
   private inbox: ({ kind: "message"; from: number | null; payload: unknown } | { kind: "seats"; change: "joined" | "freed"; seats: number[] })[] = [];
   // Each joiner's seats as the relay announced them, kept here in the order of the events, so a seat freed and taken again never inherits a choice.
   private groups: number[][] = [];
+  // The host has started: the client's hooks now belong to the game's reading of controls, so this scene must not clear them.
+  private handedOver = false;
   private sentViews = new Map<number, string>();
 
   constructor() {
@@ -80,6 +83,7 @@ export class LobbyScene extends Phaser.Scene {
     this.remote = {};
     this.inbox = [];
     this.groups = [];
+    this.handedOver = false;
     this.sentViews = new Map();
     this.copyButton = null;
     this.resume = data?.resume ?? null;
@@ -118,8 +122,10 @@ export class LobbyScene extends Phaser.Scene {
         };
         client.onSeats = (change, seats) => this.inbox.push({ kind: "seats", change, seats });
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-          client.onForward = null;
-          client.onSeats = null;
+          if (!this.handedOver) {
+            client.onForward = null;
+            client.onSeats = null;
+          }
         });
       }
     }
@@ -206,8 +212,8 @@ export class LobbyScene extends Phaser.Scene {
         const record = e.seat.stage === "ready" ? this.characters!.find((c) => c.id === (e.seat as { characterId: string | null }).characterId) : undefined;
         return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id, e.seat.stage === "ready" ? e.seat.sex : undefined);
       });
-      // The seats on other screens join the party after the local ones, in seat order, each as the guest it locked (REQ-SEAT-5). Nothing is played over
-      // the network yet, so starting tells the joiners and ends the session (Network play 02a, REQ-JOIN-5).
+      // The seats on other screens join the party after the local ones, in seat order, each as the guest it locked (REQ-SEAT-5). Starting tells the
+      // joiners and keeps the session open into the Academy, which reads their controls (Network play 03, REQ-CTRL-1).
       for (const seat of Object.keys(this.remote).map(Number).sort((a, b) => a - b)) {
         const chosen = this.remote[seat];
         if (chosen?.stage === "ready") {
@@ -218,7 +224,12 @@ export class LobbyScene extends Phaser.Scene {
       for (const group of this.groups) {
         client?.sendToSeat(group[0], { kind: "started" });
       }
-      closeActiveClient();
+      // The game reads the joiners' controls from here to the end of the session. It is bound now, in the same moment the lobby's last event was read,
+      // so a seat freed or taken between this scene and the Academy is never missed, and the Academy never rebuilds it from the party.
+      if (client) {
+        this.handedOver = true;
+        bindHostControls(client, party.flatMap((m) => remoteSeatOf(m.device) ?? []));
+      }
       this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
     }

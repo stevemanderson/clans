@@ -10,6 +10,10 @@ export const HOST_SEATS_MAX = 3;
 export const JOIN_SEATS_MIN = 1;
 export const JOIN_SEATS_MAX = 4;
 // Words for a connection that never opened and for one that went away without a reason.
+// Controls over the wire (Network play 03): a joiner sends its seats' controls this often, and a seat that has sent nothing for REMOTE_STALE_MS reads
+// as neutral, so its whelp stops. Both are numbers to tune on a real connection.
+export const CONTROLS_SEND_MS = 50;
+export const REMOTE_STALE_MS = 1000;
 export const RELAY_UNREACHABLE_TEXT = "Can't reach the relay";
 export const RELAY_LOST_TEXT = "The connection to the relay was lost";
 // A create or join that gets no answer in this long ends with words, so a hanging connection never traps the player.

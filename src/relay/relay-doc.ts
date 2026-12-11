@@ -36,6 +36,7 @@ import {
   TOO_BIG_CLOSE_CODE,
 } from "../../server/wire";
 import { LOBBY_MESSAGE_DOCS } from "../state/remoteSeat";
+import { CONTROLS_MESSAGE_DOCS } from "../state/netInput";
 
 function tableRow(cells: readonly string[]): string {
   return `| ${cells.join(" | ")} |`;
@@ -101,6 +102,14 @@ export function renderRelayDoc(): string {
     tableRow(["Direction", "Kind", "Fields", "Notes"]),
     tableRow(["---", "---", "---", "---"]),
     ...LOBBY_MESSAGE_DOCS.map((m) => tableRow([m.direction, m.kind, m.fields === "" ? "none" : m.fields, m.note])),
+    "",
+    "## Play messages",
+    "",
+    "Once the host starts the game (Network play 03) a joiner's seats are played from its controls, which ride inside the relay's `message` frame as its `payload`. The host validates every one and reads a seat as the device `remote:<seat>`. It is trusted for nothing: not the sender, not a seat, not a number.",
+    "",
+    tableRow(["Direction", "Kind", "Fields", "Notes"]),
+    tableRow(["---", "---", "---", "---"]),
+    ...CONTROLS_MESSAGE_DOCS.map((m) => tableRow([m.direction, m.kind, m.fields, m.note])),
     "",
     "## Wire format",
     "",
