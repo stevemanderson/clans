@@ -1,7 +1,6 @@
 # PRD: Network play 03: Controls over the wire
 
-Status: draft. 2026-12-11
-
+Status: completed. 2026-12-11
 ### Problem
 A joiner holds a seat in the host's lobby but can't move: starting the game ends the session, and a joiner's controls never reach the host's game.
 
@@ -9,10 +8,10 @@ A joiner holds a seat in the host's lobby but can't move: starting the game ends
 The session stays open when the host starts the game. A joiner sends its seats' controls as data about 20 times a second. The host validates each message and reads it as the device `remote:<seat>`, so the whelp moves, aims, attacks and uses SKILL as for a local device. The joiner's own screen shows no picture until slice 04.
 
 ### Users & Roles
-- **Players** and the **designer (Steve)**, as in the [overview](network-play.md).
+- **Players** and the **designer (Steve)**, as in the [overview](../network-play.md).
 
 ### Product Fit
-The third slice of [Network play](network-play.md). It makes remote seats play, and sets the rule the later slices keep: a remote seat is a device like any other. It builds on [Remote seats in the lobby](completed/network-play-02b-remote-seats.md), which put `remote:<seat>` whelps in the party, and on the relay's limits in [Relay sockets](completed/network-play-01b-relay-sockets.md).
+The third slice of [Network play](../network-play.md). It makes remote seats play, and sets the rule the later slices keep: a remote seat is a device like any other. It builds on [Remote seats in the lobby](network-play-02b-remote-seats.md), which put `remote:<seat>` whelps in the party, and on the relay's limits in [Relay sockets](network-play-01b-relay-sockets.md).
 
 ### User Journeys Affected
 The host's start no longer ends the session, and a joiner gets a "Playing" screen in place of the one that said the game started. No other screen is new. A joiner's whelp walks about in the host's Academy.
@@ -66,7 +65,7 @@ The host's start no longer ends the session, and a joiner gets a "Playing" scree
 - 50 ms (20 a second) is a number to tune on a real connection, along with the 1000 ms before a seat reads as neutral.
 
 ### Where to start
-Build after [Remote seats in the lobby](completed/network-play-02b-remote-seats.md) has merged.
+Build after [Remote seats in the lobby](network-play-02b-remote-seats.md) has merged.
 - **Input:** `src/input/InputActions.ts`: `update()` (line 194) clears and refills `frames`, `devices()` and `frame()` are at lines 184 and 189, and `record()` shows how a `DeviceFrame` is built from a source. Add the remote frames at the end of `update()`, from a store kept outside the scene (the scene is rebuilt per screen). `DeviceFrame` is the type at line 29.
 - **Pure rules:** new `src/state/netInput.ts` (the frame type, `validateControls`, the `RemoteInputs` store with injected time) and `tests/net-input.test.ts`. Model the style on `src/state/remoteSeat.ts` and `tests/remote-seat.test.ts`. The stick maths are `stickAimDirection` and `length` in `src/state/stick.ts` and `src/state/movement.ts`, the dead zone is `STICK_DEAD_ZONE` in `src/config/input.ts:159`, and the known buttons are the `ButtonAction` type at line 7.
 - **Wiring the host:** `src/scenes/LobbyScene.ts` where the party is built and `started` is sent (the `closeActiveClient()` just after it goes), and `src/scenes/AcademyScene.ts` `init` (line 330) and `create` (line 348), where the client's `onForward` is attached and detached on SHUTDOWN. `RelayClient.state.joiners` gives each joiner's seats, and the first of a group is the relay's tag (`src/net/client.ts`).

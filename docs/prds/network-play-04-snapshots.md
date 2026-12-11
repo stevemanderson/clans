@@ -57,7 +57,7 @@ The across-the-series requirements in the overview (REQ-NET-23, REQ-NET-24) appl
 - Is about 20 snapshots a second right? To tune on a real connection.
 
 ### Where to start
-Build after [Controls over the wire](network-play-03-controls-over-the-wire.md) has merged.
+Build after [Controls over the wire](completed/network-play-03-controls-over-the-wire.md) has merged.
 - `references/documents/academy-scene.md`: the map of `src/scenes/AcademyScene.ts`, including *Where things live* and the per-run lists (`projectiles`, `fireballs`, `bodies`, `minions`). The snapshot is those lists, the creatures, the whelps and their HUD values, and the phase.
 - `src/entities/`: `Whelp.ts`, `Hud.ts`, `Obstacles.ts` are the drawing a joiner reuses. Entities take plain state in and show it, so a joiner feeds them from the snapshot.
 - `src/state/camera.ts` and `src/state/hud.ts`: the pure camera and HUD layout the joiner shares.

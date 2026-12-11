@@ -19,4 +19,4 @@
 
 **Not done, by decision:** a joiner that takes seats and never uses a device blocks Start, with a message saying how many seats are waiting. The host has no way to drop it until slice 06 (leaving). The remote whelps stand idle in the Academy until slice 03 gives them controls, and Steve's by-eye run on two browsers was the check on that.
 
-**Links:** [Remote seats PRD](../../docs/prds/completed/network-play-02b-remote-seats.md), [Host and join](2026-12-11-network-play-02a-host-and-join.md), [Controls over the wire](../../docs/prds/network-play-03-controls-over-the-wire.md), [Network messages reference](../documents/network-messages.md)
+**Links:** [Remote seats PRD](../../docs/prds/completed/network-play-02b-remote-seats.md), [Host and join](2026-12-11-network-play-02a-host-and-join.md), [Controls over the wire](../../docs/prds/completed/network-play-03-controls-over-the-wire.md), [Network messages reference](../documents/network-messages.md)
