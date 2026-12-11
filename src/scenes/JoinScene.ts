@@ -7,6 +7,9 @@ import type { RowSpec } from "../state/menuRows";
 import { newBrowserClient } from "../net/browser";
 import { closeActiveClient, setActiveClient } from "../net/active";
 import type { NetState, RelayClient } from "../net/client";
+import { seatText, type SeatState } from "../state/characters";
+import type { DeviceId } from "../state/players";
+import { isStartedMessage, NEW_REMOTE_SEAT, parseLobbyMessage, stepRemoteSeat, type LobbyView, type RemoteSeat } from "../state/remoteSeat";
 
 // Join a session (Network play 02a, REQ-JOIN-6 to 9). The ID is typed, pasted or chosen on a grid, then a seat count and Join. The relay is
 // contacted when Join is confirmed, and a refusal keeps the player here with the ID still typed. Once joined the player waits for the host.
@@ -17,6 +20,11 @@ export class JoinScene extends Phaser.Scene {
   private client: RelayClient | null = null;
   private net: NetState | null = null;
   private message = "";
+  // Once joined (Network play 02b): which device holds each of this browser's seats, what each seat has chosen, and the lobby the host last sent.
+  private claims: (DeviceId | null)[] = [];
+  private seats: (RemoteSeat | null)[] = [];
+  private view: LobbyView | null = null;
+  private started = false;
   // A character was typed this frame, so the keyboard's own presses are not also taken as menu moves.
   private typed = false;
   // The ID in the clipboard is read when pasted: the paste event carries the text.
@@ -37,6 +45,10 @@ export class JoinScene extends Phaser.Scene {
     this.client = null;
     this.net = null;
     this.message = "";
+    this.claims = [];
+    this.seats = [];
+    this.view = null;
+    this.started = false;
     this.typed = false;
     this.actions = new InputActions(this);
     this.screen = new MenuScreen(this);
@@ -69,12 +81,17 @@ export class JoinScene extends Phaser.Scene {
 
   update(): void {
     this.actions.update();
+    // The host's start can arrive in the same moment as the session closing, so it is read before the phase decides anything.
+    if (this.started) {
+      closeActiveClient();
+      this.scene.start("ModeScene", { message: "The host started the game. Nothing is played over the network yet." });
+      return;
+    }
     const joined = this.net?.phase === "joined";
     const pressed = pressedOnAnyDevice(this.actions, this.typed);
     this.typed = false;
-    if (joined) {
-      if (pressed.has("confirm") || pressed.has("cancel")) {
-        this.scene.start("ModeScene");
+    if (joined && this.net) {
+      if (this.stepJoined(this.net)) {
         return;
       }
     } else if (this.client !== null && this.net?.phase === "connecting") {
@@ -106,10 +123,84 @@ export class JoinScene extends Phaser.Scene {
       this.client = newBrowserClient((state) => {
         this.net = state;
       });
+      // The host's messages: its lobby, and that the game has started. Only the host's count (the relay tags the host's as from no seat).
+      this.client.onForward = (from, _to, payload) => {
+        if (from !== null) {
+          return;
+        }
+        if (isStartedMessage(payload)) {
+          this.started = true;
+        } else {
+          this.view = parseLobbyMessage(payload) ?? this.view;
+        }
+      };
       setActiveClient(this.client);
       this.client.start();
     }
     this.client.join(this.entry.id, this.entry.seats);
+  }
+
+  // The joined lobby (REQ-SEAT-2): a device with no seat takes the first free one of this browser's seats with confirm, and a device that holds
+  // one steps it as a guest. Each change goes to the host, which keeps what is valid. Cancel on a seat's first choice gives the seat up, and from
+  // a device with no seat it leaves the session. Returns true when the scene has been left.
+  private stepJoined(net: NetState): boolean {
+    if (this.claims.length !== net.seats.length) {
+      this.claims = net.seats.map(() => null);
+      this.seats = net.seats.map(() => null);
+    }
+    const live = new Set(this.actions.devices());
+    this.claims.forEach((device, i) => {
+      if (device !== null && !live.has(device)) {
+        this.give(i);
+      }
+    });
+    for (const device of live) {
+      const pressed = this.actions.frame(device)?.pressed;
+      if (!pressed) {
+        continue;
+      }
+      const held = this.claims.indexOf(device);
+      if (held < 0) {
+        const free = this.claims.indexOf(null);
+        if (pressed.has("confirm") && free >= 0) {
+          this.claims[free] = device;
+          this.seats[free] = NEW_REMOTE_SEAT;
+          this.send(free);
+        } else if (pressed.has("cancel")) {
+          this.scene.start("ModeScene");
+          return true;
+        }
+        continue;
+      }
+      const seat = this.seats[held] ?? NEW_REMOTE_SEAT;
+      if (pressed.has("cancel") && seat.stage === "sex") {
+        this.give(held);
+        continue;
+      }
+      const next = stepRemoteSeat(seat, pressed);
+      if (next !== seat) {
+        this.seats[held] = next;
+        this.send(held);
+      }
+    }
+    return false;
+  }
+
+  private give(i: number): void {
+    // The host takes a locked seat back only by a step to its clan choice, so a locked seat takes that step first.
+    const seat = this.seats[i];
+    if (seat?.stage === "ready") {
+      this.seats[i] = { stage: "clan", clanIndex: seat.clanIndex, make: null, sex: seat.sex };
+      this.send(i);
+    }
+    this.claims[i] = null;
+    this.seats[i] = null;
+    this.send(i);
+  }
+
+  // A seat's choice goes to the host as the seat's place among this browser's seats and its state, or null for a seat given up.
+  private send(i: number): void {
+    this.client?.sendToHost({ kind: "seat", index: i, seat: this.seats[i] });
   }
 
   // A refusal says why and stays. A socket that closed (the host quit, the relay was unreachable) goes back to the mode screen with its words.
@@ -131,13 +222,24 @@ export class JoinScene extends Phaser.Scene {
   private redraw(): void {
     const net = this.net;
     if (net?.phase === "joined") {
-      const seats = net.seats.map((n) => n + 1).join(", ");
-      this.screen.show(
-        [{ kind: "line", text: "JOINED", tone: "accent" }, { kind: "gap" }],
-        [{ kind: "row", label: "Session", value: net.id ?? "", tone: "good" }, { kind: "row", label: "Your seats", value: seats }],
-        [{ kind: "gap" }, { kind: "line", text: "Waiting for the host. Confirm or cancel to leave.", tone: "muted" }],
-        -1,
-      );
+      const rows: RowSpec[] = [];
+      const slots = this.view?.slots ?? net.seats.map((seat) => ({ seat, kind: "remote" as const, text: "", locked: false }));
+      for (const slot of slots) {
+        const mine = net.seats.indexOf(slot.seat);
+        if (mine >= 0) {
+          // Its own seat is drawn from what this browser holds, so a press shows at once.
+          const seat = this.seats[mine];
+          rows.push({ kind: "row", label: `${slot.seat + 1}  You`, value: seat ? seatText(seat as SeatState, [], new Set()) : "confirm on a device to take this seat", tone: seat?.stage === "ready" ? "good" : "text" });
+        } else {
+          rows.push({ kind: "row", label: `${slot.seat + 1}`, value: slot.text, tone: slot.locked ? "good" : "muted" });
+        }
+      }
+      const foot: RowSpec[] = [
+        { kind: "gap" },
+        { kind: "line", text: "Confirm on a device takes a seat. Left and right choose, confirm locks it, cancel steps back.", tone: "muted" },
+        { kind: "line", text: "Cancel on a device with no seat leaves. The host starts the game.", tone: "muted" },
+      ];
+      this.screen.show([{ kind: "line", text: `SESSION ${net.id ?? ""}`, tone: "accent" }, { kind: "gap" }], rows, foot, -1);
       return;
     }
     const head: RowSpec[] = [{ kind: "line", text: "JOIN A SESSION", tone: "accent" }, { kind: "gap" }, { kind: "line", text: idText(this.entry), tone: "text" }, { kind: "gap" }];

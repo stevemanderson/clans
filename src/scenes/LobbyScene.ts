@@ -3,7 +3,8 @@ import { validateSkillTrees } from "../state/skillTree";
 import { JOIN_MESSAGE_SEC, JOIN_REFUSED_TEXT, KEYBOARD_DEVICE, MAX_WHELPS, TOUCH_DEVICE } from "../config/players";
 import { InputActions } from "../input/InputActions";
 import { ACADEMY } from "../config/maps";
-import { canJoin, canStart, DeviceId, whelpColor } from "../state/players";
+import { canJoin, canStart, DeviceId, remoteDevice, whelpColor } from "../state/players";
+import { applySeatMessage, applySeatsEvent, isLocked, lobbyView, syncTable, type LobbySlot, type RemoteTable } from "../state/remoteSeat";
 import { PadAction, joinPrompt, startPrompt } from "../state/layout";
 import { layouts } from "../input/layouts";
 import { createPartyMember, PartyMember } from "../state/party";
@@ -63,6 +64,12 @@ export class LobbyScene extends Phaser.Scene {
   // A hosted session (Network play 02a, REQ-JOIN-4, 5): its ID and how many seats are played on this screen. Null for Same screen.
   private net: { id: string; localSeats: number } | null = null;
   private copyButton: Phaser.GameObjects.Text | null = null;
+  // The seats on other screens (Network play 02b): what each has chosen, the joiners' messages not yet read, and the lobby each joiner was last sent.
+  private remote: RemoteTable = {};
+  private inbox: ({ kind: "message"; from: number | null; payload: unknown } | { kind: "seats"; change: "joined" | "freed"; seats: number[] })[] = [];
+  // Each joiner's seats as the relay announced them, kept here in the order of the events, so a seat freed and taken again never inherits a choice.
+  private groups: number[][] = [];
+  private sentViews = new Map<number, string>();
 
   constructor() {
     super("LobbyScene");
@@ -70,6 +77,10 @@ export class LobbyScene extends Phaser.Scene {
 
   init(data?: { resume?: SessionRecord; net?: { id: string; localSeats: number } }): void {
     this.net = data?.net ?? null;
+    this.remote = {};
+    this.inbox = [];
+    this.groups = [];
+    this.sentViews = new Map();
     this.copyButton = null;
     this.resume = data?.resume ?? null;
     this.claims = newClaims(this.resume?.seats.length ?? 0);
@@ -94,6 +105,23 @@ export class LobbyScene extends Phaser.Scene {
     void this.loadCharacters();
     if (this.net) {
       this.makeCopyButton();
+      const client = activeClient();
+      if (client) {
+        // A joiner that floods messages cannot grow the inbox past this, and the relay's own rate limit sits in front of it.
+        const MAX_INBOX = 256;
+        this.groups = client.state.joiners.map((g) => [...g]);
+        this.remote = syncTable({}, this.groups);
+        client.onForward = (from, _to, payload) => {
+          if (this.inbox.length < MAX_INBOX) {
+            this.inbox.push({ kind: "message", from, payload });
+          }
+        };
+        client.onSeats = (change, seats) => this.inbox.push({ kind: "seats", change, seats });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+          client.onForward = null;
+          client.onSeats = null;
+        });
+      }
     }
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
@@ -172,13 +200,24 @@ export class LobbyScene extends Phaser.Scene {
     if (gone.length > 0) {
       gone.forEach((e) => (e.seat = { stage: "pick", cursor: 0 }));
       this.message = "A character is no longer saved, so its seat is choosing again.";
-    } else if (starter && canStart(this.joined.length, this.lockedCount())) {
+    } else if (starter && canStart(this.joined.length + this.remoteCount(), this.lockedCount() + this.remoteLocked())) {
       // A character becomes its seat's member, with the seat's device and join colour (REQ-PER-13). A guest is a fresh whelp, as before.
       const party = this.joined.map((e, i) => {
         const record = e.seat.stage === "ready" ? this.characters!.find((c) => c.id === (e.seat as { characterId: string | null }).characterId) : undefined;
         return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id, e.seat.stage === "ready" ? e.seat.sex : undefined);
       });
-      // Nothing is played over the network yet, so starting ends the session (Network play 02a, REQ-JOIN-5).
+      // The seats on other screens join the party after the local ones, in seat order, each as the guest it locked (REQ-SEAT-5). Nothing is played over
+      // the network yet, so starting tells the joiners and ends the session (Network play 02a, REQ-JOIN-5).
+      for (const seat of Object.keys(this.remote).map(Number).sort((a, b) => a - b)) {
+        const chosen = this.remote[seat];
+        if (chosen?.stage === "ready") {
+          party.push(createPartyMember(remoteDevice(seat), party.length, CLANS[chosen.clanIndex].id, chosen.sex));
+        }
+      }
+      const client = activeClient();
+      for (const group of this.groups) {
+        client?.sendToSeat(group[0], { kind: "started" });
+      }
       closeActiveClient();
       this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
@@ -344,10 +383,13 @@ export class LobbyScene extends Phaser.Scene {
       const entry = this.joined[i];
       // In a hosted session the seats past the local ones belong to other screens (Network play 02a).
       if (this.net && i >= this.net.localSeats) {
-        const remote = activeClient()?.state.remoteSeats.length ?? 0;
-        const slot = i - this.net.localSeats;
-        body.push(slot < remote ? { kind: "row", label: `${i + 1}`, value: "joined on another screen", tone: "good" } : { kind: "row", label: `${i + 1}`, value: "-- waiting for a player --", tone: "muted" });
-        previews.push(null);
+        const seat = this.remote[i];
+        body.push(
+          seat === undefined
+            ? { kind: "row", label: `${i + 1}`, value: "-- waiting for a player --", tone: "muted" }
+            : { kind: "row", label: `${i + 1}  Other screen`, value: seat === null ? "choosing a device" : seatText(seat, [], new Set()), tone: isLocked(seat) ? "good" : "text" },
+        );
+        previews.push(seat ? this.lookOf(seat, i) : null);
         continue;
       }
       body.push(
@@ -357,7 +399,7 @@ export class LobbyScene extends Phaser.Scene {
       );
       previews.push(entry ? this.lookOf(entry.seat, i) : null);
     }
-    const allLocked = canStart(this.joined.length, this.lockedCount());
+    const allLocked = canStart(this.joined.length + this.remoteCount(), this.lockedCount() + this.remoteLocked());
     const hints = [
       joinPrompt(touchControls() !== null, this.padPrompt("confirm"), layouts.keyboardPrompt("confirm")),
       this.joined.length > 0 ? `Seat: left and right to choose, confirm to take it, cancel to go back. ${this.characterHintText()}` : "",
@@ -368,7 +410,7 @@ export class LobbyScene extends Phaser.Scene {
         ? []
         : allLocked
           ? [{ kind: "line", text: startPrompt(this.padPrompt("menu"), layouts.keyboardPrompt("menu")), tone: "accent" }]
-          : [{ kind: "line", text: "Every player picks a character or a guest", tone: "muted" }];
+          : [{ kind: "line", text: this.remoteCount() > this.remoteLocked() ? `Waiting for ${this.remoteCount() - this.remoteLocked()} seat(s) on other screens to lock a clan` : "Every player picks a character or a guest", tone: "muted" }];
     this.screen.show(
       this.net ? this.netHead(this.net) : this.head("CLANS: THE ACADEMY", "Players"),
       body,
@@ -524,6 +566,16 @@ export class LobbyScene extends Phaser.Scene {
       this.scene.start("ModeScene", { message: why });
       return true;
     }
+    for (const m of this.inbox.splice(0)) {
+      if (m.kind === "seats") {
+        const next = applySeatsEvent(this.remote, this.groups, m.change, m.seats);
+        this.remote = next.table;
+        this.groups = next.groups;
+      } else {
+        this.remote = applySeatMessage(this.remote, this.groups, m.from, m.payload);
+      }
+    }
+    this.sendViews(client);
     if (this.joined.length === 0) {
       for (const device of this.actions.devices()) {
         if (this.actions.frame(device)?.pressed.has("cancel")) {
@@ -534,6 +586,49 @@ export class LobbyScene extends Phaser.Scene {
       }
     }
     return false;
+  }
+
+  // The seats on other screens that have taken a device, and how many of those are locked.
+  private remoteCount(): number {
+    return Object.keys(this.remote).length;
+  }
+
+  private remoteLocked(): number {
+    return Object.values(this.remote).filter((s) => isLocked(s)).length;
+  }
+
+  // Every seat of the lobby in seat order, as a joiner draws it (REQ-SEAT-3). Local seats are the first `localSeats`, and the relay numbers the
+  // seats on other screens after them.
+  private lobbySlots(): LobbySlot[] {
+    const slots: LobbySlot[] = [];
+    for (let i = 0; i < MAX_WHELPS; i++) {
+      if (this.net && i < this.net.localSeats) {
+        const e = this.joined[i];
+        slots.push({ seat: i, kind: "local", text: e ? `${e.label}  ${seatText(e.seat, this.characters ?? [], this.takenIds())}` : "-- open --", locked: e?.seat.stage === "ready" });
+      } else {
+        const s = this.remote[i];
+        slots.push({ seat: i, kind: "remote", text: s === undefined ? "-- open --" : s === null ? "Choosing a device" : seatText(s, [], new Set()), locked: isLocked(s) });
+      }
+    }
+    return slots;
+  }
+
+  // Each joiner is sent the lobby when it first joins and whenever it changes.
+  private sendViews(client: NonNullable<ReturnType<typeof activeClient>>): void {
+    const json = JSON.stringify({ kind: "lobby", ...lobbyView(this.lobbySlots()) });
+    const live = new Set<number>();
+    for (const group of this.groups) {
+      live.add(group[0]);
+      if (this.sentViews.get(group[0]) !== json) {
+        client.sendToSeat(group[0], JSON.parse(json));
+        this.sentViews.set(group[0], json);
+      }
+    }
+    for (const first of [...this.sentViews.keys()]) {
+      if (!live.has(first)) {
+        this.sentViews.delete(first);
+      }
+    }
   }
 
   // The ID can be copied with the C key or by clicking or tapping this button. A copy that fails says so, and the ID stays on the screen to read.
@@ -573,11 +668,11 @@ export class LobbyScene extends Phaser.Scene {
 
   // A hosted session's title: the ID to read out, and what it can and cannot do yet.
   private netHead(net: { id: string; localSeats: number }): RowSpec[] {
-    const remote = activeClient()?.state.remoteSeats.length ?? 0;
+    const remote = this.remoteCount();
     return [
       { kind: "line", text: `SESSION ${net.id.split("").join(" ")}`, tone: "accent" },
       { kind: "line", text: "Read it out, or press C or tap COPY ID", tone: "muted" },
-      { kind: "line", text: remote > 0 ? `${remote} seat(s) joined. They can't pick a clan yet, and starting ends the session.` : "Waiting for players. Cancel with no seats to leave.", tone: "muted" },
+      { kind: "line", text: remote > 0 ? `${remote} seat(s) on other screens. Starting ends the session: nothing is played over the network yet.` : "Waiting for players. Cancel with no seats to leave.", tone: "muted" },
       { kind: "gap" },
     ];
   }

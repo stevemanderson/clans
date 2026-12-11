@@ -14,6 +14,12 @@ export function padDevice(index: number): DeviceId {
   return `pad:${index}`;
 }
 
+// A seat on another screen in a network session, by the relay's seat number (Network play 02b). It is a device like any other: the host's
+// lobby and, from slice 03, its input read it by this id.
+export function remoteDevice(seat: number): DeviceId {
+  return `remote:${seat}`;
+}
+
 export { KEYBOARD_DEVICE, TOUCH_DEVICE };
 
 // True when one more whelp fits under the cap (REQ-29). Joins are checked one at a time, so two presses in the same frame cannot exceed it.

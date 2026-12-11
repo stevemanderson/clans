@@ -35,6 +35,7 @@ import {
   SEND_BACKLOG_REASON,
   TOO_BIG_CLOSE_CODE,
 } from "../../server/wire";
+import { LOBBY_MESSAGE_DOCS } from "../state/remoteSeat";
 
 function tableRow(cells: readonly string[]): string {
   return `| ${cells.join(" | ")} |`;
@@ -92,6 +93,14 @@ export function renderRelayDoc(): string {
     tableRow(["Heartbeat", `${limits.heartbeatMs} ms`, "A session closes when its host has sent nothing for this long, checked when the clock ticks. Every joiner is told and dropped, and the silent host's connection is dropped too. A connection that has gone silent this long is dropped the same way, in a session or out: a joiner's drop frees its seats and tells the host, so a half-open joiner socket cannot hold a seat. Only what a client sends counts as activity, so **every client — joiners as well as the host — must send its own heartbeat more often than this**, whether or not it is receiving frames."]),
     tableRow(["Seats", `${MAX_SEATS} per session`, "Counted across every browser in the session; a join over the cap is refused and changes nothing."]),
     tableRow(["Session ID", `${SESSION_ID_LENGTH} characters from the alphabet above`, "Chosen only from the injected random source, unique among live sessions, a collision retried."]),
+    "",
+    "## Lobby messages",
+    "",
+    "The game's lobby (Network play 02b) rides inside the relay's `message` and `forward` frames as their `payload`. The relay forwards it untouched and knows none of it. A joiner's seats are guests: a sex, then a clan, then locked. The host takes the sender from the relay's tag (`fromSeat`), never from a field, and treats every field as untrusted.",
+    "",
+    tableRow(["Direction", "Kind", "Fields", "Notes"]),
+    tableRow(["---", "---", "---", "---"]),
+    ...LOBBY_MESSAGE_DOCS.map((m) => tableRow([m.direction, m.kind, m.fields === "" ? "none" : m.fields, m.note])),
     "",
     "## Wire format",
     "",

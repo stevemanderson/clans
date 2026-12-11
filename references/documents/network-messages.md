@@ -60,6 +60,16 @@ A dropped connection is remembered until its `close` arrives or 60000 ms have pa
 | Seats | 4 per session | Counted across every browser in the session; a join over the cap is refused and changes nothing. |
 | Session ID | 6 characters from the alphabet above | Chosen only from the injected random source, unique among live sessions, a collision retried. |
 
+## Lobby messages
+
+The game's lobby (Network play 02b) rides inside the relay's `message` and `forward` frames as their `payload`. The relay forwards it untouched and knows none of it. A joiner's seats are guests: a sex, then a clan, then locked. The host takes the sender from the relay's tag (`fromSeat`), never from a field, and treats every field as untrusted.
+
+| Direction | Kind | Fields | Notes |
+| --- | --- | --- | --- |
+| joiner to host | `seat` | index, seat | One of the joiner's own seats and its choice: `index` is the seat's place among the joiner's seats (from 0), and `seat` is `{stage, sexIndex}` for the sex choice, `{stage, clanIndex, sex}` for the clan choice and a locked seat, or `null` to give the seat up. The host knows the sender from the relay's tag and ignores a message for a seat the sender does not have, a choice that is not in the clan and sex tables, and a change to a locked seat, or giving it up (a locked seat takes only a step back to its clan choice with what it locked). |
+| host to joiner | `lobby` | slots | Every seat of the lobby, in seat order, as `{seat, kind, text, locked}`: plain text to draw and whether the seat is locked. Sent to a joiner whenever the lobby changes and when it first joins. A joiner draws only what it is sent for seats that are not its own. |
+| host to joiner | `started` | none | The host has started the game. Nothing is played over the network yet, so the session closes right after and the joiner returns to the start screen. |
+
 ## Wire format
 
 The socket layer (`server/index.ts`, Network play 01b) speaks JSON text frames, one object each, on `PORT` (default 8092). The connection ID is assigned by the server for each socket and is never read from a frame: any `connectionId` a client sends is ignored. A client sends only these four frames, and any other field is ignored:

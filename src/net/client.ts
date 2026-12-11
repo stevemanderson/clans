@@ -32,6 +32,9 @@ export interface NetState {
   seats: number[];
   // The seats other browsers hold, as the host hears of them.
   remoteSeats: number[];
+  // The same seats grouped by joiner, each in the order the relay gave them (Network play 02b). The first seat of a group is the sender's tag on
+  // everything that joiner sends.
+  joiners: number[][];
   // The relay's last refusal or error for a request, kept until the next request.
   message: string;
   closedReason: string;
@@ -62,7 +65,13 @@ export class RelayClient {
   private busy = false;
   private beat: unknown = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
-  private current: NetState = { phase: "connecting", role: null, id: null, seats: [], remoteSeats: [], message: "", closedReason: "" };
+  // Called with each game payload the relay forwards (Network play 02b): which seat sent it (a joiner's first seat, null from the host), which seat it
+  // was for, and the untrusted payload.
+  // Called as each joiner arrives or leaves, in the order the relay said so (Network play 02b), so the host can tell a seat that was freed and taken
+  // again from one that never changed.
+  onSeats: ((change: "joined" | "freed", seats: number[]) => void) | null = null;
+  onForward: ((fromSeat: number | null, toSeat: number | null, payload: unknown) => void) | null = null;
+  private current: NetState = { phase: "connecting", role: null, id: null, seats: [], remoteSeats: [], joiners: [], message: "", closedReason: "" };
 
   constructor(
     private readonly factory: SocketFactory,
@@ -104,6 +113,19 @@ export class RelayClient {
     }
     this.current = { ...this.current, role: "join", message: "" };
     this.request({ type: "join", id, seats });
+  }
+
+  // The host sends a payload to the joiner that holds `seat`, or a joiner sends one to the host. Nothing is sent outside a session.
+  sendToSeat(seat: number, payload: unknown): void {
+    if (this.current.role === "host" && this.current.phase === "hosting") {
+      this.transport?.send(JSON.stringify({ type: "message", seat, payload }));
+    }
+  }
+
+  sendToHost(payload: unknown): void {
+    if (this.current.role === "join" && this.current.phase === "joined") {
+      this.transport?.send(JSON.stringify({ type: "message", payload }));
+    }
   }
 
   // Leaves the session and closes the socket.
@@ -166,7 +188,11 @@ export class RelayClient {
           return;
         }
         if (s.role === "host" && s.phase === "hosting") {
-          this.set({ remoteSeats: [...new Set([...s.remoteSeats, ...seats])].sort() });
+          // The relay tags a joiner's messages with its lowest seat, so a group is kept in order and its first seat is that tag.
+          const group = [...seats].sort((a, b) => a - b);
+          const joiners = [...s.joiners.filter((g) => !g.some((n) => group.includes(n))), group].sort((a, b) => a[0] - b[0]);
+          this.set({ joiners, remoteSeats: joiners.flat().sort() });
+          this.onSeats?.("joined", group);
         } else if (s.role === "join" && s.phase === "open" && this.busy) {
           this.answered();
           this.set({ phase: "joined", seats });
@@ -176,7 +202,9 @@ export class RelayClient {
       case "seatFreed": {
         const seats = seatList(f.seats);
         if (seats && s.role === "host" && s.phase === "hosting") {
-          this.set({ remoteSeats: s.remoteSeats.filter((n) => !seats.includes(n)) });
+          const joiners = s.joiners.filter((g) => !g.some((n) => seats.includes(n)));
+          this.set({ joiners, remoteSeats: joiners.flat().sort() });
+          this.onSeats?.("freed", [...seats]);
         }
         return;
       }
@@ -188,8 +216,16 @@ export class RelayClient {
       case "sessionClosed":
         this.finish(safeText(f.reason) || RELAY_LOST_TEXT);
         return;
+      case "forward": {
+        const from = f.fromSeat === null || (Number.isInteger(f.fromSeat) && (f.fromSeat as number) >= 0 && (f.fromSeat as number) <= 3) ? (f.fromSeat as number | null) : undefined;
+        const to = f.toSeat === null || (Number.isInteger(f.toSeat) && (f.toSeat as number) >= 0 && (f.toSeat as number) <= 3) ? (f.toSeat as number | null) : undefined;
+        if (from !== undefined && to !== undefined && (s.phase === "hosting" || s.phase === "joined")) {
+          this.onForward?.(from, to, f.payload);
+        }
+        return;
+      }
       default:
-        // forward and anything unknown: nothing is played over the network yet, so there is nothing to do with it.
+        // Anything else the relay might send is not part of this client's protocol.
         return;
     }
   }
