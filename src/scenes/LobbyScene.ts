@@ -21,6 +21,8 @@ import {
 } from "../state/characters";
 import { allClaimed, ClaimState, dropDevice, newClaims, resumeSession, stepClaim } from "../state/session";
 import { MenuScreen, RowPreview } from "../entities/MenuScreen";
+import { CSS, FONT_FAMILY } from "../config/theme";
+import { activeClient, closeActiveClient } from "../net/active";
 import type { RowSpec } from "../state/menuRows";
 
 // One joined device in the lobby. Its label is what the slot shows, and its seat is where it is: choosing a character, Make a character
@@ -58,12 +60,16 @@ export class LobbyScene extends Phaser.Scene {
   private replacing: { entry: Entry; seatIndex: number }[] | null = null;
   private resumed: (Extract<ReturnType<typeof resumeSession>, { ok: true }>) | null = null;
   private message = "";
+  // A hosted session (Network play 02a, REQ-JOIN-4, 5): its ID and how many seats are played on this screen. Null for Same screen.
+  private net: { id: string; localSeats: number } | null = null;
+  private copyButton: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super("LobbyScene");
   }
 
-  init(data?: { resume?: SessionRecord }): void {
+  init(data?: { resume?: SessionRecord; net?: { id: string; localSeats: number } }): void {
+    this.net = data?.net ?? null;
     this.resume = data?.resume ?? null;
     this.claims = newClaims(this.resume?.seats.length ?? 0);
     this.resumeMessage = "";
@@ -85,6 +91,9 @@ export class LobbyScene extends Phaser.Scene {
     this.screen = new MenuScreen(this);
     this.layout(this.scale.width, this.scale.height);
     void this.loadCharacters();
+    if (this.net) {
+      this.makeCopyButton();
+    }
 
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       this.layout(gameSize.width, gameSize.height);
@@ -106,6 +115,9 @@ export class LobbyScene extends Phaser.Scene {
   private stepLobby(delta: number): void {
     this.actions.update();
     this.messageSec = Math.max(0, this.messageSec - delta / 1000);
+    if (this.net && this.stepNet()) {
+      return;
+    }
 
     // A joystick that has been unplugged gives up its slot.
     const live = new Set(this.actions.devices());
@@ -142,7 +154,7 @@ export class LobbyScene extends Phaser.Scene {
       if (!seat) {
         continue;
       }
-      if (canJoin(this.joined.length)) {
+      if (canJoin(this.joined.length, this.net?.localSeats ?? MAX_WHELPS)) {
         this.joined.push({ device, label: labelFor(device), seat });
       } else {
         this.messageSec = JOIN_MESSAGE_SEC;
@@ -165,6 +177,8 @@ export class LobbyScene extends Phaser.Scene {
         const record = e.seat.stage === "ready" ? this.characters!.find((c) => c.id === (e.seat as { characterId: string | null }).characterId) : undefined;
         return record ? memberFromCharacter(record, e.device, i) : createPartyMember(e.device, i, CLANS[e.seat.stage === "ready" ? e.seat.clanIndex : 0].id, e.seat.stage === "ready" ? e.seat.sex : undefined);
       });
+      // Nothing is played over the network yet, so starting ends the session (Network play 02a, REQ-JOIN-5).
+      closeActiveClient();
       this.scene.start("AcademyScene", { party, map: ACADEMY });
       return;
     }
@@ -327,6 +341,14 @@ export class LobbyScene extends Phaser.Scene {
     const previews: RowPreview[] = [];
     for (let i = 0; i < MAX_WHELPS; i++) {
       const entry = this.joined[i];
+      // In a hosted session the seats past the local ones belong to other screens (Network play 02a).
+      if (this.net && i >= this.net.localSeats) {
+        const remote = activeClient()?.state.remoteSeats.length ?? 0;
+        const slot = i - this.net.localSeats;
+        body.push(slot < remote ? { kind: "row", label: `${i + 1}`, value: "joined on another screen", tone: "good" } : { kind: "row", label: `${i + 1}`, value: "-- waiting for a player --", tone: "muted" });
+        previews.push(null);
+        continue;
+      }
       body.push(
         entry
           ? { kind: "row", label: `${i + 1}  ${entry.label}`, value: seatText(entry.seat, this.characters ?? [], this.takenIds()), tone: entry.seat.stage === "ready" ? "good" : "text" }
@@ -347,7 +369,7 @@ export class LobbyScene extends Phaser.Scene {
           ? [{ kind: "line", text: startPrompt(this.padPrompt("menu"), layouts.keyboardPrompt("menu")), tone: "accent" }]
           : [{ kind: "line", text: "Every player picks a character or a guest", tone: "muted" }];
     this.screen.show(
-      this.head("CLANS: THE ACADEMY", "Players"),
+      this.net ? this.netHead(this.net) : this.head("CLANS: THE ACADEMY", "Players"),
       body,
       [...this.foot(hints, []), ...startLine, ...this.foot([], [this.messageSec > 0 ? JOIN_REFUSED_TEXT : "", this.message])],
       -1,
@@ -488,11 +510,69 @@ export class LobbyScene extends Phaser.Scene {
   // The panel and the text size come from the viewport alone, so the lobby keeps one size whatever it shows (UI theme 01, REQ-8).
   private layout(width: number, height: number): void {
     this.screen.layout(width, height);
+    this.copyButton?.setPosition(width - 8, height - 8).setFontSize(Math.max(12, Math.round(height / 36)));
+  }
+
+  // A hosted session's side of the lobby (Network play 02a, REQ-JOIN-5). Returns true when the lobby has been left.
+  // The relay going away ends the session; cancel from a device with no seat leaves it, as the resume lobby does.
+  private stepNet(): boolean {
+    const client = activeClient();
+    if (!client || client.state.phase === "closed") {
+      const why = client?.state.closedReason || "The session ended";
+      closeActiveClient();
+      this.scene.start("ModeScene", { message: why });
+      return true;
+    }
+    if (this.joined.length === 0) {
+      for (const device of this.actions.devices()) {
+        if (this.actions.frame(device)?.pressed.has("cancel")) {
+          closeActiveClient();
+          this.scene.start("ModeScene");
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // The ID can be copied with the C key or by clicking or tapping this button. A copy that fails says so, and the ID stays on the screen to read.
+  private makeCopyButton(): void {
+    this.copyButton = this.add
+      .text(0, 0, "COPY ID", { fontFamily: FONT_FAMILY, color: CSS.accent, backgroundColor: CSS.ink, padding: { x: 6, y: 4 } })
+      .setOrigin(1, 1)
+      .setDepth(1000)
+      .setInteractive({ useHandCursor: true });
+    this.copyButton.on("pointerdown", () => void this.copyId());
+    this.input.keyboard?.on("keydown-C", () => void this.copyId());
+    this.layout(this.scale.width, this.scale.height);
+  }
+
+  private async copyId(): Promise<void> {
+    if (!this.net) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.net.id);
+      this.message = "Copied the session ID";
+    } catch {
+      this.message = "Could not copy: read the ID off the screen";
+    }
   }
 
   // The title and the heading over the rows.
   private head(title: string, heading: string): RowSpec[] {
     return [{ kind: "line", text: title, tone: "accent" }, { kind: "gap" }, { kind: "line", text: heading, tone: "muted" }];
+  }
+
+  // A hosted session's title: the ID to read out, and what it can and cannot do yet.
+  private netHead(net: { id: string; localSeats: number }): RowSpec[] {
+    const remote = activeClient()?.state.remoteSeats.length ?? 0;
+    return [
+      { kind: "line", text: `SESSION ${net.id.split("").join(" ")}`, tone: "accent" },
+      { kind: "line", text: "Read it out, or press C or tap COPY ID", tone: "muted" },
+      { kind: "line", text: remote > 0 ? `${remote} seat(s) joined. They can't pick a clan yet, and starting ends the session.` : "Waiting for players. Cancel with no seats to leave.", tone: "muted" },
+      { kind: "gap" },
+    ];
   }
 
   // The lines under the rows: hints in the muted colour, then messages in the bad colour (their words say what went wrong). Empty lines are left out.

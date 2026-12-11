@@ -8,7 +8,8 @@ Each series is built one slice at a time, in the order listed.
 
 - [Two players on one touch screen](shared-touch-screen.md) — a second touch seat with a compact split layout, chosen in the lobby · draft
 - [Network play](network-play.md) — series overview: a host starts a session and shares its ID, up to four seats join from other browsers, and the host's browser owns the game · draft
-- [Network play 02: Host, join and the lobby](network-play-02-host-join-lobby.md) — Host and Join on the start screen, and remote seats in the lobby with clan select · draft
+- [Network play 02a: Host and join](network-play-02a-host-and-join.md) — a mode screen, Host and Join with the session ID, and a waiting screen · draft
+- [Network play 02b: Remote seats in the lobby](network-play-02b-remote-seats.md) — a joiner's seats as `remote:<seat>` guests in the host's lobby, the shared four-seat cap and the start rule · draft
 - [Network play 03: Controls over the wire](network-play-03-controls-over-the-wire.md) — a joiner's controls sent to the host, validated, and read as a device · draft
 - [Network play 04: Snapshots](network-play-04-snapshots.md) — the host sends a plain snapshot of the world and a joiner draws it, running no rules · draft
 - [Network play 05: Menus and Trials](network-play-05-menus-and-trials.md) — the pause menu, chest, shop, bed, ready check, Trial select and results for remote seats · draft

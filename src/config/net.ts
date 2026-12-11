@@ -1,0 +1,15 @@
+// Network play settings (Network play 02a). No Phaser import.
+// The path the relay is routed at on the game's own host (arbres' clans-relay ingress), and where it listens when the page runs on localhost.
+export const RELAY_PATH = "/relay";
+export const RELAY_LOCAL_URL = "ws://localhost:8092/";
+// The relay drops a client silent for 15000 ms (REQ-RELAY-6), so a heartbeat goes out well inside that (REQ-JOIN-3).
+export const HEARTBEAT_MS = 5000;
+// Seats played on the hosting screen: at least one seat is left for a joiner (REQ-JOIN-4). A joiner takes 1 to 4 (REQ-JOIN-6).
+export const HOST_SEATS_MIN = 1;
+export const HOST_SEATS_MAX = 3;
+export const JOIN_SEATS_MIN = 1;
+export const JOIN_SEATS_MAX = 4;
+// Words for a connection that never opened and for one that went away without a reason.
+export const RELAY_UNREACHABLE_TEXT = "Can't reach the relay";
+export const RELAY_LOST_TEXT = "The connection to the relay was lost";
+export const RELAY_BAD_FRAME_TEXT = "The relay sent something that could not be read";
